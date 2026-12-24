@@ -1,0 +1,188 @@
+# Builds and tests Chvox on Windows, Mac and Linux.
+# A tag such as v0.2.0, the same as the version in app/Cargo.toml, also publishes a release.
+# Started by hand, it talks through the test clips on Mac and Linux too, as nobody has those at home.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["site/**", "**.md"]
+  pull_request:
+    paths-ignore: ["site/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "13.0" # the oldest macOS it is for
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false # one system that fails does not hold up the others
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025, engine: audiocpp.dll, file: Chvox.exe }
+          - { name: Mac, os: macos-15, engine: libaudiocpp.dylib, file: Chvox.dmg }
+          - { name: Linux, os: ubuntu-24.04, engine: libaudiocpp.so, file: Chvox-linux-x64 }
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag is the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but app/Cargo.toml says $version."
+            exit 1
+          fi
+
+      - name: Install what Linux needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libssl-dev libfontconfig-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+            libvulkan1 mesa-vulkan-drivers
+
+      - name: Install what a Mac needs
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+
+      # ---- The voice engine, which hardly ever changes ----
+
+      - name: Look for the voice engine from before
+        id: engine
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/voice/files/${{ matrix.engine }}
+          key: engine-${{ matrix.os }}-${{ hashFiles('app/voice/engine/CMakeLists.txt', 'app/voice/engine/chvox.patch') }}
+
+      - name: Install the Vulkan tools
+        id: vulkan
+        if: steps.engine.outputs.cache-hit != 'true' && runner.os != 'macOS'
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: vulkan
+          create-args: >-
+            -c conda-forge
+            shaderc=2026.5
+            libvulkan-headers=1.4.370.0
+            libvulkan-loader=1.4.370.0
+            spirv-headers=1.4.370.0
+
+      - name: Set up the Microsoft compiler
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+
+      - name: Build the voice engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        env:
+          VULKAN: ${{ steps.vulkan.outputs.environment-path }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            VULKAN="$(cygpath -m "$VULKAN")/Library"
+            export CC=cl CXX=cl # GitHub's Windows also has GCC, which CMake would pick
+          fi
+          cmake -S voice/engine -B target/engine -G Ninja -DVULKAN="$VULKAN"
+          cmake --build target/engine
+
+      # ---- The app ----
+
+      - name: Update Rust
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+
+      - name: Find the shader compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\fxc.exe" | Select-Object -Last 1
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: cargo test --locked --release --workspace --lib
+
+      - name: Build
+        run: cargo build --locked --release --workspace --bins --examples
+
+      - name: Pack for Windows
+        if: runner.os == 'Windows'
+        run: cp target/release/chvox.exe ${{ matrix.file }}
+
+      - name: Pack for Linux
+        if: runner.os == 'Linux'
+        run: cp target/release/chvox ${{ matrix.file }}
+
+      - name: Pack for Mac
+        if: runner.os == 'macOS'
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          mkdir -p dmg/Chvox.app/Contents/{MacOS,Resources}
+          cp target/release/chvox dmg/Chvox.app/Contents/MacOS/Chvox
+          cp mac/Chvox.icns dmg/Chvox.app/Contents/Resources/
+          sed "s/{version}/$version/" mac/Info.plist > dmg/Chvox.app/Contents/Info.plist
+          codesign --force --sign - dmg/Chvox.app # not a paid signature, but Apple silicon needs one
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Chvox -srcfolder dmg -format UDZO ${{ matrix.file }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.file }}
+          path: app/${{ matrix.file }}
+          if-no-files-found: error
+
+      # No sound card is needed: the benchmark pretends to be one. These machines are slow, so the
+      # delays mean nothing. What matters is that the right words come out.
+      - name: Talk through the test clips
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'Windows'
+        timeout-minutes: 30
+        run: |
+          models="$HOME/.local/share/Chvox/models"
+          if [ "$RUNNER_OS" = macOS ]; then models="$HOME/Library/Application Support/Chvox/models"; fi
+          target/release/examples/bench download "$models"
+          target/release/examples/bench run "$RUNNER_OS"
+
+  release:
+    name: Release
+    needs: build
+    # Goes ahead without a Mac or Linux version if that failed. The website then says it is coming soon.
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}
+        run: |
+          test -f files/Chvox.exe # never a release without Windows
+          cat > notes.md <<EOF
+          Chvox for Windows, Mac (Apple silicon) and Linux (64-bit). The Mac and Linux versions are early ones.
+
+          The licences of everything inside are in [THIRD-PARTY.md]($SOURCE/THIRD-PARTY.md).
+          EOF
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Chvox ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

@@ -1,0 +1,14 @@
+# Made by building
+/app/target/
+/app/voice/files/*audiocpp.*
+/dist/
+
+# Made by testing
+/test/results/
+
+# Never share these
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+*-key.txt
+.env

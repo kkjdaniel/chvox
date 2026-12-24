@@ -1,0 +1,390 @@
+//! Loads everything, then listens and speaks until told to stop.
+use crate::audio::{Choice, Devices, Missing, Player};
+use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
+use crate::keys::Pause;
+use crate::streamer::{Piece, Streamer};
+use crate::voices::Voice;
+use crate::vox;
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// News for whoever is showing what goes on.
+pub enum Event {
+    Loading(Step),
+    /// Listening. Sent again whenever the devices change.
+    Ready,
+    /// Not serious enough to stop for.
+    Notice(String),
+    Said {
+        text: String,
+        ended: bool,
+        /// Why nobody heard it, if the voice failed.
+        trouble: Option<String>,
+    },
+    Stopped(Stop),
+}
+
+/// What is being loaded.
+#[derive(Clone, Copy)]
+pub struct Step {
+    pub title: &'static str,
+    pub about: &'static str,
+    /// Said instead if it is taking a while.
+    pub slow: &'static str,
+    /// How much of all the loading is done, 0 to 1.
+    pub done: f32,
+}
+
+const RECOGNITION: Step = Step {
+    title: "Loading speech recognition",
+    about: "This is what hears your words.",
+    slow: "Still working. This depends on how fast your disk is.",
+    done: vox::LOADED,
+};
+
+pub enum Stop {
+    NoCable,
+    Problem(String),
+}
+
+/// Seconds of sound in one column of the strip: one microphone chunk.
+pub const COLUMN: f32 = CHUNK as f32 / MIC_RATE as f32;
+/// Columns kept, enough to fill the window.
+const COLUMNS: usize = 80;
+
+/// Loudness over the last few seconds, for the moving strip.
+#[derive(Default)]
+struct Columns {
+    /// (microphone, voice), newest first.
+    levels: VecDeque<(f32, f32)>,
+    newest: Option<Instant>,
+}
+
+/// Things that change all the time, shared with the interface.
+#[derive(Default)]
+pub struct Live {
+    columns: Mutex<Columns>,
+    pub hear: AtomicBool,
+    /// The voice and the headset come out of the same device, so the voice is only played once.
+    shared: AtomicBool,
+    voice: Arc<Player>,
+    headset: Arc<Player>,
+    choice: Mutex<Choice>,
+    reopen: AtomicBool,
+    stop: AtomicBool,
+}
+
+impl Live {
+    /// Adds one column to the strip.
+    pub fn push(&self, mic: f32, voice: f32) {
+        let mut columns = self.columns.lock().unwrap();
+        columns.levels.push_front((mic, voice));
+        columns.levels.truncate(COLUMNS);
+        columns.newest = Some(Instant::now());
+    }
+
+    /// The columns, newest first, and how far along the next one is, 0 to 1.
+    pub fn columns(&self) -> (Vec<(f32, f32)>, f32) {
+        let columns = self.columns.lock().unwrap();
+        let part = columns
+            .newest
+            .map_or(0.0, |t| t.elapsed().as_secs_f32() / COLUMN);
+        (columns.levels.iter().copied().collect(), part.min(1.0))
+    }
+
+    /// Volumes of the voice others hear and of the feedback, as `Player::set_volume` takes them.
+    pub fn set_volumes(&self, voice: f32, feedback: f32) {
+        self.voice.set_volume(voice);
+        self.headset.set_volume(feedback);
+    }
+
+    /// Plays something to the headset only, over whatever else is heard there. Returns how long it lasts.
+    pub fn sample(&self, sound: &[f32]) -> Duration {
+        self.headset.lay_over(sound);
+        Duration::from_secs_f64(sound.len() as f64 / RATE as f64)
+    }
+
+    /// Stops the sample at once.
+    pub fn hush(&self) {
+        self.headset.lay_over(&[]);
+    }
+
+    /// Changes devices without loading anything again.
+    pub fn use_devices(&self, choice: Choice) {
+        *self.choice.lock().unwrap() = choice;
+        self.reopen.store(true, Relaxed);
+    }
+
+    pub fn stop(&self) {
+        self.stop.store(true, Relaxed);
+    }
+}
+
+/// What a session needs to begin.
+pub struct Setup {
+    pub models: PathBuf,
+    pub voice: &'static Voice,
+    pub hear: bool,
+    pub volume: f32,
+    pub feedback: f32,
+    pub devices: Choice,
+}
+
+/// A running voice changer. Dropping it stops it.
+pub struct Session {
+    pub live: Arc<Live>,
+}
+
+impl Session {
+    pub fn start(setup: Setup, pause: Arc<Pause>, events: Sender<Event>) -> Self {
+        let live = Arc::new(Live {
+            hear: setup.hear.into(),
+            choice: Mutex::new(setup.devices.clone()),
+            ..Default::default()
+        });
+        live.set_volumes(setup.volume, setup.feedback);
+        let shared = live.clone();
+        std::thread::spawn(move || {
+            if let Err(stop) = run(setup, &pause, &shared, &events) {
+                let _ = events.send(Event::Stopped(stop));
+            }
+        });
+        Self { live }
+    }
+
+    /// Speaks with another voice from the next phrase on.
+    pub fn use_voice(&self, voice: &'static Voice) {
+        if let Some(vox) = vox::get() {
+            vox.use_voice(voice);
+        }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.live.stop();
+    }
+}
+
+fn run(setup: Setup, pause: &Pause, live: &Arc<Live>, events: &Sender<Event>) -> Result<(), Stop> {
+    let find = || {
+        let choice = live.choice.lock().unwrap().clone();
+        Devices::find(&choice).map_err(|missing| match missing {
+            Missing::Cable => Stop::NoCable,
+            Missing::Other(problem) => Stop::Problem(problem),
+        })
+    };
+    find()?; // before anything slow, so a missing cable is noticed at once
+    let news = events.clone();
+    let tell = move |step| drop(news.send(Event::Loading(step)));
+    vox::start(&setup.models, setup.voice, tell).map_err(Stop::Problem)?;
+    let _ = events.send(Event::Loading(RECOGNITION));
+    let engine = Arc::new(Engine::new(&setup.models).map_err(Stop::Problem)?);
+
+    let mut lost_at: Option<Instant> = None;
+    while !live.stop.load(Relaxed) {
+        live.reopen.store(false, Relaxed);
+        let players = [live.voice.clone(), live.headset.clone()];
+        let ended = find().and_then(|devices| {
+            use_devices(
+                &engine,
+                &devices,
+                players,
+                pause,
+                live,
+                events,
+                &mut lost_at,
+            )
+        });
+        match ended {
+            Ok(End::Asked) => {}
+            Ok(End::Broken) => lost_at = Some(Instant::now()),
+            // Windows takes a moment to settle when a headset is unplugged or switched off.
+            Err(_) if lost_at.is_some_and(|t| t.elapsed() < Duration::from_secs(5)) => {}
+            Err(stop) => return Err(stop),
+        }
+        if lost_at.is_some() {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    Ok(())
+}
+
+/// Opens the devices and listens until something changes.
+fn use_devices(
+    engine: &Arc<Engine>,
+    devices: &Devices,
+    players: [Arc<Player>; 2],
+    pause: &Pause,
+    live: &Arc<Live>,
+    events: &Sender<Event>,
+    lost_at: &mut Option<Instant>,
+) -> Result<End, Stop> {
+    let (lost, broken) = channel();
+    let (chunks, mic) = channel();
+    let [cable, headset] = &players;
+    let to_cable = devices.play_to_cable(cable.clone(), lost.clone());
+    let _cable = to_cable.map_err(Stop::Problem)?;
+    // Opened even if both are the same device, for the samples and beeps.
+    live.shared.store(devices.shared_output(), Relaxed);
+    let to_headset = devices.play_to_headset(headset.clone(), lost.clone());
+    let _headset = to_headset.map_err(Stop::Problem)?;
+    let _mic = devices.listen(chunks, lost).map_err(Stop::Problem)?;
+    let _ = events.send(Event::Ready);
+    if let Some(name) = devices.absent.first() {
+        let _ = events.send(Event::Notice(format!(
+            "{name} is not connected, so another device is used."
+        )));
+    } else if lost_at.is_some() {
+        let _ = events.send(Event::Notice(format!(
+            "A sound device changed. Listening to {}.",
+            devices.mic_name
+        )));
+    }
+    *lost_at = None;
+    Ok(listen(
+        engine.clone(),
+        &mic,
+        players,
+        pause,
+        live,
+        events,
+        &broken,
+    ))
+}
+
+/// Why listening ended.
+pub enum End {
+    /// Told to stop, or to change devices.
+    Asked,
+    /// A device went away.
+    Broken,
+}
+
+/// The main loop.
+pub fn listen(
+    engine: Arc<Engine>,
+    mic: &Receiver<Vec<f32>>,
+    players: [Arc<Player>; 2],
+    pause: &Pause,
+    live: &Arc<Live>,
+    events: &Sender<Event>,
+    broken: &Receiver<String>,
+) -> End {
+    let [cable, headset] = players;
+    let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
+    let mut streamer = Streamer::new(engine);
+    let mut paused = pause.on(); // it may have been for a while, if only the devices changed
+    let mut next = None;
+    let end = loop {
+        if live.stop.load(Relaxed) || live.reopen.load(Relaxed) {
+            break End::Asked;
+        }
+        if broken.try_recv().is_ok() {
+            break End::Broken;
+        }
+        if let Some(vox) = vox::get() {
+            for trouble in vox.troubles() {
+                let _ = events.send(trouble);
+            }
+        }
+        let chunk = match next
+            .take()
+            .map_or_else(|| mic.recv_timeout(Duration::from_millis(200)), Ok)
+        {
+            Ok(chunk) => chunk,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break End::Asked,
+        };
+        next = mic.try_recv().ok();
+        live.push(loudest(&chunk), cable.take_peak());
+
+        let before = std::mem::replace(&mut paused, pause.on());
+        if paused != before {
+            if paused {
+                speaker.finish(&mut streamer);
+            }
+            headset.beep(if paused { 330.0 } else { 660.0 });
+        }
+        if paused {
+            continue;
+        }
+        let was = streamer.talking;
+        if let Some(piece) = streamer.feed(&chunk, speaker.queued(), next.is_some()) {
+            speaker.say(piece);
+        }
+        if was && !streamer.talking {
+            speaker.end();
+        }
+    };
+    // Otherwise the voice would wait for the rest of the phrase, which goes on without this microphone.
+    speaker.finish(&mut streamer);
+    end
+}
+
+/// Hands the words to the voice, and plays what it makes.
+struct Speaker {
+    cable: Arc<Player>,
+    events: Sender<Event>,
+}
+
+impl Speaker {
+    fn start(
+        cable: Arc<Player>,
+        headset: Arc<Player>,
+        live: Arc<Live>,
+        events: Sender<Event>,
+    ) -> Self {
+        if let Some(vox) = vox::get() {
+            let cable = cable.clone();
+            vox.play_to(move |sound| {
+                cable.add(sound);
+                if live.hear.load(Relaxed) && !live.shared.load(Relaxed) {
+                    headset.add(sound);
+                }
+            });
+        }
+        Self { cable, events }
+    }
+
+    fn say(&self, piece: Piece) {
+        // Your own sounds go through the voice too, which may still be saying what came before.
+        let sent = match (vox::get(), piece.sound) {
+            (Some(vox), Some(sound)) => vox.play_own(sound),
+            (Some(vox), None) => vox.say(&piece.text, piece.loudness),
+            (None, _) => Err("the voice is not running".into()),
+        };
+        let _ = self.events.send(Event::Said {
+            text: piece.text,
+            ended: piece.ended,
+            trouble: sent.err(),
+        });
+    }
+
+    /// You stopped talking, so the voice can finish the phrase.
+    fn end(&self) {
+        if let Some(vox) = vox::get() {
+            let _ = vox.end();
+        }
+    }
+
+    /// Says the last words you said, if you were in the middle of something, and ends the phrase.
+    fn finish(&self, streamer: &mut Streamer) {
+        let was = streamer.talking;
+        if let Some(piece) = streamer.flush(self.queued()) {
+            self.say(piece);
+        }
+        if was {
+            self.end();
+        }
+    }
+
+    /// Seconds of speech not heard yet, including what is still to be made.
+    fn queued(&self) -> f64 {
+        self.cable.seconds() + vox::get().map_or(0.0, |vox| vox.waiting())
+    }
+}

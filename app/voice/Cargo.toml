@@ -1,0 +1,6 @@
+[package]
+name = "chvox-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The voice engine and samples that go inside Chvox"

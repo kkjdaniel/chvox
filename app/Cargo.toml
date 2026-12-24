@@ -1,0 +1,55 @@
+# Three parts, so that a change rebuilds only its own part and whatever uses it:
+#   voice  the voice engine and samples, which hardly ever change
+#   core   microphone, recognition, session: everything without a window
+#   .      the windows
+[workspace]
+members = ["core", "voice"]
+
+# The one place that says which version this is. A release has to be tagged with the same number.
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+[package]
+name = "chvox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Live voice changer: talk, and another voice says your words a moment later"
+
+[dependencies]
+chvox-core = { path = "core" }
+gpui = "=0.3.0" # pre-1.0: every release can break the interface code
+gpui_platform = "=0.3.0"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+# To share: smallest and fastest, but slow to build.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# While working: `cargo build --profile quick`. Nearly as fast to run, and only rebuilds what changed.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+strip = "none"

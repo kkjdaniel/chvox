@@ -1,0 +1,37 @@
+# The voice engine
+
+One library, `audiocpp.dll`, `libaudiocpp.dylib` or `libaudiocpp.so`, that goes inside the app. It is
+[audio.cpp](https://github.com/0xShug0/audio.cpp) (Apache 2.0) with only VoXtream3, and eSpeak NG 1.52.0 (GPL 3.0 or
+later) built in. It runs on Vulkan, or on Metal on a Mac.
+
+```
+cmake -S app/voice/engine -B app/target/engine -G Ninja
+cmake --build app/target/engine
+```
+
+This downloads the exact version everything was tested with (120 MB), applies `chvox.patch`, builds it in about 2 minutes
+and puts it in `../files`, which Git ignores.
+
+- **Windows:** run it from the "x64 Native Tools" prompt of the C++ Build Tools. If other compilers are installed, set
+  `CC` and `CXX` to `cl` first.
+- **Windows and Linux** need glslc, the Vulkan headers and loader, and the SPIR-V headers, which conda-forge has: `shaderc
+  libvulkan-headers libvulkan-loader spirv-headers`. If CMake does not find them, add `-DVULKAN=` with their folder. On
+  Windows that is the `Library` folder inside the environment.
+
+Our changes are marked `CHVOX`:
+
+- `audiocpp.h` and `audiocpp.cpp`: `audiocpp_stream_push_text`, to send words as they arrive.
+- `voxtream3/generation.cpp`: speaks with three phonemes ahead, like the original VoXtream3. It used to wait for about
+  30, which added a long delay.
+- `espeak_static.cmake`: builds eSpeak NG with the same C runtime as the rest, and fit for a shared library.
+
+The eSpeak NG version must match the pronunciation data inside the voice model.
+
+On Windows the result may need nothing but Windows and `vulkan-1.dll`, which comes with graphics drivers. Check with
+`dumpbin /DEPENDENTS` after changing anything: MSVCP140.dll or VCRUNTIME140.dll would fail on some PCs.
+
+## The voices
+
+`p226.wav` and the others in `../files` are line 23 of VCTK, University of Edinburgh, CC BY 4.0, which must be credited.
+They are the `_enhanced` files in `vctk/` at https://huggingface.co/kyutai/tts-voices, brought down to 24 kHz and cut to
+the length of `p251.wav`. The app downloads the voice model itself: `core/src/models.rs` says from where.

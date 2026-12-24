@@ -1,0 +1,26 @@
+[package]
+name = "chvox-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Everything in Chvox except the windows"
+
+[dependencies]
+chvox-voice = { path = "../voice" }
+sherpa-onnx = "=1.13.8" # the version all the timings were tuned with
+cpal = "0.18.2"
+libloading = "0.8"
+regex-lite = "0.1"
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18.2", features = ["pulseaudio"] }
+x11rb = "0.13"
+
+[dev-dependencies]
+hound = "3.5"

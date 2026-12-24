@@ -1,0 +1,100 @@
+//! Shows one screen with made-up contents: no microphone or sound.
+//!
+//! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
+//! stopped running paused quiet problem settings voices playing
+use chvox::audio::{Lists, Picked};
+use chvox::session::{Event, Live, Step};
+use chvox::ui::{App, Download, Stage, application, open, open_part};
+use chvox::voices::VOICES;
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Duration, Instant};
+
+/// Something like speech: words with short gaps, and the voice about a second behind.
+fn talk(live: &Live, quiet: bool) {
+    let loud = |i: f32| {
+        let word = (i * 0.21).sin() * (i * 0.057 + 0.8).sin();
+        match quiet {
+            true => 0.0,
+            false => (word.max(0.0) * (0.55 + 0.45 * (i * 1.9).sin())).powi(2) * 0.5,
+        }
+    };
+    for i in 0..=u32::MAX {
+        live.push(loud(i as f32), loud(i as f32 - 33.0) * 1.3);
+        if i > 100 {
+            std::thread::sleep(Duration::from_millis(32));
+        }
+    }
+}
+
+fn device(name: &str) -> Picked {
+    Picked {
+        id: name.into(),
+        name: name.into(),
+    }
+}
+
+fn stage(screen: &str) -> Stage {
+    match screen {
+        "welcome" => Stage::Welcome(None),
+        "downloading" => {
+            let download = Download::default();
+            download.done.store(251_000_000, Relaxed);
+            download.left.store(170, Relaxed);
+            Stage::Downloading(Arc::new(download))
+        }
+        "loading" => Stage::Loading(Step {
+            title: "Preparing your graphics card",
+            about: "Quick, except the first time.",
+            slow: "The first time can take 20 seconds or more. After that it is quick.",
+            done: 0.33,
+        }),
+        "cable" => Stage::NoCable,
+        "elsewhere" => Stage::Elsewhere,
+        "stopped" => Stage::Stopped("No microphone was found.".into()),
+        _ => Stage::Running,
+    }
+}
+
+fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
+    let mut app = App::showing(stage(screen), cx);
+    if screen == "paused" {
+        app.pause.toggle();
+    }
+    let live = Arc::new(Live::default());
+    app.live = Some(live.clone());
+    let quiet = screen == "quiet";
+    std::thread::spawn(move || talk(&live, quiet));
+    if screen == "playing" {
+        app.playing = Some((VOICES[0].id, Instant::now(), Duration::from_secs(6)));
+    }
+    if screen == "problem" {
+        let notice = "Webcam (C920) is not connected, so another device is used.";
+        app.show(Event::Notice(notice.into()));
+    }
+    app.lists = Lists {
+        mics: vec![
+            device("Microphone (HyperX Cloud II Wireless)"),
+            device("Webcam (C920)"),
+        ],
+        outputs: vec![
+            device("Headphones (HyperX Cloud II Wireless)"),
+            device("Speakers (Realtek(R) Audio)"),
+            device("CABLE Input (VB-Audio Virtual Cable)"),
+        ],
+    };
+    app
+}
+
+fn main() {
+    let screen = std::env::args().nth(1).unwrap_or_else(|| "running".into());
+    application().run(move |cx| {
+        let shown = screen.clone();
+        let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
+        match screen.as_str() {
+            "settings" => open_part(cx, false, build),
+            "voices" | "playing" => open_part(cx, true, build),
+            _ => open(cx, build),
+        }
+    });
+}

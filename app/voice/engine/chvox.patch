@@ -1,0 +1,79 @@
+diff --git a/cmake/espeak_static.cmake b/cmake/espeak_static.cmake
+index b0ed050..068f780 100644
+--- a/cmake/espeak_static.cmake
++++ b/cmake/espeak_static.cmake
+@@ -46,6 +46,10 @@ ExternalProject_Add(audiocpp_espeak_source
+         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+         -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+         -DCMAKE_POLICY_VERSION_MINIMUM=3.5
++        # CHVOX: the same C runtime as the rest, built in, and fit for a shared library.
++        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
++        -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
++        -DCMAKE_MSVC_RUNTIME_LIBRARY=${CMAKE_MSVC_RUNTIME_LIBRARY}
+         -DCMAKE_INSTALL_PREFIX=<BINARY_DIR>/install
+         -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=<BINARY_DIR>/lib
+         -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE=<BINARY_DIR>/lib
+diff --git a/include/audiocpp.h b/include/audiocpp.h
+index 307966d..f3588a0 100644
+--- a/include/audiocpp.h
++++ b/include/audiocpp.h
+@@ -630,6 +630,15 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+                                                   int64_t start_sample,
+                                                   audiocpp_event ** out_event);
+ 
++/* CHVOX: feeds whole words to a session that takes text as it arrives, such as voxtream3. Start the
++ * stream without text, then drain audiocpp_stream_next_event after each call. speaking_rate is in
++ * syllables per second and changes from here on; 0 or less leaves it alone. text may be empty. */
++AUDIOCPP_API audiocpp_status audiocpp_stream_push_text(audiocpp_session * session,
++                                                       const char * text,
++                                                       const char * language,
++                                                       float speaking_rate,
++                                                       int is_final);
++
+ /* Drains events the family queued itself. Sets *out_event to NULL when the
+  * queue is empty; that is AUDIOCPP_OK, not an error. */
+ AUDIOCPP_API audiocpp_status audiocpp_stream_next_event(audiocpp_session * session,
+diff --git a/src/capi/audiocpp.cpp b/src/capi/audiocpp.cpp
+index f0259db..80a42c9 100644
+--- a/src/capi/audiocpp.cpp
++++ b/src/capi/audiocpp.cpp
+@@ -1600,6 +1600,26 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+     });
+ }
+ 
++audiocpp_status audiocpp_stream_push_text(audiocpp_session * session,
++                                          const char * text,
++                                          const char * language,
++                                          float speaking_rate,
++                                          int is_final) {
++    if (session == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "session must be non-null");
++    }
++    { const audiocpp_status s = require_streaming(session); if (s != AUDIOCPP_OK) return s; }
++    return guard([&] {
++        rt::Transcript chunk;
++        if (text != nullptr) chunk.text = text;
++        if (language != nullptr) chunk.language = language;
++        std::unordered_map<std::string, std::string> options;
++        if (speaking_rate > 0) options.emplace("speaking_rate", std::to_string(speaking_rate));
++        session->streaming().process_text_chunk(chunk, options, is_final != 0);
++        return AUDIOCPP_OK;
++    });
++}
++
+ audiocpp_status audiocpp_stream_next_event(audiocpp_session * session, audiocpp_event ** out_event) {
+     if (session == nullptr || out_event == nullptr) {
+         return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "session and out_event must be non-null");
+diff --git a/src/community_models/voxtream3/generation.cpp b/src/community_models/voxtream3/generation.cpp
+index 2282b32..3ca38f7 100644
+--- a/src/community_models/voxtream3/generation.cpp
++++ b/src/community_models/voxtream3/generation.cpp
+@@ -300,7 +300,7 @@ struct GeneratorRuntime::Impl {
+             // Stable rows and final text can drain without waiting for more input.
+             if (!final_text) {
+                 if (total - pointer < 3) return std::nullopt;
+-                if (total == last_step_phones && total - pointer <= kMutablePhones) return std::nullopt;
++                // CHVOX: like the original, carry on with three phonemes ahead rather than waiting for more.
+                 last_step_phones = total;
+             }
+             if (!prefilled) prefill();
