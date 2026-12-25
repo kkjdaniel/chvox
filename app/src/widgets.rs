@@ -3,7 +3,7 @@ use crate::audio::Picked;
 use crate::motion::{Clock, Spring, faint, follow_windows, mix};
 use crate::theme::{
     BACK, BODY, DARK, DISPLAY, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, Shade,
-    TEXT, follow, rgb,
+    TEXT, WHITE, follow, rgb,
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -215,6 +215,27 @@ fn title_bar(title: &'static str) -> impl IntoElement {
         true => bar,
         false => bar.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
     }
+}
+
+/// A button on the right of the main window's title bar, beside whatever the system has there.
+pub fn title_button(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
+    pressable(id)
+        .absolute()
+        .occlude() // or it would drag the window
+        .top(px(8.))
+        .right(px(if MAC { 12. } else { 104. }))
+        .h(px(TITLE - 16.))
+        .px(px(14.))
+        .flex()
+        .items_center()
+        .rounded(px(14.))
+        .bg(rgb(DARK))
+        .hover(|s| s.bg(mix(rgb(DARK), rgb(WHITE), 0.2)))
+        .active(|s| s.opacity(0.8))
+        .text_color(rgb(WHITE))
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(label.into())
 }
 
 const SHRINK: &[[f32; 4]] = &[[1.0, 6.0, 11.0, 6.0]];

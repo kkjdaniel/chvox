@@ -1,10 +1,11 @@
 //! Shows one screen with made-up contents: no microphone or sound.
 //!
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
-//! stopped running paused quiet problem settings voices playing
+//! stopped running paused quiet problem update updating settings voices playing
 use chvox::audio::{Lists, Picked};
 use chvox::session::{Event, Live, Step};
-use chvox::ui::{App, Download, Stage, application, open, open_part};
+use chvox::ui::{App, Download, Stage, Update, application, open, open_part};
+use chvox::update::Release;
 use chvox::voices::VOICES;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -56,8 +57,28 @@ fn stage(screen: &str) -> Stage {
     }
 }
 
+fn update(screen: &str) -> Update {
+    let release = Arc::new(Release {
+        version: "0.3.0".into(),
+        app: Some("Chvox".into()),
+        url: String::new(),
+        size: 100,
+        sha256: String::new(),
+    });
+    match screen {
+        "update" => Update::Found(release),
+        "updating" => {
+            let download = Download::default();
+            download.done.store(45, Relaxed);
+            Update::Fetching(release, Arc::new(download), 0)
+        }
+        _ => Update::None,
+    }
+}
+
 fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
     let mut app = App::showing(stage(screen), cx);
+    app.update = update(screen);
     if screen == "paused" {
         app.pause.toggle();
     }

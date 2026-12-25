@@ -12,7 +12,7 @@ pub struct NoCable {
 
 #[cfg(windows)]
 mod here {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F8};
 
     /// What the voice engine runs on.
@@ -41,6 +41,19 @@ mod here {
         std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
     }
 
+    /// The file of a release that is for this system.
+    pub const DOWNLOAD: &str = "Chvox.exe";
+
+    /// Where the app itself is, which is what an update replaces.
+    pub fn app() -> Option<PathBuf> {
+        std::env::current_exe().ok()
+    }
+
+    /// Makes an app at `to` out of a downloaded release.
+    pub fn unpack(release: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::copy(release, to).map(|_| ())
+    }
+
     /// Called last of all when the app closes.
     pub fn leave() {}
 
@@ -61,7 +74,9 @@ mod here {
 
 #[cfg(target_os = "macos")]
 mod here {
-    use std::path::PathBuf;
+    use std::io;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
 
     pub const CARD: &std::ffi::CStr = c"metal";
     pub const AUDIO: &str = "Mac audio";
@@ -82,6 +97,42 @@ mod here {
 
     pub fn data() -> Option<PathBuf> {
         Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support"))
+    }
+
+    pub const DOWNLOAD: &str = "Chvox.dmg";
+
+    /// The whole Chvox.app. While working on Chvox there is only the program, and so nothing to replace.
+    pub fn app() -> Option<PathBuf> {
+        let program = std::env::current_exe().ok()?;
+        let app = program.ancestors().nth(3)?; // Chvox.app/Contents/MacOS/Chvox
+        (app.extension()? == "app").then(|| app.to_path_buf())
+    }
+
+    /// The release is a disk image with the app on it.
+    pub fn unpack(release: &Path, to: &Path) -> io::Result<()> {
+        let run = |command: &mut Command| {
+            let output = command.output()?;
+            let said = || String::from_utf8_lossy(&output.stderr).trim().to_string();
+            match output.status.success() {
+                true => Ok(()),
+                false => Err(io::Error::other(said())),
+            }
+        };
+        let disk = release.with_extension("disk");
+        let hdiutil = || Command::new("/usr/bin/hdiutil");
+        let close = || run(hdiutil().args(["detach", "-force"]).arg(&disk));
+        let _ = close(); // still open if Chvox was closed at just the wrong moment
+        std::fs::create_dir_all(&disk)?;
+        let quietly = ["-readonly", "-nobrowse", "-noautoopen", "-mountpoint"];
+        run(hdiutil()
+            .arg("attach")
+            .args(quietly)
+            .arg(&disk)
+            .arg(release))?;
+        let app = disk.join("Chvox.app");
+        let copied = run(Command::new("/usr/bin/ditto").arg(app).arg(to));
+        let _ = close();
+        copied
     }
 
     unsafe extern "C" {
@@ -116,7 +167,9 @@ mod here {
 
 #[cfg(target_os = "linux")]
 mod here {
-    use std::path::PathBuf;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::ConnectionExt;
     use x11rb::rust_connection::RustConnection;
@@ -146,6 +199,17 @@ mod here {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .or_else(home)
+    }
+
+    pub const DOWNLOAD: &str = "Chvox-linux-x64";
+
+    pub fn app() -> Option<PathBuf> {
+        std::env::current_exe().ok()
+    }
+
+    pub fn unpack(release: &Path, to: &Path) -> std::io::Result<()> {
+        fs::copy(release, to)?;
+        fs::set_permissions(to, fs::Permissions::from_mode(0o755)) // a download may not be run
     }
 
     pub fn leave() {}

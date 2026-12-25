@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false # one system that fails does not hold up the others
       matrix:
-        include:
+        include: # installed copies look for these files in a release to update themselves, so keep their names
           - { name: Windows, os: windows-2025, engine: audiocpp.dll, file: Chvox.exe }
           - { name: Mac, os: macos-26, engine: libaudiocpp.dylib, file: Chvox.dmg }
           - { name: Linux, os: ubuntu-24.04, engine: libaudiocpp.so, file: Chvox-linux-x64 }

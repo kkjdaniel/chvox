@@ -11,11 +11,12 @@ use crate::settings_view::{self, SettingsView};
 use crate::strip::{Colours, Picture, height, strip};
 use crate::system::{self, NO_CABLE};
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb};
+use crate::update::{self, Release};
 use crate::voices::Voice;
 use crate::voices_view::{self, VoicesView};
 use crate::widgets::{
     GEAR, SPEAKER, Slid, Slider, button, chevron, frame, icon, link, microphone, open_window,
-    percent, pressable, tab_key, volume_slider,
+    percent, pressable, tab_key, title_button, volume_slider,
 };
 use gpui::{
     AnyElement, AnyWindowHandle, AppContext, Application, ClipboardItem, Context, Div, Entity,
@@ -66,8 +67,20 @@ pub enum Stage {
     Elsewhere,
 }
 
+/// A newer version of Chvox, and how far along it is.
+pub enum Update {
+    None,
+    Found(Arc<Release>),
+    /// Being fetched, and how many percent are done.
+    Fetching(Arc<Release>, Arc<Download>, u64),
+    Failed(Arc<Release>),
+    /// Takes over once this version closes.
+    Ready,
+}
+
 pub struct App {
     pub stage: Stage,
+    pub update: Update,
     pub live: Option<Arc<Live>>,
     pub pause: Arc<Pause>,
     pub lists: Lists,
@@ -113,6 +126,7 @@ impl App {
         app.idle = false;
         app.pause.watch();
         app.begin();
+        app.look_for_update(cx);
         app
     }
 
@@ -143,6 +157,7 @@ impl App {
         .detach();
         Self {
             stage,
+            update: Update::None,
             live: None,
             pause: Arc::default(),
             lists: Lists::default(),
@@ -225,6 +240,45 @@ impl App {
         self.stage = Stage::Downloading(download);
     }
 
+    fn look_for_update(&self, cx: &mut Context<Self>) {
+        let work = cx.background_spawn(async {
+            update::tidy();
+            update::check()
+        });
+        cx.spawn(async move |this, cx| {
+            if let Some(release) = work.await {
+                let _ = this.update(cx, |app, cx| {
+                    app.update = Update::Found(Arc::new(release));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// The next step of an update: fetch it, or else restart into it.
+    fn use_update(&mut self, cx: &mut Context<Self>) {
+        if self.idle {
+            return;
+        }
+        let release = match &self.update {
+            Update::Found(release) | Update::Failed(release) => release.clone(),
+            Update::Ready => return cx.restart(),
+            Update::None | Update::Fetching(..) => return,
+        };
+        let Some(app) = release.app.clone() else {
+            return cx.open_url(update::PAGE);
+        };
+        let download = Arc::new(Download::default());
+        let (shared, wanted) = (download.clone(), release.clone());
+        std::thread::spawn(move || {
+            let result = update::prepare(&wanted, &app, &shared.done);
+            *shared.result.lock().unwrap() = Some(result);
+        });
+        self.update = Update::Fetching(release, download, 0);
+        cx.notify();
+    }
+
     // ---- What happens over time ----
 
     /// Works out how long the download still needs, once a second.
@@ -275,7 +329,7 @@ impl App {
 
     /// Catches up with what has happened. Returns whether anything needs redrawing.
     fn tick(&mut self) -> bool {
-        let mut changed = self.catch_up();
+        let mut changed = self.catch_up() | self.follow_update();
         self.time_download();
         if let Stage::Downloading(download) = &self.stage {
             let result = download.result.lock().unwrap().take();
@@ -310,6 +364,26 @@ impl App {
             changed = true;
         }
         changed
+    }
+
+    /// Whether an update that is being fetched looks any different.
+    fn follow_update(&mut self) -> bool {
+        let Update::Fetching(release, download, percent) = &mut self.update else {
+            return false;
+        };
+        let result = download.result.lock().unwrap().take();
+        match result {
+            Some(Ok(())) => self.update = Update::Ready,
+            Some(Err(problem)) => {
+                self.update = Update::Failed(release.clone());
+                self.warn(problem);
+            }
+            None => {
+                let now = download.done.load(Relaxed) * 100 / release.size.max(1);
+                return std::mem::replace(percent, now) != now;
+            }
+        }
+        true
     }
 
     fn warn(&mut self, problem: String) {
@@ -621,6 +695,20 @@ impl App {
             .child(controls)
     }
 
+    /// In the title bar when there is a newer version, so that it never gets in the way.
+    fn update_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let label = match &self.update {
+            Update::None => return None,
+            Update::Found(new) if new.app.is_none() => format!("Get version {}", new.version),
+            Update::Found(new) => format!("Update to {}", new.version),
+            Update::Fetching(_, _, percent) => format!("Updating, {percent}%"),
+            Update::Failed(_) => "Update failed, try again".into(),
+            Update::Ready => "Restart to update".into(),
+        };
+        let click = cx.listener(|app, _, _, cx| app.use_update(cx));
+        Some(title_button("update", label).on_click(click))
+    }
+
     /// Whatever has to happen before the voice can run.
     fn step(&self, cx: &mut Context<Self>) -> AnyElement {
         let page = |title: &str, body: &str, problem: Option<&str>, row: Vec<AnyElement>| {
@@ -781,7 +869,10 @@ impl Render for App {
             Stage::Running => self.running(cx).into_any_element(),
             _ => self.step(cx),
         };
-        frame("Chvox").on_key_down(tab_key).child(body)
+        frame("Chvox")
+            .on_key_down(tab_key)
+            .children(self.update_button(cx))
+            .child(body)
     }
 }
 
@@ -808,6 +899,7 @@ pub fn application() -> Application {
 pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + 'static) {
     load_fonts(cx);
     cx.on_app_quit(|_| {
+        update::swap();
         system::leave();
         async {}
     })

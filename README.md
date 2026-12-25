@@ -33,6 +33,7 @@
 - Works in any app that lets you choose a microphone
 - Runs offline, with no account or subscription
 - Pauses in one click
+- Looks for a newer version on GitHub when it starts, and updates itself in one click
 
 ## What you need
 
