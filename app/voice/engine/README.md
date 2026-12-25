@@ -13,7 +13,7 @@ This downloads the exact version everything was tested with (120 MB), applies `c
 and puts it in `../files`, which Git ignores.
 
 - **Windows:** run it from the "x64 Native Tools" prompt of the C++ Build Tools. If other compilers are installed, set
-  `CC` and `CXX` to `cl` first.
+  `CC` and `CXX` to `cl` first. Use compiler 14.44, from Visual Studio 2022: eSpeak NG does not build with 14.52.
 - **Windows and Linux** need glslc, the Vulkan headers and loader, and the SPIR-V headers, which conda-forge has: `shaderc
   libvulkan-headers libvulkan-loader spirv-headers`. If CMake does not find them, add `-DVULKAN=` with their folder. On
   Windows that is the `Library` folder inside the environment.

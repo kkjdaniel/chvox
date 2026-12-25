@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  MACOSX_DEPLOYMENT_TARGET: "13.0" # the oldest macOS it is for
+  MACOSX_DEPLOYMENT_TARGET: "13.3" # the oldest macOS that has what the voice engine uses
 
 concurrency:
   group: build-${{ github.ref }}
@@ -32,7 +32,7 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-2025, engine: audiocpp.dll, file: Chvox.exe }
-          - { name: Mac, os: macos-15, engine: libaudiocpp.dylib, file: Chvox.dmg }
+          - { name: Mac, os: macos-26, engine: libaudiocpp.dylib, file: Chvox.dmg }
           - { name: Linux, os: ubuntu-24.04, engine: libaudiocpp.so, file: Chvox-linux-x64 }
     defaults:
       run:
@@ -87,8 +87,11 @@ jobs:
       - name: Set up the Microsoft compiler
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          toolset: "14.44" # what everything was tested with. eSpeak NG 1.52.0 does not build with 14.52.
 
       - name: Build the voice engine
+        id: build
         if: steps.engine.outputs.cache-hit != 'true'
         env:
           VULKAN: ${{ steps.vulkan.outputs.environment-path }}
@@ -100,6 +103,14 @@ jobs:
           cmake -S voice/engine -B target/engine -G Ninja -DVULKAN="$VULKAN"
           cmake --build target/engine
 
+      - name: Show what its parts said
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          find target/engine -path '*-stamp/*.log' | while read -r log; do
+            echo "== $log"
+            tail -n 80 "$log"
+          done
+
       # ---- The app ----
 
       - name: Update Rust
@@ -109,12 +120,15 @@ jobs:
         with:
           workspaces: app
 
-      - name: Find the shader compiler
+      - name: Find the shader compiler and the linker
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\fxc.exe" | Select-Object -Last 1
           "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+          # Git Bash has a "link" of its own, which Rust would take for Microsoft's.
+          $link = Join-Path (Split-Path (Get-Command cl).Source) link.exe
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$link" >> $env:GITHUB_ENV
 
       - name: Test
         run: cargo test --locked --release --workspace --lib
@@ -180,7 +194,7 @@ jobs:
         run: |
           test -f files/Chvox.exe # never a release without Windows
           cat > notes.md <<EOF
-          Chvox for Windows, Mac (Apple silicon) and Linux (64-bit). The Mac and Linux versions are early ones.
+          Chvox for Windows, Mac (Apple silicon) and Linux (64-bit).
 
           The licences of everything inside are in [THIRD-PARTY.md]($SOURCE/THIRD-PARTY.md).
           EOF
