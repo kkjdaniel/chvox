@@ -25,16 +25,21 @@
   </picture>
 </p>
 
-## What it does
+## Features
 
-- **Speaks while you are still talking**, in whole, flowing phrases rather than one word at a time.
-- **Follows how loud you are**, and lets your own laughs through.
-- **Works in any app that lets you choose a microphone**, through a free virtual cable.
-- **Pauses with F8** or a press on the face. While it is paused, nobody hears anything.
+- **Changes your voice live.** Keep talking, and the new voice follows right behind you in smooth, natural phrases.
+- **Six voices to choose from.** American, English, Indian, Irish, New Zealand and Scottish.
+- **Keeps your expression.** It gets louder and quieter with you, and your own laugh comes through.
+- **Works in your favourite apps.** Calls, games, streams, recordings: anything that lets you choose a microphone.
+- **Runs offline.** After the first download it needs no internet, no account and no subscription.
+- **Pauses in one click.** Press the face and nobody hears a thing until you press it again.
 
-You need a graphics card with about 2 GB of free memory. The first start downloads the AI models, 1.5 GB.
-Windows is the version in daily use. **Mac and Linux are early versions**, so please
-[report what goes wrong](../../issues).
+## What you need
+
+Windows, a Mac with Apple silicon or 64-bit Linux, and about 2 GB of free graphics memory. The first start downloads the
+AI models (1.5 GB). Windows and Mac also need a free virtual cable, which
+[the setup steps](https://kkjdaniel.github.io/chvox/#setup) cover. Found a problem or have an idea?
+[Tell us](../../issues).
 
 ## Build it
 
