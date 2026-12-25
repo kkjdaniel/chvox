@@ -1,6 +1,5 @@
 //! Colours, controls and windows shared by every part of the interface.
 use crate::audio::Picked;
-use crate::face::logo;
 use crate::motion::{Clock, Spring, faint, follow_windows, mix};
 use crate::theme::{
     BACK, BODY, DARK, DISPLAY, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, Shade,
@@ -199,18 +198,17 @@ fn title_bar(title: &'static str) -> impl IntoElement {
         .flex()
         .items_center()
         .pl(px(if MAC { 84. } else { 16. }))
-        .gap(px(9.))
         .bg(rgb(SUN))
         .text_color(rgb(DARK))
         .window_control_area(WindowControlArea::Drag)
-        .child(div().flex_none().size(px(30.)).child(logo()))
         .child(
             div()
                 .flex_1()
                 .font_family(DISPLAY)
                 .font_weight(FontWeight::BOLD)
                 .text_size(px(17.6))
-                .child(title),
+                // The main window needs no name: the character is in the middle of it.
+                .children((title != MAIN_WINDOW).then_some(title)),
         )
         .children((!MAC).then_some(controls)); // a Mac puts its own on the left
     match cfg!(windows) {

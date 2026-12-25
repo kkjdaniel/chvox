@@ -6,6 +6,7 @@ use crate::session::{Event, Step};
 use crate::voices::{VOICES, Voice};
 use crate::{models, settings, system};
 use libloading::Library;
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
 use std::path::Path;
@@ -14,7 +15,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Seconds to wait before starting a phrase, so that the next words are known by then.
+/// Seconds from the first words of a phrase to the sound of them, so that the next are known by then.
 const CUSHION: f64 = 0.6;
 /// The most it may run ahead of what is heard, so that it knows as many words as it can.
 const LEAD: f64 = 0.3;
@@ -270,7 +271,9 @@ fn run(
             Ok((Job::Change, _)) => continue,
             Err(_) => return,
         };
-        std::thread::sleep(Duration::from_secs_f64(CUSHION).saturating_sub(came.elapsed()));
+        // Some graphics cards need half of that to begin, which must not come on top.
+        let spent = came.elapsed() + engine.starts.get().usual();
+        std::thread::sleep(Duration::from_secs_f64(CUSHION).saturating_sub(spent));
         let (mut ended, mut own) = (false, vec![]);
         if let Err(trouble) = phrase(&engine, &first, work, &mut ended, &mut own, |sound| {
             vox.play(sound, &mut level)
@@ -380,11 +383,48 @@ struct ModelConfig([*const c_char; 4]);
 #[repr(C)]
 struct BackendConfig(*const c_char, c_int, c_int);
 
+/// How long the graphics card takes from beginning a phrase to its first sound.
+#[derive(Clone, Copy, Default)]
+struct Starts {
+    /// When this phrase was begun, until there is any sound of it.
+    begun: Option<Instant>,
+    /// How long the last two took.
+    took: [Duration; 2],
+}
+
+impl Starts {
+    fn begin(mut self, now: Instant) -> Self {
+        self.begun = Some(now);
+        self
+    }
+
+    /// It needs more words first. That is up to whoever is talking, so this phrase does not count.
+    fn wait(mut self) -> Self {
+        self.begun = None;
+        self
+    }
+
+    fn sound(mut self, now: Instant) -> Self {
+        if let Some(begun) = self.begun.take() {
+            self.took = [self.took[1], now - begun];
+        }
+        self
+    }
+
+    /// The shorter of the two, as something else may have held up the card once. Never most of the
+    /// cushion, which is there for the next words.
+    fn usual(self) -> Duration {
+        let [a, b] = self.took;
+        a.min(b).min(Duration::from_secs_f64(CUSHION / 2.0))
+    }
+}
+
 /// Lives on one thread for as long as the app does, so the session is never freed.
 struct Engine {
     calls: Calls,
     session: *mut c_void,
     request: *mut c_void,
+    starts: Cell<Starts>,
 }
 
 impl Engine {
@@ -453,6 +493,7 @@ impl Engine {
             calls,
             session: null_mut(),
             request: null_mut(),
+            starts: Cell::default(),
         };
         let (mut registry, mut model, mut session) = (null_mut(), null_mut(), null_mut());
         let file = CString::new(model_file.to_string_lossy().as_ref());
@@ -544,6 +585,7 @@ impl Engine {
     }
 
     fn begin(&self) -> Result<(), String> {
+        self.starts.set(self.starts.get().begin(Instant::now()));
         self.check(unsafe { (self.calls.start)(self.session, self.request) })
     }
 
@@ -574,9 +616,12 @@ impl Engine {
     fn next(&self) -> Result<Option<Vec<f32>>, String> {
         let mut event = null_mut();
         self.check(unsafe { (self.calls.next_event)(self.session, &mut event) })?;
+        let starts = self.starts.get();
         if event.is_null() {
+            self.starts.set(starts.wait());
             return Ok(None);
         }
+        self.starts.set(starts.sound(Instant::now()));
         let (mut samples, mut count) = (null(), 0);
         let sound = unsafe {
             let result = (self.calls.event_result)(event);
@@ -603,4 +648,54 @@ fn unpack(folder: &Path, name: &str, data: &[u8], tell: impl Fn()) -> Result<(),
     let _ = std::fs::remove_file(&path);
     let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&path, data));
     written.map_err(|e| format!("Could not save {}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After phrases that took this many milliseconds to their first sound.
+    fn usual(phrases: &[u64]) -> u128 {
+        let now = Instant::now();
+        let one = |starts: Starts, ms: &u64| {
+            let sound = now + Duration::from_millis(*ms);
+            // Only the first sound counts.
+            starts
+                .begin(now)
+                .sound(sound)
+                .sound(sound + Duration::from_secs(1))
+        };
+        phrases
+            .iter()
+            .fold(Starts::default(), one)
+            .usual()
+            .as_millis()
+    }
+
+    #[test]
+    fn one_slow_start_changes_nothing() {
+        assert_eq!(usual(&[]), 0);
+        assert_eq!(usual(&[200, 210]), 200);
+        assert_eq!(usual(&[200, 210, 700]), 210);
+        assert_eq!(usual(&[200, 700, 220]), 220);
+    }
+
+    #[test]
+    fn most_of_the_cushion_always_stays() {
+        assert_eq!(usual(&[700, 900]), 300);
+    }
+
+    #[test]
+    fn waiting_for_words_does_not_count() {
+        let now = Instant::now();
+        let later = |ms| now + Duration::from_millis(ms);
+        let mut starts = Starts {
+            took: [Duration::from_millis(200); 2],
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            starts = starts.begin(now).wait().wait().sound(later(290));
+        }
+        assert_eq!(starts.usual().as_millis(), 200);
+    }
 }

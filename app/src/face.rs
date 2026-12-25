@@ -7,7 +7,7 @@ use gpui::{
     StrokeOptions, Styled, Window, canvas, point, px,
 };
 
-/// How it is drawn. Small, it needs heavier lines and bigger eyes to be recognised.
+/// How it is drawn.
 #[derive(Clone, Copy)]
 struct Look {
     line: f32,
@@ -18,28 +18,17 @@ struct Look {
     mouth: (f32, f32),
 }
 
-const LARGE: Look = Look {
+const LOOK: Look = Look {
     line: 8.0,
     eye: [28.0, 78.0, 9.0, 11.0],
     glint: 3.0,
     mouth: (24.0, 104.0),
 };
-const SMALL: Look = Look {
-    line: 11.0,
-    eye: [32.0, 74.0, 12.0, 14.4],
-    glint: 4.6,
-    mouth: (26.0, 106.0),
-};
 
 /// The character, filling its box. `level` is how loud it is talking and `asleep` how far its eyes have
 /// closed, both 0 to 1.
 pub fn face(level: f32, asleep: f32) -> impl IntoElement {
-    draw(LARGE, 12.0 + 30.0 * level, asleep)
-}
-
-/// The character as a small sign.
-pub fn logo() -> impl IntoElement {
-    draw(SMALL, 26.0, 0.0)
+    draw(LOOK, 12.0 + 30.0 * level, asleep)
 }
 
 fn draw(look: Look, open: f32, asleep: f32) -> impl IntoElement {

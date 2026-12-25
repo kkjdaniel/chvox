@@ -254,8 +254,12 @@ impl Devices {
             .map_err(|e| format!("{} could not be opened: {e}", self.headset_name))
     }
 
-    /// Sends the microphone as chunks of the size and rate the speech detector wants.
-    pub fn listen(&self, chunks: Sender<Vec<f32>>, lost: Sender<String>) -> Result<Stream, String> {
+    /// Hands over the microphone as chunks of the size and rate the speech detector wants, as they come.
+    pub fn listen(
+        &self,
+        hear: impl FnMut(Vec<f32>) + Send + 'static,
+        lost: Sender<String>,
+    ) -> Result<Stream, String> {
         let problem = |e: cpal::Error| match e.kind() {
             ErrorKind::PermissionDenied => system::MIC_BLOCKED.to_string(),
             _ => format!("{} could not be opened: {e}", self.mic_name),
@@ -263,9 +267,9 @@ impl Devices {
         let supported = self.mic.default_input_config().map_err(problem)?;
         let config = supported.config();
         let stream = match supported.sample_format() {
-            SampleFormat::F32 => record::<f32>(&self.mic, config, chunks, lost),
-            SampleFormat::I16 => record::<i16>(&self.mic, config, chunks, lost),
-            SampleFormat::I32 => record::<i32>(&self.mic, config, chunks, lost),
+            SampleFormat::F32 => record::<f32>(&self.mic, config, hear, lost),
+            SampleFormat::I16 => record::<i16>(&self.mic, config, hear, lost),
+            SampleFormat::I32 => record::<i32>(&self.mic, config, hear, lost),
             other => {
                 return Err(format!(
                     "{} uses an unsupported format ({other}).",
@@ -291,14 +295,20 @@ fn report(lost: Sender<String>) -> impl FnMut(cpal::Error) + Send + 'static {
 }
 
 fn play(device: &Device, player: Arc<Player>, lost: Sender<String>) -> Result<Stream, cpal::Error> {
-    let channels = device.default_output_config()?.channels().min(2);
-    // The system converts this rate to whatever the device runs at.
+    let usual = device.default_output_config()?;
+    let channels = usual.channels().min(2);
+    let sample_rate = if system::CONVERTS {
+        RATE as u32
+    } else {
+        usual.sample_rate()
+    };
     let config = StreamConfig {
         channels,
-        sample_rate: RATE as u32,
+        sample_rate,
         buffer_size: cpal::BufferSize::Default,
     };
-    let fill = move |out: &mut [f32], _: &_| player.fill(out, channels.into());
+    let mut feed = Feed::new(player, sample_rate as usize).ok_or(ErrorKind::UnsupportedConfig)?;
+    let fill = move |out: &mut [f32], _: &_| feed.fill(out, channels.into());
     let stream = device.build_output_stream(config, fill, report(lost), None)?;
     stream.play()?;
     Ok(stream)
@@ -307,7 +317,7 @@ fn play(device: &Device, player: Arc<Player>, lost: Sender<String>) -> Result<St
 fn record<T>(
     device: &Device,
     config: StreamConfig,
-    chunks: Sender<Vec<f32>>,
+    mut hear: impl FnMut(Vec<f32>) + Send + 'static,
     lost: Sender<String>,
 ) -> Result<Stream, cpal::Error>
 where
@@ -315,14 +325,55 @@ where
     f32: FromSample<T>,
 {
     let mut slicer = Slicer::new(config.sample_rate as usize, config.channels.into());
-    let hear = move |data: &[T], _: &_| {
-        slicer.add(data.iter().map(|v| f32::from_sample_(*v)), |chunk| {
-            let _ = chunks.send(chunk);
-        });
+    let slice = move |data: &[T], _: &_| {
+        slicer.add(data.iter().map(|v| f32::from_sample_(*v)), &mut hear);
     };
-    let stream = device.build_input_stream(config, hear, report(lost), None)?;
+    let stream = device.build_input_stream(config, slice, report(lost), None)?;
     stream.play()?;
     Ok(stream)
+}
+
+/// Brings what a player hands over to the rate of the device.
+struct Feed {
+    player: Arc<Player>,
+    resampler: Option<LinearResampler>,
+    /// Converted, but not asked for yet.
+    ready: VecDeque<f32>,
+}
+
+impl Feed {
+    /// None if the rate makes no sense.
+    fn new(player: Arc<Player>, rate: usize) -> Option<Self> {
+        let resampler = if rate == RATE {
+            None
+        } else {
+            Some(LinearResampler::create(RATE as i32, rate as i32)?)
+        };
+        Some(Self {
+            player,
+            resampler,
+            ready: VecDeque::new(),
+        })
+    }
+
+    fn fill(&mut self, out: &mut [f32], channels: usize) {
+        let Some(resampler) = &self.resampler else {
+            return self.player.fill(out, channels);
+        };
+        while self.ready.len() < out.len() / channels {
+            // Only a little at a time, because whatever is left over is heard that much later.
+            let mut block = [0.0; RATE / 500];
+            self.player.fill(&mut block, 1);
+            let converted = resampler.resample(&block, false);
+            if converted.is_empty() {
+                break; // it failed, and silence is better than never returning
+            }
+            self.ready.extend(converted);
+        }
+        for frame in out.chunks_mut(channels) {
+            frame.fill(self.ready.pop_front().unwrap_or(0.0));
+        }
+    }
 }
 
 /// Turns whatever the microphone gives into mono chunks at the recogniser's rate.
@@ -413,6 +464,34 @@ mod tests {
         player.fill(&mut out, 1);
         assert!(loudest(&out) < 1.0 && out[7999] > 0.95);
         assert_eq!(limit(-0.5), -0.5);
+    }
+
+    /// One second of a tone, as a device at this rate gets it.
+    fn heard_at(rate: usize) -> (Vec<f32>, f64) {
+        let player = Arc::new(Player::default());
+        let tone = |i| (std::f32::consts::TAU * 440.0 * i as f32 / RATE as f32).sin() * 0.5;
+        player.add(&(0..RATE * 2).map(tone).collect::<Vec<_>>());
+        let mut feed = Feed::new(player.clone(), rate).unwrap();
+        let mut heard = vec![0.0; rate * 2];
+        // Not a round number, so that there is always something left over.
+        heard.chunks_mut(2 * 441).for_each(|out| feed.fill(out, 2));
+        assert!(heard.chunks(2).all(|f| f[0] == f[1]), "{rate}");
+        (heard.iter().step_by(2).copied().collect(), player.seconds())
+    }
+
+    #[test]
+    fn the_voice_sounds_the_same_at_any_rate() {
+        for rate in [16000, 24000, 44100, 48000, 96000] {
+            let (heard, left) = heard_at(rate);
+            // Played at the right speed, with next to nothing held back.
+            assert!((left - 1.0).abs() < 0.003, "{rate}: {left}");
+            // The same tone, without a gap or a jump anywhere. It takes a moment to begin.
+            for (i, v) in heard.iter().enumerate().skip(rate / 100) {
+                let t = i as f32 / rate as f32;
+                let tone = (std::f32::consts::TAU * 440.0 * t).sin() * 0.5;
+                assert!((v - tone).abs() < 0.01, "{rate}: {v} and not {tone} at {i}");
+            }
+        }
     }
 
     #[test]

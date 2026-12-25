@@ -9,7 +9,7 @@ use crate::session::{Event, Live, Session, Setup, Step, Stop};
 use crate::settings::Settings;
 use crate::settings_view::{self, SettingsView};
 use crate::strip::{Colours, Picture, height, strip};
-use crate::system::NO_CABLE;
+use crate::system::{self, NO_CABLE};
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb};
 use crate::voices::Voice;
 use crate::voices_view::{self, VoicesView};
@@ -723,9 +723,10 @@ impl App {
                         false => cx.write_to_clipboard(ClipboardItem::new_string(NO_CABLE.does.into())),
                     }
                 });
+                let about = NO_CABLE.about;
                 page(
                     NO_CABLE.title,
-                    NO_CABLE.about,
+                    &format!("{about} Or choose another output in Settings."),
                     None,
                     vec![
                         get.into_any_element(),
@@ -806,6 +807,11 @@ pub fn application() -> Application {
 /// Opens the main window with whatever `build` makes. Closing it closes everything.
 pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + 'static) {
     load_fonts(cx);
+    cx.on_app_quit(|_| {
+        system::leave();
+        async {}
+    })
+    .detach();
     open_window(cx, "Chvox", SIZE, |window, cx| {
         window.on_window_should_close(cx, |_, cx| {
             cx.quit();

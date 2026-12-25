@@ -233,7 +233,14 @@ fn use_devices(
     live.shared.store(devices.shared_output(), Relaxed);
     let to_headset = devices.play_to_headset(headset.clone(), lost.clone());
     let _headset = to_headset.map_err(Stop::Problem)?;
-    let _mic = devices.listen(chunks, lost).map_err(Stop::Problem)?;
+    // The strip moves as the sound comes in. The main loop is often busy with recognition for several
+    // columns, and the strip would stand still and then jump.
+    let (strip, voice) = (live.clone(), cable.clone());
+    let hear = move |chunk: Vec<f32>| {
+        strip.push(loudest(&chunk), voice.take_peak());
+        let _ = chunks.send(chunk);
+    };
+    let _mic = devices.listen(hear, lost).map_err(Stop::Problem)?;
     let _ = events.send(Event::Ready);
     if let Some(name) = devices.absent.first() {
         let _ = events.send(Event::Notice(format!(
@@ -301,7 +308,6 @@ pub fn listen(
             Err(RecvTimeoutError::Disconnected) => break End::Asked,
         };
         next = mic.try_recv().ok();
-        live.push(loudest(&chunk), cable.take_peak());
 
         let before = std::mem::replace(&mut paused, pause.on());
         if paused != before {

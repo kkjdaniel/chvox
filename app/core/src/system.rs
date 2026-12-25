@@ -18,6 +18,8 @@ mod here {
     /// What the voice engine runs on.
     pub const CARD: &std::ffi::CStr = c"vulkan";
     pub const AUDIO: &str = "Windows audio";
+    /// Whether outputs take sound at any rate, and the system converts it to what the device runs at.
+    pub const CONVERTS: bool = true;
     /// What the system's own choice of device is called.
     pub const DEFAULT: &str = "Windows default";
     /// How the names begin of outputs that lead into other apps, best first.
@@ -29,7 +31,7 @@ mod here {
     pub const MIC_BLOCKED: &str = "Windows is blocking the microphone. Allow desktop apps under Settings > \
          Privacy & security > Microphone.";
     pub const NO_CABLE: super::NoCable = super::NoCable {
-        title: "Virtual cable needed",
+        title: "No virtual cable found",
         about: "Other apps receive the voice through VB-CABLE, which is free. Install it, then restart your PC.",
         button: "Get VB-CABLE",
         does: "https://vb-audio.com/Cable/",
@@ -38,6 +40,9 @@ mod here {
     pub fn data() -> Option<PathBuf> {
         std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
     }
+
+    /// Called last of all when the app closes.
+    pub fn leave() {}
 
     /// Looks at the F8 key, even while a game has focus.
     pub struct F8;
@@ -60,6 +65,8 @@ mod here {
 
     pub const CARD: &std::ffi::CStr = c"metal";
     pub const AUDIO: &str = "Mac audio";
+    /// cpal would switch the device itself to the rate, and most cannot run at the voice's.
+    pub const CONVERTS: bool = false;
     pub const DEFAULT: &str = "Mac default";
     pub const CABLES: &[&str] = &["VB-Cable", "BlackHole"];
     pub const CABLE_PARTS: &[&str] = &["vb-cable", "blackhole"];
@@ -67,7 +74,7 @@ mod here {
     pub const MIC_BLOCKED: &str = "Your Mac is blocking the microphone. Allow Chvox under System Settings > \
          Privacy & Security > Microphone.";
     pub const NO_CABLE: super::NoCable = super::NoCable {
-        title: "Virtual cable needed",
+        title: "No virtual cable found",
         about: "Other apps receive the voice through VB-CABLE, which is free. Install it, then restart your Mac.",
         button: "Get VB-CABLE",
         does: "https://vb-audio.com/Cable/",
@@ -75,6 +82,17 @@ mod here {
 
     pub fn data() -> Option<PathBuf> {
         Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support"))
+    }
+
+    unsafe extern "C" {
+        fn _exit(status: i32) -> !;
+    }
+
+    /// Ends the app at once. A normal exit takes the voice engine apart while the voice is still loaded,
+    /// which it treats as a crash. There is nothing left to save, and the system frees the rest.
+    pub fn leave() {
+        // SAFETY: never returns, so nothing can use what is gone.
+        unsafe { _exit(0) }
     }
 
     #[link(name = "CoreGraphics", kind = "framework")]
@@ -105,6 +123,7 @@ mod here {
 
     pub const CARD: &std::ffi::CStr = c"vulkan";
     pub const AUDIO: &str = "Linux audio";
+    pub const CONVERTS: bool = true;
     pub const DEFAULT: &str = "System default";
     pub const CABLES: &[&str] = &["Chvox"];
     pub const CABLE_PARTS: &[&str] = &["chvox"];
@@ -112,7 +131,7 @@ mod here {
     pub const MIC_BLOCKED: &str = "The microphone may not be used. Check your sound settings.";
     /// The website gives the same command.
     pub const NO_CABLE: super::NoCable = super::NoCable {
-        title: "Virtual microphone needed",
+        title: "No virtual microphone found",
         about: "Other apps receive the voice through it. Copy the command, run it in a terminal, then check \
              again.",
         button: "Copy command",
@@ -128,6 +147,8 @@ mod here {
             .map(PathBuf::from)
             .or_else(home)
     }
+
+    pub fn leave() {}
 
     /// Asks X11. On Wayland that only knows about the key while an X11 app has focus.
     pub struct F8 {
