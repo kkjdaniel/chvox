@@ -1,4 +1,5 @@
 //! Speech detection and recognition.
+use crate::models::{DETECTOR, Recogniser};
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, OfflineTransducerModelConfig, SileroVadModelConfig,
     VadModelConfig, VoiceActivityDetector,
@@ -24,20 +25,21 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn new(models: &Path) -> Result<Self, String> {
+    pub fn new(models: &Path, which: &Recogniser) -> Result<Self, String> {
         let file = |name: &str| Some(models.join(name).to_string_lossy().into_owned());
         // Six threads was fastest on an 8-core PC; more was slower. Leave smaller PCs some room.
         let threads = std::thread::available_parallelism()
             .map_or(4, |n| n.get() / 2)
             .clamp(2, 6);
 
+        let [tokens, joiner, decoder, encoder] = which.names();
         let mut config = OfflineRecognizerConfig::default();
         config.model_config.transducer = OfflineTransducerModelConfig {
-            encoder: file("encoder.int8.onnx"),
-            decoder: file("decoder.int8.onnx"),
-            joiner: file("joiner.int8.onnx"),
+            encoder: file(encoder),
+            decoder: file(decoder),
+            joiner: file(joiner),
         };
-        config.model_config.tokens = file("tokens.txt");
+        config.model_config.tokens = file(tokens);
         config.model_config.model_type = Some("nemo_transducer".into());
         config.model_config.num_threads = threads as i32;
         let recogniser = OfflineRecognizer::create(&config)
@@ -45,7 +47,7 @@ impl Engine {
 
         let config = VadModelConfig {
             silero_vad: SileroVadModelConfig {
-                model: file("silero_vad.onnx"),
+                model: file(DETECTOR),
                 threshold: 0.5,
                 min_silence_duration: 0.2,
                 min_speech_duration: 0.1,

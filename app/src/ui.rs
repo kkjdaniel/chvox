@@ -3,9 +3,9 @@ use crate::audio::Lists;
 use crate::engine::{NORMAL, level};
 use crate::face::face;
 use crate::keys::Pause;
-use crate::models;
+use crate::models::{self, RECOGNISERS, Recogniser};
 use crate::motion::{Clock, Spring, faint, mix};
-use crate::session::{Event, Live, Session, Setup, Step, Stop};
+use crate::session::{COLUMN, Event, Live, Session, Setup, Step, Stop};
 use crate::settings::Settings;
 use crate::settings_view::{self, SettingsView};
 use crate::strip::{Colours, Picture, height, strip};
@@ -38,6 +38,10 @@ const BAND: f32 = 72.0;
 const FACE: f32 = 128.0;
 /// How long a problem stays on show.
 const PROBLEM: Duration = Duration::from_secs(8);
+
+/// Whose work is being downloaded, which has to be said.
+const CREDIT: &str = "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), \
+                      VCTK (CC BY 4.0), audio.cpp and eSpeak NG.";
 
 /// How long a step may take before saying why.
 const SLOW: Duration = Duration::from_secs(5);
@@ -89,7 +93,11 @@ pub struct App {
     pub idle: bool,
     /// The voice whose sample is playing, when that began and how long it is.
     pub playing: Option<(&'static str, Instant, Duration)>,
-    models: PathBuf,
+    /// The recogniser to change to, as soon as it is here and nothing is being loaded.
+    pub wanted: Option<&'static Recogniser>,
+    /// A recogniser being fetched while the voice goes on, and how many percent are done.
+    pub fetching: Option<(&'static Recogniser, Arc<Download>, u64)>,
+    pub models: PathBuf,
     session: Option<Session>,
     news: Option<Receiver<Event>>,
     /// Something worth knowing, and when it happened.
@@ -125,7 +133,11 @@ impl App {
         let mut app = Self::showing(Stage::Loading(STARTING), cx);
         app.idle = false;
         app.pause.watch();
-        app.begin();
+        match app.settings.next {
+            // Everything had arrived when Chvox was last closed, but it was not in use yet.
+            Some(next) if next.ready(&app.models) => app.change_to(next),
+            _ => app.begin(),
+        }
         app.look_for_update(cx);
         app
     }
@@ -164,6 +176,8 @@ impl App {
             settings,
             idle: true,
             playing: None,
+            wanted: None,
+            fetching: None,
             models: models::folder(),
             session: None,
             news: None,
@@ -192,16 +206,16 @@ impl App {
             return;
         }
         self.end();
-        self.problem = None;
         self.began = Instant::now();
         self.step_began = Instant::now();
         self.loaded = Spring::at(0.0);
-        if !models::ready(&self.models) {
+        if !self.settings.recogniser.ready(&self.models) {
             self.stage = Stage::Welcome(None);
             return;
         }
         let setup = Setup {
             models: self.models.clone(),
+            recogniser: self.settings.recogniser,
             voice: self.settings.voice,
             hear: self.settings.hear,
             volume: self.settings.volume,
@@ -217,7 +231,7 @@ impl App {
 
     fn end(&mut self) {
         (self.session, self.live, self.news) = (None, None, None);
-        self.playing = None;
+        (self.playing, self.problem) = (None, None);
     }
 
     pub fn save(&self) {
@@ -226,18 +240,79 @@ impl App {
         }
     }
 
-    fn download(&mut self) {
+    fn download(&mut self, recogniser: &'static Recogniser) {
         if self.idle {
             return;
         }
+        self.settings.recogniser = recogniser;
+        (self.wanted, self.settings.next) = (None, None);
+        self.save();
+        self.speed = (Instant::now(), recogniser.have(&self.models), 0.0);
+        self.stage = Stage::Downloading(self.fetch(recogniser));
+    }
+
+    /// Fetches whatever is missing to run with a recogniser, without waiting for it.
+    fn fetch(&self, recogniser: &'static Recogniser) -> Arc<Download> {
         let download = Arc::new(Download::default());
-        self.speed = (Instant::now(), models::have(&self.models), 0.0);
         let (shared, folder) = (download.clone(), self.models.clone());
         std::thread::spawn(move || {
-            let result = models::download(&folder, &shared.done);
+            let result = recogniser.download(&folder, &shared.done);
             *shared.result.lock().unwrap() = Some(result);
         });
-        self.stage = Stage::Downloading(download);
+        download
+    }
+
+    /// Changes to the recogniser that was asked for in the settings, once it can. Until then the voice
+    /// goes on with the old one. Returns whether anything looks any different.
+    fn follow_recogniser(&mut self) -> bool {
+        if self.idle {
+            return false;
+        }
+        if let Some((recogniser, download, percent)) = &mut self.fetching {
+            let result = download.result.lock().unwrap().take();
+            match result {
+                Some(Ok(())) => self.fetching = None,
+                Some(Err(problem)) => {
+                    self.fetching = None;
+                    // Still the next one in the settings, where it can be carried on with.
+                    if self.wanted.take().is_some() {
+                        self.warn(problem);
+                    }
+                }
+                None => {
+                    let now = recogniser.percent(download.done.load(Relaxed));
+                    return std::mem::replace(percent, now) != now;
+                }
+            }
+            return true;
+        }
+        // Loading twice at once would load the voice twice.
+        if matches!(self.stage, Stage::Loading(_) | Stage::Downloading(_)) {
+            return false;
+        }
+        let Some(recogniser) = self.wanted else {
+            return false;
+        };
+        if recogniser.ready(&self.models) {
+            // Loading takes a moment, and would cut off what is being said.
+            if self.speaking() {
+                return false;
+            }
+            self.change_to(recogniser);
+        } else {
+            self.fetching = Some((recogniser, self.fetch(recogniser), 0));
+        }
+        true
+    }
+
+    /// Loads another recogniser, which has to be here.
+    fn change_to(&mut self, recogniser: &'static Recogniser) {
+        // One that cannot be loaded may take the whole app down. So nothing on disk asks for it until it
+        // has loaded, or that would happen at every start.
+        (self.wanted, self.settings.next) = (None, None);
+        self.save();
+        self.settings.recogniser = recogniser;
+        self.begin();
     }
 
     fn look_for_update(&self, cx: &mut Context<Self>) {
@@ -290,8 +365,14 @@ impl App {
             return;
         };
         let (last, before, speed) = self.speed;
-        let (seconds, done) = (last.elapsed().as_secs_f64(), download.done.load(Relaxed));
-        if seconds < 1.0 || done <= before {
+        let seconds = last.elapsed().as_secs_f64();
+        if seconds < 1.0 {
+            return;
+        }
+        // What is on the disk, as `done` jumps at a file that was here before, in part or whole.
+        let recogniser = self.settings.recogniser;
+        let done = recogniser.have(&self.models);
+        if done <= before {
             return;
         }
         let now = (done - before) as f64 / seconds;
@@ -301,7 +382,7 @@ impl App {
         } else {
             speed * 0.8 + now * 0.2
         };
-        let left = models::total().saturating_sub(done) as f64 / speed;
+        let left = recogniser.total().saturating_sub(done) as f64 / speed;
         download.left.store(left.ceil() as u64, Relaxed);
         self.speed = (Instant::now(), done, speed);
     }
@@ -318,6 +399,15 @@ impl App {
         }
     }
 
+    /// Whether others heard the voice within the last second.
+    fn speaking(&self) -> bool {
+        let second = (1.0 / COLUMN) as usize;
+        self.live.as_ref().is_some_and(|live| {
+            let (columns, _) = live.columns();
+            columns.iter().take(second).any(|(_, voice)| *voice > 0.005)
+        })
+    }
+
     /// How long to wait before looking again. Slower behind a game, to leave it the graphics card.
     fn pace(&self) -> Duration {
         Duration::from_millis(match (self.lively(), self.active) {
@@ -329,7 +419,7 @@ impl App {
 
     /// Catches up with what has happened. Returns whether anything needs redrawing.
     fn tick(&mut self) -> bool {
-        let mut changed = self.catch_up() | self.follow_update();
+        let mut changed = self.catch_up() | self.follow_update() | self.follow_recogniser();
         self.time_download();
         if let Stage::Downloading(download) = &self.stage {
             let result = download.result.lock().unwrap().take();
@@ -398,7 +488,10 @@ impl App {
                 }
                 self.stage = Stage::Loading(step);
             }
-            Event::Ready => self.stage = Stage::Running,
+            Event::Ready => {
+                self.save();
+                self.stage = Stage::Running;
+            }
             Event::Notice(notice) => self.warn(notice),
             Event::Said {
                 text,
@@ -407,6 +500,7 @@ impl App {
             } => self.warn(format!("Not heard: \"{text}\" ({reason})")),
             Event::Said { .. } => {}
             Event::Stopped(stop) => {
+                self.save();
                 self.end();
                 self.stage = match stop {
                     Stop::NoCable => Stage::NoCable,
@@ -452,6 +546,14 @@ impl App {
         if let Some(session) = &self.session {
             session.use_voice(voice);
         }
+        cx.notify();
+    }
+
+    /// Changes what recognises your words, which may have to be fetched first.
+    pub fn use_recogniser(&mut self, recogniser: &'static Recogniser, cx: &mut Context<Self>) {
+        self.wanted = (recogniser != self.settings.recogniser).then_some(recogniser);
+        self.settings.next = self.wanted; // outlives this start, but is then only offered
+        self.save(); // or the next start would pick one itself, and both may be here by then
         cx.notify();
     }
 
@@ -526,7 +628,8 @@ impl App {
     fn picture(&self) -> Picture {
         match (&self.stage, &self.live) {
             (Stage::Downloading(download), _) => {
-                Picture::Progress(download.done.load(Relaxed) as f32 / models::total() as f32)
+                let total = self.settings.recogniser.total();
+                Picture::Progress(download.done.load(Relaxed) as f32 / total as f32)
             }
             (Stage::Loading(_), _) => {
                 Picture::Ripple(self.began.elapsed().as_secs_f32(), self.loaded.share())
@@ -767,29 +870,59 @@ impl App {
         let settings = |cx: &mut Context<Self>| {
             link("devices", "Settings").on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)))
         };
+        let news = self.problem.as_ref().map(|(news, _)| news.as_str());
         match &self.stage {
             Stage::Welcome(problem) => {
-                let download =
-                    button("download", "Download", true).on_click(cx.listener(|app, _, _, cx| {
-                        app.download();
-                        cx.notify();
-                    }));
-                let credit = div().flex_1().min_w_0().line_height(px(14.)).text_size(px(11.)).text_color(rgb(SOFT)).child(
-                    "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), VCTK (CC BY 4.0), \
-                     audio.cpp and eSpeak NG.",
-                );
+                let best = models::recommended();
+                let choice = |recogniser: &'static Recogniser| {
+                    let size = recogniser.total() as f64 / 1e9;
+                    let label = format!("{}, {size:.1} GB", recogniser.name);
+                    let about = match recogniser == best {
+                        true => "Best for this computer",
+                        false => recogniser.about,
+                    };
+                    // The one chosen before, if its download was interrupted.
+                    let main = recogniser == self.settings.recogniser;
+                    let get = button(recogniser.id, label, main)
+                        .justify_center()
+                        .on_click(cx.listener(move |app, _, _, cx| {
+                            app.download(recogniser);
+                            cx.notify();
+                        }));
+                    let about = small(about).text_center();
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .child(get)
+                        .child(about)
+                };
+                let choices = div().flex().gap(px(12.)).children(RECOGNISERS.map(choice));
+                let credit = small(CREDIT);
                 page(
                     "Welcome to Chvox",
-                    "Talk, and everyone hears someone new. First, Chvox needs to download its AI \
-                     models, once: 1.5 GB.",
+                    "Pick what to download. You can change this in Settings.",
                     problem.as_deref(),
-                    vec![download.into_any_element(), credit.into_any_element()],
+                    vec![
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .child(choices)
+                            .children(problem.is_none().then_some(credit)) // no room for both
+                            .into_any_element(),
+                    ],
                 )
             }
             Stage::Downloading(download) => {
                 let done = download.done.load(Relaxed) / 1_000_000;
-                let total = models::total() / 1_000_000;
-                let what = models::fetching(download.done.load(Relaxed));
+                let recogniser = self.settings.recogniser;
+                let total = recogniser.total() / 1_000_000;
+                let what = recogniser.fetching(download.done.load(Relaxed));
                 let left = time_left(download.left.load(Relaxed));
                 page(
                     "Downloading",
@@ -799,23 +932,26 @@ impl App {
                 )
             }
             Stage::Loading(step) => {
-                let problem = self.problem.as_ref().map(|(problem, _)| problem.as_str());
                 let slow = self.step_began.elapsed() > SLOW;
                 let about = if slow { step.slow } else { step.about };
-                page(step.title, about, problem, vec![])
+                page(step.title, about, news, vec![])
             }
             Stage::NoCable => {
-                let get = button("get-cable", NO_CABLE.button, true).on_click(|_, _, cx| {
-                    match NO_CABLE.does.starts_with("https:") {
+                let get =
+                    button("get-cable", NO_CABLE.button, true).on_click(|_, _, cx| match NO_CABLE
+                        .does
+                        .starts_with("https:")
+                    {
                         true => cx.open_url(NO_CABLE.does),
-                        false => cx.write_to_clipboard(ClipboardItem::new_string(NO_CABLE.does.into())),
-                    }
-                });
+                        false => {
+                            cx.write_to_clipboard(ClipboardItem::new_string(NO_CABLE.does.into()))
+                        }
+                    });
                 let about = NO_CABLE.about;
                 page(
                     NO_CABLE.title,
                     &format!("{about} Or choose another output in Settings."),
-                    None,
+                    news,
                     vec![
                         get.into_any_element(),
                         again("Check again", false, cx).into_any_element(),
@@ -826,15 +962,18 @@ impl App {
             Stage::Stopped(problem) => page(
                 "Stopped",
                 "",
-                Some(problem),
+                Some(news.unwrap_or(problem)),
                 vec![
                     again("Try again", true, cx).into_any_element(),
                     settings(cx).into_any_element(),
                 ],
             ),
-            Stage::Elsewhere => {
-                page("Chvox is already open", "Use the other window.", None, vec![])
-            }
+            Stage::Elsewhere => page(
+                "Chvox is already open",
+                "Use the other window.",
+                None,
+                vec![],
+            ),
             Stage::Running => div(),
         }
         .into_any_element()
@@ -874,6 +1013,12 @@ impl Render for App {
             .children(self.update_button(cx))
             .child(body)
     }
+}
+
+/// The smallest print.
+fn small(text: &'static str) -> Div {
+    let text = div().child(text).text_color(rgb(SOFT));
+    text.text_size(px(11.)).line_height(px(14.))
 }
 
 /// How long is left, in words.

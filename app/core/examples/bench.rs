@@ -1,6 +1,7 @@
 //! Benchmark: plays the clips in test/clips through the real program and measures what comes out.
 //!
 //! bench run LABEL      play every clip in real time, save the recordings, compare with the baseline
+//! bench run LABEL light   the same with the light recogniser. The full one still does the measuring.
 //! bench show LABEL     measure saved recordings again
 //! bench session        start for real, but listening to the cable, and change devices on the way
 //! bench devices        find the sound devices and open the outputs, silently
@@ -11,6 +12,7 @@
 use chvox_core::audio::{Choice, Devices, Lists, Missing, Picked, Player, is_cable};
 use chvox_core::engine::{CHUNK, Engine, MIC_RATE, RATE, between, loudest, loudness};
 use chvox_core::keys::Pause;
+use chvox_core::models::Recogniser;
 use chvox_core::session::{Event, Live, Session, Setup, listen};
 use chvox_core::voices::VOICES;
 use chvox_core::{models, vox, words::plain};
@@ -43,9 +45,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
-        ["run", "baseline"] => panic!("use another label, then move its folder to test/baseline"),
-        ["run", label] => run(label),
-        ["show", label] => show(&engine(), label),
+        ["run", "baseline", ..] => {
+            panic!("use another label, then move its folder to test/baseline")
+        }
+        ["run", label] => run(label, &models::FULL),
+        ["run", label, "light"] => run(label, &models::LIGHT),
+        ["show", label] => show(&engine(&models::FULL), label),
         ["devices"] => devices(),
         ["session"] => session(),
         ["download", folder] => download(Path::new(folder)),
@@ -72,8 +77,8 @@ fn clips() -> Vec<PathBuf> {
     found
 }
 
-fn engine() -> Arc<Engine> {
-    let engine = Engine::new(&models::folder());
+fn engine(which: &Recogniser) -> Arc<Engine> {
+    let engine = Engine::new(&models::folder(), which);
     Arc::new(engine.expect("start the app once first, to download the models"))
 }
 
@@ -109,17 +114,17 @@ fn write(path: &Path, sound: &[f32]) {
     wav.finalize().unwrap();
 }
 
-fn run(label: &str) {
+fn run(label: &str, which: &Recogniser) {
     let _only_copy = std::net::TcpListener::bind(("127.0.0.1", 47653))
         .expect("close Chvox first, or the timings will be wrong");
-    let engine = engine();
+    let ears = engine(which);
     vox::start(&models::folder(), &VOICES[0], |_| ()).expect("the voice starts");
     std::fs::create_dir_all(results(label)).unwrap();
     for clip in clips() {
-        let sound = play(&engine, read(&clip, MIC_RATE));
+        let sound = play(&ears, read(&clip, MIC_RATE));
         write(&results(label).join(clip.file_name().unwrap()), &sound);
     }
-    show(&engine, label);
+    show(&engine(&models::FULL), label);
 }
 
 fn until(start: Instant, seconds: f64) {
@@ -369,16 +374,16 @@ fn matches(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
 fn download(folder: &Path) {
     let (done, start) = (Arc::new(AtomicU64::new(0)), Instant::now());
     let (shared, target) = (done.clone(), folder.to_path_buf());
-    let work = spawn(move || models::download(&target, &shared));
+    let work = spawn(move || models::FULL.download(&target, &shared));
     while !work.is_finished() {
         let megabytes = done.load(Relaxed) / 1_000_000;
-        println!("{megabytes} of {} MB", models::total() / 1_000_000);
+        println!("{megabytes} of {} MB", models::FULL.total() / 1_000_000);
         sleep(Duration::from_secs(1));
     }
     let (result, seconds) = (work.join().unwrap(), start.elapsed().as_secs());
     println!(
         "{result:?} after {seconds} s, ready: {}",
-        models::ready(folder)
+        models::FULL.ready(folder)
     );
 }
 
@@ -397,6 +402,7 @@ fn session() {
     let (events, news) = channel();
     let setup = Setup {
         models: models::folder(),
+        recogniser: &models::FULL,
         voice: &VOICES[0],
         hear: false,
         volume: 1.0,

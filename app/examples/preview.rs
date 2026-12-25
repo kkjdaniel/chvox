@@ -1,8 +1,10 @@
 //! Shows one screen with made-up contents: no microphone or sound.
 //!
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
-//! stopped running paused quiet problem update updating settings voices playing
+//! stopped running paused quiet problem update updating settings voices playing trouble switching
+//! interrupted
 use chvox::audio::{Lists, Picked};
+use chvox::models::{FULL, LIGHT};
 use chvox::session::{Event, Live, Step};
 use chvox::ui::{App, Download, Stage, Update, application, open, open_part};
 use chvox::update::Release;
@@ -38,9 +40,12 @@ fn device(name: &str) -> Picked {
 fn stage(screen: &str) -> Stage {
     match screen {
         "welcome" => Stage::Welcome(None),
+        "trouble" => Stage::Welcome(Some(
+            "The download stopped: the connection was cut off. Try again to carry on.".into(),
+        )),
         "downloading" => {
             let download = Download::default();
-            download.done.store(251_000_000, Relaxed);
+            download.done.store(91_000_000, Relaxed);
             download.left.store(170, Relaxed);
             Stage::Downloading(Arc::new(download))
         }
@@ -89,6 +94,15 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
     if screen == "playing" {
         app.playing = Some((VOICES[0].id, Instant::now(), Duration::from_secs(6)));
     }
+    app.settings.recogniser = &LIGHT;
+    if screen == "switching" {
+        app.wanted = Some(&FULL);
+        app.fetching = Some((&FULL, Arc::default(), 45));
+    }
+    if screen == "interrupted" {
+        app.settings.next = Some(&FULL);
+        app.models = "nowhere".into(); // or it would not be shown where all of it is here
+    }
     if screen == "problem" {
         let notice = "Webcam (C920) is not connected, so another device is used.";
         app.show(Event::Notice(notice.into()));
@@ -113,7 +127,7 @@ fn main() {
         let shown = screen.clone();
         let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
         match screen.as_str() {
-            "settings" => open_part(cx, false, build),
+            "settings" | "switching" | "interrupted" => open_part(cx, false, build),
             "voices" | "playing" => open_part(cx, true, build),
             _ => open(cx, build),
         }

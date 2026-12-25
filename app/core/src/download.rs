@@ -8,9 +8,12 @@ use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 /// A file to fetch, and what it has to be like.
+#[derive(PartialEq, Debug)]
 pub struct Remote<'a> {
     pub name: &'a str,
     pub url: &'a str,
+    /// The same file somewhere else, for when it cannot be had from `url`.
+    pub spare: Option<&'a str>,
     pub size: u64,
     pub sha256: &'a str,
 }
@@ -38,6 +41,24 @@ pub fn fetch(
     wanted: &Remote,
     done: &AtomicU64,
 ) -> Result<(), String> {
+    let before = done.load(Relaxed);
+    let result = fetch_from(wanted.url, agent, folder, wanted, done);
+    match wanted.spare {
+        Some(spare) if result.is_err() => {
+            done.store(before, Relaxed);
+            fetch_from(spare, agent, folder, wanted, done)
+        }
+        _ => result,
+    }
+}
+
+fn fetch_from(
+    url: &str,
+    agent: &ureq::Agent,
+    folder: &Path,
+    wanted: &Remote,
+    done: &AtomicU64,
+) -> Result<(), String> {
     let part = folder.join(format!("{}.part", wanted.name));
     let disk = |e: io::Error| format!("Could not save {}: {e}", wanted.name);
     let network =
@@ -53,7 +74,7 @@ pub fn fetch(
         }
     }
     if have < wanted.size {
-        let mut request = agent.get(wanted.url);
+        let mut request = agent.get(url);
         if have > 0 {
             request = request.header("Range", format!("bytes={have}-"));
         }

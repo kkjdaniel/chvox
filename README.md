@@ -38,7 +38,7 @@
 ## What you need
 
 - Windows, 64-bit Linux, or a Mac with Apple silicon and macOS 13.3 or newer
-- About 2 GB of free graphics memory, and 1.5 GB of disk space for the AI models
+- About 2 GB of free graphics memory, and 1 to 1.5 GB of disk space for the AI models
 - On Windows and Mac, a free virtual cable ([how to set it up](https://kkjdaniel.github.io/chvox/#setup))
 
 Found a problem or have an idea? [Tell us](../../issues).

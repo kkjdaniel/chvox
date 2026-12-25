@@ -1,5 +1,6 @@
 //! Choices kept between starts.
 use crate::audio::{Choice, Picked};
+use crate::models::{self, Recogniser};
 use crate::system;
 use crate::voices::{self, Voice};
 use serde_json::{Value, json};
@@ -37,6 +38,9 @@ pub struct Settings {
     pub feedback: f32,
     pub devices: Choice,
     pub voice: &'static Voice,
+    pub recogniser: &'static Recogniser,
+    /// The one chosen to replace it, until that is here and gets loaded.
+    pub next: Option<&'static Recogniser>,
 }
 
 impl Settings {
@@ -74,6 +78,8 @@ impl Settings {
                 headset: device("headset"),
             },
             voice: voices::find(saved["voice"].as_str().unwrap_or_default()),
+            recogniser: models::find(saved["recogniser"].as_str(), &models::folder()),
+            next: models::known(saved["next"].as_str()),
         }
     }
 
@@ -90,6 +96,8 @@ impl Settings {
             "cable": device(&self.devices.cable),
             "headset": device(&self.devices.headset),
             "voice": self.voice.id,
+            "recogniser": self.recogniser.id,
+            "next": self.next.map(|next| next.id),
         })
     }
 }
@@ -110,8 +118,13 @@ mod tests {
     fn settings_survive_being_saved() {
         let mut settings = Settings::from_json(&Value::Null);
         assert!(settings.hear && settings.voice.id == voices::VOICES[0].id);
+        assert_eq!(settings.next, None);
         settings.hear = false;
         settings.volume = 0.5;
+        for recogniser in models::RECOGNISERS {
+            (settings.recogniser, settings.next) = (recogniser, Some(recogniser));
+            assert_eq!(Settings::from_json(&settings.to_json()), settings);
+        }
         let name = "Desk microphone".to_string();
         settings.devices.mic = Some(Picked {
             id: "wasapi:{1}".into(),

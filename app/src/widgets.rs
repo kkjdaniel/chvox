@@ -2,8 +2,8 @@
 use crate::audio::Picked;
 use crate::motion::{Clock, Spring, faint, follow_windows, mix};
 use crate::theme::{
-    BACK, BODY, DARK, DISPLAY, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, Shade,
-    TEXT, WHITE, follow, rgb,
+    BACK, BODY, DARK, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, Shade, TEXT,
+    WHITE, follow, rgb,
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -110,7 +110,7 @@ pub fn pressable(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
         .focus_visible(|s| s.border_color(rgb(TEXT)))
 }
 
-pub fn button(id: &'static str, label: &'static str, main: bool) -> Stateful<Div> {
+pub fn button(id: &'static str, label: impl Into<SharedString>, main: bool) -> Stateful<Div> {
     let (back, over, text, edge) = match main {
         true => (rgb(MAIN), rgb(MAIN_OVER), MAIN_TEXT, rgb(MAIN)),
         false => (rgb(BACK), rgb(PANEL), TEXT, rgb(TEXT)),
@@ -129,7 +129,7 @@ pub fn button(id: &'static str, label: &'static str, main: bool) -> Stateful<Div
         .active(|s| s.opacity(0.8))
         .text_color(rgb(text))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(label)
+        .child(label.into())
 }
 
 pub fn link(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
@@ -160,7 +160,7 @@ pub fn frame(title: &'static str) -> Div {
 }
 
 /// The window's own title bar. Windows treats it like a real one: it can be dragged, and its buttons
-/// work as usual. Elsewhere it does both itself.
+/// work as usual. Elsewhere it does both itself. It never shows the window's name.
 fn title_bar(title: &'static str) -> impl IntoElement {
     let control = |id: &'static str, lines: &'static [[f32; 4]], area: WindowControlArea| {
         let button = div()
@@ -197,19 +197,9 @@ fn title_bar(title: &'static str) -> impl IntoElement {
         .h(px(TITLE))
         .flex()
         .items_center()
-        .pl(px(if MAC { 84. } else { 16. }))
+        .justify_end()
         .bg(rgb(SUN))
-        .text_color(rgb(DARK))
         .window_control_area(WindowControlArea::Drag)
-        .child(
-            div()
-                .flex_1()
-                .font_family(DISPLAY)
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(17.6))
-                // The main window needs no name: the character is in the middle of it.
-                .children((title != MAIN_WINDOW).then_some(title)),
-        )
         .children((!MAC).then_some(controls)); // a Mac puts its own on the left
     match cfg!(windows) {
         true => bar,
@@ -578,7 +568,7 @@ impl Render for Slider {
 
 pub struct Dropdown {
     /// Shown for the first choice, which leaves it to the program.
-    automatic: &'static str,
+    automatic: SharedString,
     choices: Vec<Picked>,
     chosen: Option<Picked>,
     open: bool,
@@ -597,9 +587,9 @@ const ROW: f32 = 36.0;
 pub const GAP: f32 = 3.0;
 
 impl Dropdown {
-    pub fn new(automatic: &'static str, chosen: Option<Picked>) -> Self {
+    pub fn new(automatic: impl Into<SharedString>, chosen: Option<Picked>) -> Self {
         Self {
-            automatic,
+            automatic: automatic.into(),
             choices: vec![],
             chosen,
             open: false,
@@ -612,6 +602,12 @@ impl Dropdown {
 
     pub fn set_choices(&mut self, choices: Vec<Picked>) {
         self.choices = choices;
+    }
+
+    /// Changes what it shows without anyone having pressed anything.
+    pub fn show(&mut self, automatic: String, chosen: Option<Picked>) {
+        self.automatic = automatic.into();
+        self.chosen = chosen;
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {

@@ -113,6 +113,7 @@ pub fn prepare(release: &Release, app: &Path, done: &AtomicU64) -> Result<(), St
     let file = Remote {
         name: system::DOWNLOAD,
         url: &release.url,
+        spare: None,
         size: release.size,
         sha256: &release.sha256,
     };

@@ -22,7 +22,8 @@ The other Rust libraries are listed in [`app/Cargo.lock`](app/Cargo.lock), each 
 | | Licence |
 |---|---|
 | [VoXtream3](https://huggingface.co/herimor/voxtream3) by Nikita Torgashov, the voice, [converted for audio.cpp](https://huggingface.co/audio-cpp/audio.cpp-gguf) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): **not for commercial use** |
-| [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, speech recognition, converted for sherpa-onnx | CC BY 4.0 |
+| [Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) by NVIDIA, the light speech recognition, converted for sherpa-onnx | CC BY 4.0 |
+| [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, the full speech recognition, converted for sherpa-onnx | CC BY 4.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad), notices when someone speaks | MIT |
 
 Chvox is not made or endorsed by any of them, or by VB-Audio, whose VB-CABLE it works with.

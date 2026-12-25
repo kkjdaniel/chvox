@@ -19,7 +19,7 @@ fn main() {
         true => (&VOICES[..1], Duration::from_secs(20), 900),
         false => (&VOICES[..], Duration::from_millis(700), 30),
     };
-    let ears = Engine::new(&models::folder()).expect("the models are there");
+    let ears = Engine::new(&models::folder(), &models::FULL).expect("the models are there");
     vox::start(&models::folder(), &VOICES[0], |_| ()).expect("the voice starts");
     let vox = vox::get().unwrap();
     let made = Arc::new(Mutex::new((vec![], None::<Instant>)));

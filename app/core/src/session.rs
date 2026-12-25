@@ -2,6 +2,7 @@
 use crate::audio::{Choice, Devices, Missing, Player};
 use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
 use crate::keys::Pause;
+use crate::models::Recogniser;
 use crate::streamer::{Piece, Streamer};
 use crate::voices::Voice;
 use crate::vox;
@@ -127,6 +128,7 @@ impl Live {
 /// What a session needs to begin.
 pub struct Setup {
     pub models: PathBuf,
+    pub recogniser: &'static Recogniser,
     pub voice: &'static Voice,
     pub hear: bool,
     pub volume: f32,
@@ -183,7 +185,7 @@ fn run(setup: Setup, pause: &Pause, live: &Arc<Live>, events: &Sender<Event>) ->
     let tell = move |step| drop(news.send(Event::Loading(step)));
     vox::start(&setup.models, setup.voice, tell).map_err(Stop::Problem)?;
     let _ = events.send(Event::Loading(RECOGNITION));
-    let engine = Arc::new(Engine::new(&setup.models).map_err(Stop::Problem)?);
+    let engine = Arc::new(Engine::new(&setup.models, setup.recogniser).map_err(Stop::Problem)?);
 
     let mut lost_at: Option<Instant> = None;
     while !live.stop.load(Relaxed) {

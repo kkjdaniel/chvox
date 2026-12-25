@@ -1,17 +1,18 @@
 //! The settings window.
 use crate::audio::{Lists, Picked, is_cable};
+use crate::models::{RECOGNISERS, Recogniser, recommended};
 use crate::system;
 use crate::theme::{PANEL, SOFT, rgb};
 use crate::ui::App;
 use crate::widgets::{
-    Chosen, Dropdown, Slid, Slider, Toggle, Toggled, frame, percent, tab_key, volume_slider,
+    Chosen, Dropdown, Slid, Slider, Toggle, Toggled, button, frame, percent, tab_key, volume_slider,
 };
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Window, div, px,
+    Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
-pub const SIZE: (f32, f32) = (600.0, 336.0);
+pub const SIZE: (f32, f32) = (600.0, 418.0);
 
 pub struct SettingsView {
     app: Entity<App>,
@@ -20,6 +21,19 @@ pub struct SettingsView {
     headset: Entity<Dropdown>,
     feedback: Entity<Toggle>,
     level: Entity<Slider>,
+    recogniser: Entity<Dropdown>,
+    /// A recogniser whose download was interrupted, and how many MB it still needs.
+    unfinished: Option<(&'static Recogniser, u64)>,
+    shown: Option<Shown>,
+}
+
+/// What the choice of recogniser looked like when last shown.
+#[derive(PartialEq)]
+struct Shown {
+    chosen: &'static Recogniser,
+    used: &'static Recogniser,
+    next: Option<&'static Recogniser>,
+    fetching: bool,
 }
 
 impl SettingsView {
@@ -57,6 +71,19 @@ impl SettingsView {
         })
         .detach();
 
+        // What is not the recommended one goes by its id.
+        let recogniser = cx.new(|_| Dropdown::new("", None));
+        cx.subscribe(&recogniser, |view, _, Chosen(other), cx| {
+            let named = |r: &&Recogniser| other.as_ref().is_some_and(|o| o.id == r.id);
+            let chosen = RECOGNISERS.into_iter().find(named);
+            let chosen = chosen.unwrap_or_else(recommended);
+            view.app
+                .update(cx, |app, cx| app.use_recogniser(chosen, cx));
+        })
+        .detach();
+        cx.observe(&app, |view, _, cx| view.show_recogniser(cx))
+            .detach();
+
         let mut view = Self {
             app,
             mic,
@@ -64,8 +91,12 @@ impl SettingsView {
             headset,
             feedback,
             level,
+            recogniser,
+            unfinished: None,
+            shown: None,
         };
         view.show_lists(lists, cx);
+        view.show_recogniser(cx);
         // Looking devices up can take a moment, so the window does not wait for it.
         if !view.app.read(cx).idle {
             let work = cx.background_spawn(async { Lists::find() });
@@ -93,6 +124,55 @@ impl SettingsView {
         self.headset
             .update(cx, |list, _| list.set_choices(headsets));
         cx.notify();
+    }
+
+    /// Keeps the list in step with what is really used: a download can fail.
+    fn show_recogniser(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let app = self.app.read(cx);
+        let used = app.settings.recogniser;
+        let chosen = app.wanted.unwrap_or(used);
+        let now = Some(Shown {
+            chosen,
+            used,
+            next: app.settings.next,
+            fetching: app.fetching.is_some(),
+        });
+        if self.shown == now {
+            return;
+        }
+        self.shown = now;
+        let missing = |r: &'static Recogniser| r.missing(&app.models).div_ceil(1_000_000);
+        // Nobody is waiting for it now: the connection was cut off, or Chvox was closed.
+        let next = app.settings.next.filter(|_| app.wanted.is_none());
+        self.unfinished = next.map(|r| (r, missing(r))).filter(|(_, mb)| *mb > 0);
+        let best = recommended();
+        let label = |recogniser: &'static Recogniser| {
+            let missing = missing(recogniser);
+            let mut notes = vec![];
+            if recogniser == best {
+                notes.push("recommended".to_string());
+            }
+            if missing > 0 {
+                notes.push(format!("downloads {missing} MB"));
+            }
+            match notes.is_empty() {
+                true => recogniser.name.to_string(),
+                false => format!("{} ({})", recogniser.name, notes.join(", ")),
+            }
+        };
+        let picked = |recogniser: &'static Recogniser| Picked {
+            id: recogniser.id.into(),
+            name: label(recogniser),
+        };
+        let others = RECOGNISERS.into_iter().filter(|r| *r != best);
+        let others: Vec<Picked> = others.map(picked).collect();
+        let (automatic, chosen) = (label(best), (chosen != best).then(|| picked(chosen)));
+        self.recogniser.update(cx, |list, cx| {
+            list.set_choices(others);
+            list.show(automatic, chosen);
+            cx.notify();
+        });
     }
 
     fn choose(
@@ -124,13 +204,36 @@ fn row(name: &'static str, control: impl IntoElement) -> Div {
         .child(div().flex_1().min_w_0().child(control))
 }
 
+/// Says that a download was interrupted, with a button to carry on with it.
+fn unfinished(
+    recogniser: &'static Recogniser,
+    missing: u64,
+    cx: &mut Context<SettingsView>,
+) -> Div {
+    let carry_on = button("carry-on", "Carry on downloading", false)
+        .h(px(28.))
+        .px(px(14.))
+        .rounded(px(14.))
+        .text_size(px(13.))
+        .on_click(cx.listener(move |view, _, _, cx| {
+            view.app
+                .update(cx, |app, cx| app.use_recogniser(recogniser, cx));
+        }));
+    remark(format!("{} has {missing} MB to go.", recogniser.name))
+        .flex()
+        .items_center()
+        .justify_between()
+        .mb(px(-8.)) // as tall as the line it replaces, so that nothing below it moves
+        .child(carry_on)
+}
+
 /// A quieter line under a control, in line with it.
-fn remark(text: &'static str) -> Div {
+fn remark(text: impl Into<SharedString>) -> Div {
     div()
         .pl(px(168.))
         .text_size(px(13.))
         .text_color(rgb(SOFT))
-        .child(text)
+        .child(text.into())
 }
 
 fn rule() -> Div {
@@ -146,6 +249,18 @@ impl Render for SettingsView {
             .child(self.feedback.clone())
             .child(div().flex_1().child(self.level.clone()))
             .child(percent(self.app.read(cx).settings.feedback));
+        let app = self.app.read(cx);
+        let used = app.settings.recogniser;
+        let about = match &app.fetching {
+            Some((.., percent)) if app.wanted.is_some() => {
+                format!("Downloading, {percent}%. {} is used until then.", used.name)
+            }
+            _ => format!("{}.", app.wanted.unwrap_or(used).about),
+        };
+        let about = match self.unfinished {
+            Some((recogniser, missing)) => unfinished(recogniser, missing, cx),
+            None => remark(about),
+        };
         frame("Settings").on_key_down(tab_key).child(
             div()
                 .flex_1()
@@ -159,6 +274,8 @@ impl Render for SettingsView {
                 .child(remark(system::CALL_MIC).mt(px(-8.)))
                 .child(row("Headphones", self.headset.clone()))
                 .child(rule())
+                .child(row("Recognition", self.recogniser.clone()))
+                .child(about.mt(px(-8.)))
                 .child(row("Feedback", feedback)),
         )
     }
