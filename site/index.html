@@ -264,11 +264,11 @@ footer p{max-width:52rem}
 <script src="release.js"></script>
 <script>{
 /* release.js has the finished apps. Until a platform has a file there, its Download button only says that it is coming soon.
-   sum: the command that shows a file's SHA-256. early: nobody has tried it much yet. */
+   sum: the command that shows a file's SHA-256. */
 const BUILDS=[
   {os:'windows',name:'Windows',about:'Windows 10 or 11, with a graphics card',sum:'Get-FileHash'},
-  {os:'mac',name:'Mac',about:'Apple silicon, M1 or newer',sum:'shasum -a 256',early:true},
-  {os:'linux',name:'Linux',about:'64-bit, with a graphics card',sum:'sha256sum',early:true},
+  {os:'mac',name:'Mac',about:'Apple silicon, M1 or newer',sum:'shasum -a 256'},
+  {os:'linux',name:'Linux',about:'64-bit, with a graphics card',sum:'sha256sum'},
 ].map(b=>({...b,...RELEASE[b.os]}));
 /* Loudness of the real recordings, in thousandths, 25 a second: [what was said, what Chvox played]. */
 const CLIPS={
@@ -326,7 +326,7 @@ $('copy').onclick=async()=>{
 function show(device){
   const arm=device==='arm',mine=BUILDS.find(b=>b.os===(arm?'windows':device)),what=OTHER[device],get=$('get');
   $('builds').innerHTML=BUILDS.map(b=>`<li>${logo(b.os,28)}<div><b>${b.name}</b>${b===mine?'<span class="you">Your device</span>':''}<small>${
-    arm&&b===mine?'Your PC has an ARM processor, which has not been tested yet':b.about}${b.file&&b.size?`. ${b.size}`:''}${b.file&&b.early?'. Early version, still being tested':''}</small></div>${
+    arm&&b===mine?'Your PC has an ARM processor, which has not been tested yet':b.about}${b.file&&b.size?`. ${b.size}`:''}</small></div>${
     `<a class="btn${b===mine?' main':''}" ${b.file?`href="${b.file}" download`:'href="#download" data-wait'} aria-label="Download for ${b.name}">Download</a>`}</li>`).join('');
   get.innerHTML=mine?`${logo(mine.os,20)}Download for ${mine.name}`:'Get Chvox';
   if(mine&&mine.file){get.href=mine.file;get.download=''}
