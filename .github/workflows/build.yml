@@ -1,13 +1,11 @@
-# Builds and tests Chvox on Windows, Mac and Linux.
+# Builds and tests Chvox on Windows, Mac and Linux, for releases and pull requests. A push to main does not.
 # A tag such as v0.2.0, the same as the version in app/Cargo.toml, also publishes a release.
-# Started by hand, it also says a line on Linux and checks the words.
+# Started by hand, such as to check main before a release, it also says a line on Linux and checks the words.
 name: Build
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-    paths-ignore: ["site/**", "**.md", ".github/images/**"]
   pull_request:
     paths-ignore: ["site/**", "**.md", ".github/images/**"]
   workflow_dispatch:
