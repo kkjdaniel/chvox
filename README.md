@@ -27,19 +27,20 @@
 
 ## Features
 
-- **Changes your voice live.** Keep talking, and the new voice follows right behind you in smooth, natural phrases.
-- **Six voices to choose from.** American, English, Indian, Irish, New Zealand and Scottish.
-- **Keeps your expression.** It gets louder and quieter with you, and your own laugh comes through.
-- **Works in your favourite apps.** Calls, games, streams, recordings: anything that lets you choose a microphone.
-- **Runs offline.** After the first download it needs no internet, no account and no subscription.
-- **Pauses in one click.** Press the face and nobody hears a thing until you press it again.
+- Changes your voice live, while you're still talking
+- Six voices: American, English, Indian, Irish, New Zealand and Scottish
+- Gets louder and quieter with you, and keeps your real laugh
+- Works in any app that lets you choose a microphone
+- Runs offline, with no account or subscription
+- Pauses in one click
 
 ## What you need
 
-Windows, a Mac with Apple silicon or 64-bit Linux, and about 2 GB of free graphics memory. The first start downloads the
-AI models (1.5 GB). Windows and Mac also need a free virtual cable, which
-[the setup steps](https://kkjdaniel.github.io/chvox/#setup) cover. Found a problem or have an idea?
-[Tell us](../../issues).
+- Windows, a Mac with Apple silicon, or 64-bit Linux
+- About 2 GB of free graphics memory, and 1.5 GB of disk space for the AI models
+- On Windows and Mac, a free virtual cable ([how to set it up](https://kkjdaniel.github.io/chvox/#setup))
+
+Found a problem or have an idea? [Tell us](../../issues).
 
 ## Build it
 
