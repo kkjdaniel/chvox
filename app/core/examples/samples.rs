@@ -1,6 +1,7 @@
 //! Says a line with every voice, saves it for the voices window, and checks the words. Nothing is played.
 //!
-//! samples FOLDER     writes FOLDER/<id>-sample.wav for each voice; copy the good ones to voice/files
+//! samples FOLDER          writes FOLDER/<id>-sample.wav for each voice; copy the good ones to voice/files
+//! samples FOLDER slow     only the first voice, with time to finish without a graphics card, as on GitHub
 use chvox_core::engine::{Engine, MIC_RATE, RATE, between};
 use chvox_core::{models, voices::VOICES, vox};
 use std::path::Path;
@@ -13,6 +14,11 @@ const LINE: &str = "Hello there! This is how you will sound to your friends. Say
 fn main() {
     let folder = std::env::args().nth(1).expect("a folder to write to");
     std::fs::create_dir_all(&folder).unwrap();
+    let slow = std::env::args().nth(2).is_some_and(|a| a == "slow");
+    let (voices, look, limit) = match slow {
+        true => (&VOICES[..1], Duration::from_secs(20), 900),
+        false => (&VOICES[..], Duration::from_millis(700), 30),
+    };
     let ears = Engine::new(&models::folder()).expect("the models are there");
     vox::start(&models::folder(), &VOICES[0], |_| ()).expect("the voice starts");
     let vox = vox::get().unwrap();
@@ -23,7 +29,7 @@ fn main() {
         made.0.extend_from_slice(sound);
         made.1.get_or_insert_with(Instant::now);
     });
-    for voice in VOICES {
+    for voice in voices {
         *made.lock().unwrap() = (vec![], None);
         let begun = Instant::now();
         vox.use_voice(voice);
@@ -32,9 +38,9 @@ fn main() {
         vox.end().unwrap();
         let mut length = 0;
         loop {
-            sleep(Duration::from_millis(700));
+            sleep(look);
             let now = made.lock().unwrap().0.len();
-            if (now > 0 && now == length) || begun.elapsed().as_secs() > 30 {
+            if (now > 0 && now == length) || begun.elapsed().as_secs() > limit {
                 break;
             }
             length = now;
@@ -45,13 +51,15 @@ fn main() {
         let small: Vec<f32> = (0..sound.len() * MIC_RATE / RATE)
             .map(|i| between(&sound, i as f64 * step))
             .collect();
+        let words = ears.recognise(&small).0;
         println!(
             "{} {}: first sound after {wait:.2} s, {:.1} s long\n  \"{}\"",
             voice.id,
             voice.name,
             sound.len() as f64 / RATE as f64,
-            ears.recognise(&small).0.join(" ")
+            words.join(" ")
         );
+        assert!(!slow || words.len() > 10, "it did not say the line");
         let spec = hound::WavSpec {
             channels: 1,
             sample_rate: RATE as u32,

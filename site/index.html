@@ -267,7 +267,7 @@ footer p{max-width:52rem}
    sum: the command that shows a file's SHA-256. */
 const BUILDS=[
   {os:'windows',name:'Windows',about:'Windows 10 or 11, with a graphics card',sum:'Get-FileHash'},
-  {os:'mac',name:'Mac',about:'Apple silicon, M1 or newer',sum:'shasum -a 256'},
+  {os:'mac',name:'Mac',about:'Apple silicon, macOS 13.3 or newer',sum:'shasum -a 256'},
   {os:'linux',name:'Linux',about:'64-bit, with a graphics card',sum:'sha256sum'},
 ].map(b=>({...b,...RELEASE[b.os]}));
 /* Loudness of the real recordings, in thousandths, 25 a second: [what was said, what Chvox played]. */

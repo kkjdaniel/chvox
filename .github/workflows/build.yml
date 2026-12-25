@@ -1,15 +1,15 @@
 # Builds and tests Chvox on Windows, Mac and Linux.
 # A tag such as v0.2.0, the same as the version in app/Cargo.toml, also publishes a release.
-# Started by hand, it talks through the test clips on Mac and Linux too, as nobody has those at home.
+# Started by hand, it also says a line on Linux and checks the words.
 name: Build
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore: ["site/**", "**.md"]
+    paths-ignore: ["site/**", "**.md", ".github/images/**"]
   pull_request:
-    paths-ignore: ["site/**", "**.md"]
+    paths-ignore: ["site/**", "**.md", ".github/images/**"]
   workflow_dispatch:
 
 permissions:
@@ -162,22 +162,21 @@ jobs:
           path: app/${{ matrix.file }}
           if-no-files-found: error
 
-      # No sound card is needed: the benchmark pretends to be one. These machines are slow, so the
-      # delays mean nothing. What matters is that the right words come out.
-      - name: Talk through the test clips
-        if: github.event_name == 'workflow_dispatch' && runner.os != 'Windows'
+      # GitHub's Linux has only a slow imitation of a graphics card, and its Macs lack things that every real one has.
+      - name: Say a line
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
         timeout-minutes: 30
+        env:
+          GGML_VK_VISIBLE_DEVICES: 0 # the imitation, which the voice engine skips otherwise
         run: |
-          models="$HOME/.local/share/Chvox/models"
-          if [ "$RUNNER_OS" = macOS ]; then models="$HOME/Library/Application Support/Chvox/models"; fi
-          target/release/examples/bench download "$models"
-          target/release/examples/bench run "$RUNNER_OS"
+          target/release/examples/bench download "$HOME/.local/share/Chvox/models"
+          target/release/examples/samples "$RUNNER_TEMP/said" slow
 
   release:
     name: Release
     needs: build
-    # Goes ahead without a Mac or Linux version if that failed. The website then says it is coming soon.
-    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    # Only when all three are there. If GitHub had no Mac free, run the failed ones again and it carries on.
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -192,7 +191,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}
         run: |
-          test -f files/Chvox.exe # never a release without Windows
           cat > notes.md <<EOF
           Chvox for Windows, Mac (Apple silicon) and Linux (64-bit).
 
