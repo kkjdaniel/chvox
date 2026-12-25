@@ -331,7 +331,7 @@ function show(device){
   get.innerHTML=mine?`${logo(mine.os,20)}Download for ${mine.name}`:'Get Chvox';
   if(mine&&mine.file){get.href=mine.file;get.download=''}
   $('found').textContent=what?`You seem to be on ${what}. Chvox is for Windows, Mac and Linux computers.`
-    :BUILDS.some(b=>b.file)?'Pick the version for your device.':'The first version is on its way. You can do the first setup step now.';
+    :'Pick the version for your device.';
   steps(mine?mine.os:'windows');
 }
 $('builds').onclick=e=>{
