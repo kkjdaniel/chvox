@@ -24,7 +24,7 @@ h3{font-size:1.35rem;line-height:1.2}
 p{margin:0}
 a{color:inherit;text-decoration-thickness:2px;text-underline-offset:5px}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
-code{font:.92em Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 button{font:inherit;color:inherit;cursor:pointer}
 svg{flex:none}
 .skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px 16px;z-index:9}
@@ -55,8 +55,12 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 /* The demo: a copy of the app's window, and what to do with it */
 .demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:light-dark(#1c1a17,#2a2824);color:#f6f3ec;overflow:hidden}
 .stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
+/* The window is always laid out at its full 560 by 284, then shrunk as one piece to fit narrower screens.
+   Firefox can only work out the scale when the width is registered as a length. */
+@property --fit{syntax:'<length>';inherits:false;initial-value:560px}
+.fit{width:100%;max-width:560px;aspect-ratio:560/284;min-height:0;container-type:inline-size}
 .app{--card:light-dark(#fff,#171614);--mine:light-dark(#f4f1ea,#3a3731);--text:light-dark(#1c1a17,#f6f3ec);
-width:100%;max-width:560px;background:var(--card);color:var(--text);font-size:15px;line-height:20px;border-radius:20px;overflow:hidden}
+--fit:100cqw;width:560px;height:284px;transform:scale(tan(atan2(var(--fit),560px)));transform-origin:0 0;background:var(--card);color:var(--text);font-size:15px;line-height:20px;border-radius:20px;overflow:hidden}
 .bar{display:flex;align-items:center;justify-content:flex-end;gap:9px;height:44px;background:var(--sun);color:var(--dark)}
 .bar svg{margin:0 18px 0 8px}
 .strip{position:relative;height:164px;background:var(--mine)}
@@ -93,8 +97,8 @@ width:100%;max-width:560px;background:var(--card);color:var(--text);font-size:15
 .pick button[aria-pressed=true]{color:var(--onink)}
 
 /* Personas */
-.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:40px}
-.who{border-radius:28px;color:var(--dark);padding:26px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
+.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
+.who{border-radius:28px;color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
 .who canvas{grid-column:1/-1;display:block;width:100%;height:92px;margin-bottom:22px}
 .who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
 .who .btn{width:84px;min-height:46px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
@@ -103,7 +107,7 @@ width:100%;max-width:560px;background:var(--card);color:var(--text);font-size:15
 .btn.main:hover,.who .btn:hover{background:#45413a}.night .btn.main:hover,.side .btn:hover{background:#ffe07a}
 
 /* Big claims, each with a picture */
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .box{background:var(--panel);border-radius:28px;padding:clamp(24px,4vw,44px)}
 .box p{margin-top:10px;max-width:38rem}
 .wave{margin-top:26px}
@@ -113,10 +117,10 @@ width:100%;max-width:560px;background:var(--card);color:var(--text);font-size:15
 .list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;margin-top:44px}
 .list svg{display:block;margin-bottom:14px}.list p{margin-top:6px;color:var(--soft)}
 
-.steps{list-style:none;padding:0;margin:40px 0 0;counter-reset:n;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.steps li{overflow:clip;counter-increment:n;background:var(--panel);border-radius:28px;padding:26px 28px}
+.steps{list-style:none;padding:0;margin:40px 0 0;counter-reset:n;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.steps li{counter-increment:n;background:var(--panel);border-radius:28px;padding:28px}
 .steps li::before{content:counter(n);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sun);color:var(--dark);font:700 1.3rem Gabarito,sans-serif;margin-bottom:16px}
-.steps p{margin-top:8px}.steps .row+p{margin-top:14px}
+.steps p{margin-top:8px}.steps p code{white-space:nowrap}.steps .row+p{margin-top:14px}
 #setup:not([data-os=windows]) .windows,#setup:not([data-os=mac]) .mac,#setup:not([data-os=linux]) .linux{display:none}
 #pickos{--n:3;--on:var(--sun);--onink:var(--dark);max-width:26rem;margin-top:26px}#pickos button{font-size:1rem;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 4px}
 #setup .windows,#setup .mac,#setup .linux{animation:appear .3s}@keyframes appear{from{opacity:0}}
@@ -135,12 +139,11 @@ footer p{max-width:52rem}
 
 @media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps{grid-template-columns:minmax(0,1fr)}
-.list{grid-template-columns:minmax(0,1fr)}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{width:100%;margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
+.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45;text-wrap:balance}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{width:100%;margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
 .builds li{grid-template-columns:28px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 /* On a phone the logo and the app window already show the character. */
 @media(max-width:640px){#star{display:none}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(max-width:600px){.vol{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pick::before,.pick button{transition:none}#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
@@ -169,7 +172,7 @@ footer p{max-width:52rem}
 </div>
 
 <section class="demo" id="demo" aria-label="Demo">
-  <div class="stage"><div class="app">
+  <div class="stage"><div class="fit"><div class="app">
     <div class="bar"><svg width="12" height="12" aria-hidden="true"><path d="M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg width="12" height="12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
     <div class="strip"><canvas id="strip" role="img" aria-label="Your voice flows in from the left, and the new voice flows out to the right"></canvas>
       <button id="disc" aria-pressed="false" aria-label="Pause the voice"></button></div>
@@ -178,7 +181,7 @@ footer p{max-width:52rem}
       <div class="pill v"><select id="persona" aria-label="Voice"></select><svg width="14" height="9" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="pill" style="margin-left:-6px" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M6.01 3.09L6.28 1.11A7.1 7.1 0 0 1 9.72 1.11L9.99 3.09A5.3 5.3 0 0 1 11.26 3.82L13.11 3.07A7.1 7.1 0 0 1 14.82 6.04L13.25 7.26A5.3 5.3 0 0 1 13.25 8.74L14.82 9.96A7.1 7.1 0 0 1 13.11 12.93L11.26 12.18A5.3 5.3 0 0 1 9.99 12.91L9.72 14.89A7.1 7.1 0 0 1 6.28 14.89L6.01 12.91A5.3 5.3 0 0 1 4.74 12.18L2.89 12.93A7.1 7.1 0 0 1 1.18 9.96L2.75 8.74A5.3 5.3 0 0 1 2.75 7.26L1.18 6.04A7.1 7.1 0 0 1 2.89 3.07L4.74 3.82A5.3 5.3 0 0 1 6.01 3.09Z"/></svg></div>
     </div>
-  </div></div>
+  </div></div></div>
   <div class="side">
     <blockquote>“Yeah, I think we should go left. There’s two of them behind the wall. So wait for me before you push.”</blockquote>
     <button class="btn" id="play">Play it</button>
@@ -313,11 +316,7 @@ function steps(os){
   document.querySelectorAll('#pickos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));
 }
 document.querySelectorAll('#pickos button').forEach(b=>b.insertAdjacentHTML('afterbegin',logo(b.dataset.os,18)));
-document.querySelectorAll('#pickos button').forEach(b=>b.onclick=()=>{
-  const cards=[...document.querySelectorAll('.steps li')],was=cards.map(c=>c.offsetHeight);
-  steps(b.dataset.os);
-  if(!calm.matches)cards.forEach((c,i)=>c.animate({height:[was[i]+'px',c.offsetHeight+'px']},{duration:280,easing:'cubic-bezier(.3,.9,.3,1)'}));
-});
+document.querySelectorAll('#pickos button').forEach(b=>b.onclick=()=>steps(b.dataset.os));
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('cmd').textContent);$('copy').textContent='Copied'}
   catch{getSelection().selectAllChildren($('cmd'));$('copy').textContent='Press Ctrl+C'}
