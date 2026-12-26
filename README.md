@@ -27,16 +27,15 @@
 
 ## Features
 
-Your new voice starts before you have finished your sentence, so the banter keeps moving. It gets quieter or louder when you do, and when you laugh, people hear your own laugh.
+Your new voice starts before you have finished your sentence. It gets quieter or louder as you do, and when you laugh, people hear your own laugh.
 
-- Take it to Discord, D&D night, the game lobby or your stream. It works in any app that lets you choose a microphone
-- Pick an American, English, Indian, Irish, New Zealand or Scottish accent, and swap it in the middle of a call when you get bored
-- Break character in one press. Pause, and they hear the real you
-- Play your new voice in your own headphones first, and get the giggles out before everyone joins
-- The AI runs on your own computer, so nothing you say gets sent off to be changed
-- Free for the whole party, with no account to make and no trial that runs out
-- Someone talking behind you? Turn the sensitivity down to keep them out of it
-- New versions install in one click
+- Your voice is changed on your own computer. No third party processes it, and no recordings are kept
+- Free to use, with no subscription, no paid upgrades and no account
+- Works in Discord, games, streaming software and any other app that lets you choose a microphone
+- American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
+- Press pause and people hear your normal voice
+- Adjustable microphone sensitivity, to keep out people talking in the background
+- Updates install in one click
 
 ## What you need
 
