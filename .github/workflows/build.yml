@@ -150,7 +150,10 @@ jobs:
           cp target/release/chvox dmg/Chvox.app/Contents/MacOS/Chvox
           cp mac/Chvox.icns dmg/Chvox.app/Contents/Resources/
           sed "s/{version}/$version/" mac/Info.plist > dmg/Chvox.app/Contents/Info.plist
-          codesign --force --sign - dmg/Chvox.app # not a paid signature, but Apple silicon needs one
+          # Not a paid signature, but Apple silicon needs one. A Mac remembers who may use the microphone by the
+          # requirement in it, which would otherwise be this very build, so it would ask again after every update.
+          codesign --force --sign - -r='designated => identifier "io.github.kkjdaniel.chvox"' dmg/Chvox.app
+          codesign --verify --strict dmg/Chvox.app
           ln -s /Applications dmg/Applications
           hdiutil create -volname Chvox -srcfolder dmg -format UDZO ${{ matrix.file }}
 
