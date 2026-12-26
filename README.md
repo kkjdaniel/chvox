@@ -27,14 +27,14 @@
 
 ## Features
 
-- **Keeps up with you.** Your new voice starts before you reach the end of your sentence, so nobody is left waiting
-- **Six accents to try on.** American, English, Indian, Irish, New Zealand and Scottish
-- **Plays along with your mood.** Speak softly or get loud and it follows, and your laugh is still your own
-- **Goes where your friends are.** Discord calls, D&D nights, games and streams, in any app with a microphone setting
-- **Keeps it between you and them.** The AI runs on your computer, with no account, no subscription and no online service
-- **Lets you drop the act.** One click and they hear the real you, another and you're back in character
-- **Tunes out the room.** Turn down the sensitivity and quieter voices behind you stay out of it
-- **Stays fresh.** New versions install themselves in one click
+Your new voice starts before you have finished your sentence. It gets quieter or louder when you do, and when you laugh, people hear your own laugh.
+
+- American, English, Indian, Irish, New Zealand and Scottish accents
+- Works in Discord, games, streaming software and anything else that lets you pick a microphone
+- Runs on your own computer, without an account or a subscription
+- Pause it and people hear your normal voice, so you can step out of character to ask about the rules
+- If there are other people talking in the room, turn the sensitivity down to keep them out
+- Installs its own updates when you click the button
 
 ## What you need
 
