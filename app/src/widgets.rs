@@ -2,17 +2,17 @@
 use crate::audio::Picked;
 use crate::motion::{Clock, Spring, faint, follow_windows, mix};
 use crate::theme::{
-    BACK, BODY, DARK, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, Shade, TEXT,
-    WHITE, follow, rgb,
+    BACK, BODY, DARK, HOVER, MAIN, MAIN_OVER, MAIN_TEXT, ON_MAIN, PANEL, SOFT, SUN, TEXT, WHITE,
+    follow, rgb,
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, DispatchPhase, Div, EventEmitter,
-    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, LineCap, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, PathBuilder, PathStyle, Pixels,
-    Render, Rgba, SharedString, Stateful, StatefulInteractiveElement, StrokeOptions, Styled, Task,
-    TitlebarOptions, Window, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions,
-    anchored, canvas, deferred, div, point, px, relative, size,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Task, TitlebarOptions, Window, WindowBounds,
+    WindowControlArea, WindowDecorations, WindowOptions, anchored, canvas, deferred, div, point,
+    px, relative, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -23,48 +23,39 @@ pub const TITLE: f32 = 44.0;
 /// The title of the window that closes the others with it.
 pub const MAIN_WINDOW: &str = "Chvox";
 const MAC: bool = cfg!(target_os = "macos");
-/// The icons come from a font that every Windows has. Elsewhere they are drawings, as on the website.
-#[cfg(windows)]
-mod icons {
-    pub const GEAR: &str = "\u{E713}";
-    pub const SPEAKER: &str = "\u{E767}";
-    pub const MIC: &str = "\u{E720}";
-}
-#[cfg(not(windows))]
-mod icons {
-    pub const GEAR: &str = "gear";
-    pub const SPEAKER: &str = "speaker";
-    pub const MIC: &str = "mic";
-}
-pub use icons::*;
+/// The icons are from Phosphor, as on the website: bold, or filled for playing, pausing and stopping.
+pub const GEAR: &str = "gear-six-bold";
+pub const SPEAKER: &str = "speaker-high-bold";
+pub const MUTED: &str = "microphone-slash-bold";
+pub const PAUSE: &str = "pause-fill";
+pub const PLAY: &str = "play-fill";
+pub const STOP: &str = "stop-fill";
+pub const DOWN: &str = "caret-down-bold";
+pub const TICK: &str = "check-bold";
+pub const SHRINK: &str = "minus-bold";
+pub const CLOSE: &str = "x-bold";
 
-#[cfg(windows)]
-pub fn icon(glyph: &'static str, size: f32) -> Div {
-    div()
-        .flex_none()
-        .font_family("Segoe MDL2 Assets")
-        .text_size(px(size))
-        .line_height(px(size + 2.0))
-        .child(glyph)
-}
-
-#[cfg(not(windows))]
 pub fn icon(name: &'static str, size: f32) -> gpui::Svg {
     // Unlike letters, a drawing does not take its colour from what it is in.
     let drawing = gpui::svg().path(name).text_color(rgb(TEXT));
-    drawing.flex_none().size(px(size + 2.0))
+    drawing.flex_none().size(px(size))
 }
 
-#[cfg(not(windows))]
 pub struct Pictures;
 
-#[cfg(not(windows))]
 impl gpui::AssetSource for Pictures {
     fn load(&self, name: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
         let picture: Option<&[u8]> = match name {
-            GEAR => Some(include_bytes!("../icons/gear.svg")),
-            SPEAKER => Some(include_bytes!("../icons/speaker.svg")),
-            MIC => Some(include_bytes!("../icons/mic.svg")),
+            GEAR => Some(include_bytes!("../icons/gear-six-bold.svg")),
+            SPEAKER => Some(include_bytes!("../icons/speaker-high-bold.svg")),
+            MUTED => Some(include_bytes!("../icons/microphone-slash-bold.svg")),
+            PAUSE => Some(include_bytes!("../icons/pause-fill.svg")),
+            PLAY => Some(include_bytes!("../icons/play-fill.svg")),
+            STOP => Some(include_bytes!("../icons/stop-fill.svg")),
+            DOWN => Some(include_bytes!("../icons/caret-down-bold.svg")),
+            TICK => Some(include_bytes!("../icons/check-bold.svg")),
+            SHRINK => Some(include_bytes!("../icons/minus-bold.svg")),
+            CLOSE => Some(include_bytes!("../icons/x-bold.svg")),
             _ => None,
         };
         Ok(picture.map(Into::into))
@@ -73,30 +64,6 @@ impl gpui::AssetSource for Pictures {
     fn list(&self, _: &str) -> gpui::Result<Vec<SharedString>> {
         Ok(vec![])
     }
-}
-
-/// A microphone in `ink`, with a line through it if `crossed`. `back` is the colour behind it.
-pub fn microphone(crossed: bool, ink: Rgba, back: Rgba) -> Div {
-    let line = move |bounds: Bounds<Pixels>, _: (), window: &mut Window, _: &mut App| {
-        let place = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
-        // First a gap in the background's colour, then the line beside it.
-        for (shift, width, colour) in [(1.6, 2.4, back), (0.0, 2.2, ink)] {
-            let mut path = PathBuilder::stroke(px(width));
-            path.move_to(place(3.0 + shift, 3.0 - shift));
-            path.line_to(place(23.0 + shift, 23.0 - shift));
-            if let Ok(path) = path.build() {
-                window.paint_path(path, colour);
-            }
-        }
-    };
-    div()
-        .relative()
-        .size(px(26.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(MIC, 24.).text_color(ink))
-        .children(crossed.then(|| canvas(|_, _, _| (), line).absolute().size_full()))
 }
 
 /// Anything that can be pressed, by mouse or keyboard.
@@ -162,7 +129,7 @@ pub fn frame(title: &'static str) -> Div {
 /// The window's own title bar. Windows treats it like a real one: it can be dragged, and its buttons
 /// work as usual. Elsewhere it does both itself. It never shows the window's name.
 fn title_bar(title: &'static str) -> impl IntoElement {
-    let control = |id: &'static str, lines: &'static [[f32; 4]], area: WindowControlArea| {
+    let control = |id: &'static str, sign: &'static str, area: WindowControlArea| {
         let button = div()
             .id(id)
             .window_control_area(area)
@@ -173,7 +140,7 @@ fn title_bar(title: &'static str) -> impl IntoElement {
             .items_center()
             .justify_center()
             .hover(|s| s.bg(faint(rgb(DARK), 0.12)))
-            .child(canvas(|_, _, _| (), sign(lines, DARK)).size(px(12.)));
+            .child(icon(sign, 16.).text_color(rgb(DARK)));
         // Windows does this by itself.
         match cfg!(windows) {
             true => button,
@@ -188,7 +155,7 @@ fn title_bar(title: &'static str) -> impl IntoElement {
         .h_full()
         .flex()
         .child(control("shrink", SHRINK, WindowControlArea::Min))
-        .child(control("close", CROSS, WindowControlArea::Close));
+        .child(control("close", CLOSE, WindowControlArea::Close));
     let bar = div()
         .absolute()
         .top_0()
@@ -226,46 +193,6 @@ pub fn title_button(id: &'static str, label: impl Into<SharedString>) -> Statefu
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(label.into())
-}
-
-const SHRINK: &[[f32; 4]] = &[[1.0, 6.0, 11.0, 6.0]];
-const CROSS: &[[f32; 4]] = &[[1.0, 1.0, 11.0, 11.0], [11.0, 1.0, 1.0, 11.0]];
-
-const DOWN: &[[f32; 4]] = &[[2.0, 4.0, 7.0, 9.0], [7.0, 9.0, 12.0, 4.0]];
-const DONE: &[[f32; 4]] = &[[2.0, 7.5, 5.5, 11.0], [5.5, 11.0, 12.0, 3.5]];
-
-/// The arrow on something that opens a list.
-pub fn chevron() -> Div {
-    let arrow = canvas(|_, _, _| (), sign(DOWN, TEXT)).size(px(14.));
-    div().flex_none().child(arrow)
-}
-
-/// The mark on what is in use.
-pub fn tick(colour: Shade) -> Div {
-    let mark = canvas(|_, _, _| (), sign(DONE, colour)).size(px(14.));
-    div().flex_none().child(mark)
-}
-
-/// A sign made of lines with round ends, each given by where it starts and ends.
-fn sign(
-    lines: &'static [[f32; 4]],
-    colour: Shade,
-) -> impl Fn(Bounds<Pixels>, (), &mut Window, &mut App) {
-    move |bounds, _, window, _| {
-        for [x, y, to_x, to_y] in lines {
-            let style = StrokeOptions {
-                line_width: 2.2,
-                line_cap: LineCap::Round,
-                ..Default::default()
-            };
-            let mut path = PathBuilder::fill().with_style(PathStyle::Stroke(style));
-            path.move_to(bounds.origin + point(px(*x), px(*y)));
-            path.line_to(bounds.origin + point(px(*to_x), px(*to_y)));
-            if let Ok(path) = path.build() {
-                window.paint_path(path, rgb(colour));
-            }
-        }
-    }
 }
 
 /// Opens a window of fixed size with whatever `build` makes in it.
@@ -637,10 +564,9 @@ impl Dropdown {
                 .hover(|s| s.bg(rgb(HOVER)))
                 .child(
                     div()
-                        .w(px(14.))
+                        .w(px(16.))
                         .flex_none()
-                        .text_color(rgb(TEXT))
-                        .children(same.then(|| tick(TEXT))),
+                        .children(same.then(|| icon(TICK, 16.))),
                 )
                 .child(div().flex_1().min_w_0().truncate().child(name))
                 .on_click(cx.listener(move |list, _, _, cx| {
@@ -705,7 +631,7 @@ impl Render for Dropdown {
             .hover(|s| s.bg(rgb(HOVER)))
             .child(measure.absolute().left_0().top_0().size_full())
             .child(div().flex_1().min_w_0().truncate().child(name))
-            .child(chevron())
+            .child(icon(DOWN, 16.))
             .on_click(cx.listener(|list, _, _, cx| {
                 // Pressing it while open has just closed the list, so do not open it again.
                 if list.closed.elapsed() > Duration::from_millis(250) {

@@ -1,12 +1,11 @@
 //! The voices window: a row for each voice, to hear it and to choose it.
-use crate::theme::{DARK, DISPLAY, HOVER, PANEL, SOFT, TEXT, rgb};
+use crate::theme::{DARK, DISPLAY, HOVER, PANEL, SOFT, rgb};
 use crate::ui::App;
 use crate::voices::{VOICES, Voice};
-use crate::widgets::{TITLE, frame, pressable, tab_key, tick};
+use crate::widgets::{PLAY, STOP, TICK, TITLE, frame, icon, pressable, tab_key};
 use gpui::{
-    Bounds, Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Pixels, Render, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    div, point, px,
+    Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 const ROW: f32 = 44.0;
@@ -33,14 +32,8 @@ impl VoicesView {
         let used = voice.id == app.settings.voice.id;
         let playing = app.playing.is_some_and(|(id, ..)| id == voice.id);
         let sign = match playing {
-            true => div()
-                .size(px(10.))
-                .rounded(px(2.))
-                .bg(rgb(DARK))
-                .into_any_element(),
-            false => canvas(|_, _, _| (), triangle)
-                .size(px(12.))
-                .into_any_element(),
+            true => STOP,
+            false => PLAY,
         };
         let play = pressable(SharedString::from(format!("play-{}", voice.id)))
             .flex_none()
@@ -51,7 +44,7 @@ impl VoicesView {
             .rounded_full()
             .bg(gpui::rgb(voice.colour))
             .hover(|s| s.opacity(0.8))
-            .child(sign)
+            .child(icon(sign, 14.).text_color(rgb(DARK)))
             .on_click(cx.listener(move |view, _, _, cx| {
                 cx.stop_propagation(); // hearing a voice is not choosing it
                 view.app.update(cx, |app, cx| app.preview(voice, cx));
@@ -85,8 +78,8 @@ impl VoicesView {
             .child(
                 div()
                     .flex_none()
-                    .w(px(14.))
-                    .children(used.then(|| tick(TEXT))),
+                    .w(px(16.))
+                    .children(used.then(|| icon(TICK, 16.))),
             )
             .on_click(cx.listener(move |view, _, _, cx| {
                 view.app.update(cx, |app, cx| app.use_voice(voice, cx));
@@ -95,19 +88,6 @@ impl VoicesView {
             true => row.bg(rgb(PANEL)),
             false => row.hover(|s| s.bg(rgb(HOVER))),
         }
-    }
-}
-
-/// The sign for playing.
-fn triangle(bounds: Bounds<Pixels>, _: (), window: &mut Window, _: &mut gpui::App) {
-    let place = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
-    let mut path = PathBuilder::fill();
-    path.move_to(place(2.5, 0.5));
-    path.line_to(place(12.0, 6.0));
-    path.line_to(place(2.5, 11.5));
-    path.close();
-    if let Ok(path) = path.build() {
-        window.paint_path(path, rgb(DARK));
     }
 }
 

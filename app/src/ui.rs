@@ -15,7 +15,7 @@ use crate::update::{self, Release};
 use crate::voices::Voice;
 use crate::voices_view::{self, VoicesView};
 use crate::widgets::{
-    GEAR, SPEAKER, Slid, Slider, button, chevron, frame, icon, link, microphone, open_window,
+    DOWN, GEAR, MUTED, PAUSE, SPEAKER, Slid, Slider, button, frame, icon, link, open_window,
     percent, pressable, tab_key, title_button, volume_slider,
 };
 use gpui::{
@@ -670,15 +670,8 @@ impl App {
         let inset = px((FACE - size) / 2.0);
         // Paused shows a crossed-out microphone. Under the mouse, it shows what pressing would do.
         let sign = match off > 0.5 {
-            true => microphone(true, rgb(WHITE), rgb(RED)).into_any_element(),
-            false => div()
-                .flex()
-                .gap(px(3.))
-                .children([(); 2].map(|()| {
-                    let bar = div().w(px(4.)).h(px(14.)).rounded(px(2.));
-                    bar.bg(rgb(WHITE))
-                }))
-                .into_any_element(),
+            true => icon(MUTED, 24.),
+            false => icon(PAUSE, 20.),
         };
         let badge = div()
             .absolute()
@@ -693,7 +686,7 @@ impl App {
             .items_center()
             .justify_center()
             .opacity(self.icon_share())
-            .child(sign);
+            .child(sign.text_color(rgb(WHITE)));
         let disc = pressable("disc")
             .absolute()
             .left(px((SIZE.0 - FACE) / 2.0))
@@ -746,7 +739,7 @@ impl App {
             .flex()
             .items_center()
             .gap(px(10.))
-            .child(icon(SPEAKER, 18.))
+            .child(icon(SPEAKER, 24.))
             .child(div().flex_1().child(self.volume.clone()))
             .child(percent(self.settings.volume));
         let voice = pressable("voice")
@@ -770,7 +763,7 @@ impl App {
                     .truncate()
                     .child(self.settings.voice.name),
             )
-            .child(chevron())
+            .child(icon(DOWN, 16.))
             .on_click(cx.listener(|app, _, _, cx| app.open_voices(cx)));
         let gear = pressable("settings")
             .flex_none()
@@ -781,7 +774,7 @@ impl App {
             .rounded_full()
             .bg(rgb(PANEL))
             .hover(|s| s.bg(rgb(HOVER)))
-            .child(icon(GEAR, 18.))
+            .child(icon(GEAR, 24.))
             .on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)));
         let controls = div()
             .flex()
@@ -1035,9 +1028,7 @@ fn time_left(seconds: u64) -> String {
 /// What every window of the app belongs to.
 pub fn application() -> Application {
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
-    #[cfg(not(windows))]
-    let app = app.with_assets(crate::widgets::Pictures);
-    app
+    app.with_assets(crate::widgets::Pictures)
 }
 
 /// Opens the main window with whatever `build` makes. Closing it closes everything.
