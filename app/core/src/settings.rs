@@ -36,6 +36,8 @@ pub struct Settings {
     /// as you are.
     pub volume: f32,
     pub feedback: f32,
+    /// How quiet a sound still counts as you talking, from 0 to 1. At 1 any does.
+    pub sensitivity: f32,
     pub devices: Choice,
     pub voice: &'static Voice,
     pub recogniser: &'static Recogniser,
@@ -63,15 +65,16 @@ impl Settings {
                 name: text("name")?,
             })
         };
-        let volume = |which: &str| {
+        let number = |which: &str, most: f64| {
             saved[which]
                 .as_f64()
-                .map_or(1.0, |v| v.clamp(0.0, 2.0) as f32)
+                .map_or(1.0, |v| v.clamp(0.0, most) as f32)
         };
         Self {
             hear: saved["hear"].as_bool().unwrap_or(true),
-            volume: volume("volume"),
-            feedback: volume("feedback"),
+            volume: number("volume", 2.0),
+            feedback: number("feedback", 2.0),
+            sensitivity: number("sensitivity", 1.0),
             devices: Choice {
                 mic: device("mic"),
                 cable: device("cable"),
@@ -92,6 +95,7 @@ impl Settings {
             "hear": self.hear,
             "volume": self.volume,
             "feedback": self.feedback,
+            "sensitivity": self.sensitivity,
             "mic": device(&self.devices.mic),
             "cable": device(&self.devices.cable),
             "headset": device(&self.devices.headset),
@@ -118,9 +122,9 @@ mod tests {
     fn settings_survive_being_saved() {
         let mut settings = Settings::from_json(&Value::Null);
         assert!(settings.hear && settings.voice.id == voices::VOICES[0].id);
-        assert_eq!(settings.next, None);
+        assert_eq!((settings.sensitivity, settings.next), (1.0, None));
         settings.hear = false;
-        settings.volume = 0.5;
+        (settings.volume, settings.sensitivity) = (0.5, 0.25);
         for recogniser in models::RECOGNISERS {
             (settings.recogniser, settings.next) = (recogniser, Some(recogniser));
             assert_eq!(Settings::from_json(&settings.to_json()), settings);

@@ -7,8 +7,9 @@ use crate::voices::{VOICES, Voice};
 use crate::{models, settings, system};
 use libloading::Library;
 use std::cell::Cell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -21,6 +22,8 @@ const CUSHION: f64 = 0.6;
 const LEAD: f64 = 0.3;
 /// How loud everything is made, before matching how loud you were.
 const LEVEL: f32 = 0.1;
+/// How loud a voice comes out by itself. All of them say a line at 0.08 to 0.14, give or take 3 dB.
+const USUAL: RangeInclusive<f32> = 0.04..=0.25;
 
 /// How much of all the loading is done after each step, going by the time it takes on a normal start.
 const READ: f32 = 0.33;
@@ -52,7 +55,7 @@ const WARMING: Step = Step {
     slow: "Still working.",
     done: PREPARED,
 };
-/// Lines said to warm up, and about how many 80 ms slices of speech that makes.
+/// Lines said to warm up at the start, and about how many 80 ms slices of speech that makes.
 const LINES: usize = 3;
 const SLICES: f32 = 75.0;
 
@@ -76,6 +79,8 @@ pub struct Vox {
     /// What is still to be said in each phrase. The last one is still open.
     waiting: Mutex<VecDeque<Phrase>>,
     voice: Mutex<&'static Voice>,
+    /// The one that is ready. Another may have been chosen since.
+    ready: Mutex<&'static Voice>,
     /// What went wrong since last asked. Kept here rather than sent, so that nothing in here holds
     /// on to a session's news: that is how the window notices that a session has died.
     troubles: Mutex<Vec<Event>>,
@@ -103,7 +108,7 @@ pub fn start(
     std::thread::spawn(move || {
         let loaded = Engine::load(&model, &tell).and_then(|mut engine| {
             tell(PREPARING);
-            let gain = engine.use_voice(voice, |made| {
+            let gain = engine.use_voice(voice, LINES, |made| {
                 let share = (made as f32 / SLICES).min(1.0);
                 let done = PREPARED + share * (LOADED - PREPARED);
                 tell(Step { done, ..WARMING });
@@ -120,6 +125,7 @@ pub fn start(
             output: Mutex::default(),
             waiting: Mutex::new([Phrase::new()].into()),
             voice: Mutex::new(voice),
+            ready: Mutex::new(voice),
             troubles: Mutex::default(),
         });
         let _ = ready.send(Ok(()));
@@ -138,6 +144,12 @@ impl Vox {
     pub fn use_voice(&self, voice: &'static Voice) {
         *self.voice.lock().unwrap() = voice;
         let _ = self.send(Job::Change); // if the voice has stopped, there is nothing to change
+    }
+
+    /// Whether the voice that was chosen last still has to get ready.
+    pub fn changing(&self) -> bool {
+        let chosen = self.voice.lock().unwrap().id;
+        chosen != self.ready.lock().unwrap().id
     }
 
     pub fn say(&self, text: &str, loudness: f32) -> Result<(), String> {
@@ -165,6 +177,12 @@ impl Vox {
     pub fn waiting(&self) -> f64 {
         let waiting = self.waiting.lock().unwrap();
         waiting.iter().flatten().map(|(seconds, _)| seconds).sum()
+    }
+
+    /// Whether it is still saying something, until the last of it has been handed over.
+    pub fn speaking(&self) -> bool {
+        let waiting = self.waiting.lock().unwrap();
+        waiting.len() > 1 || waiting.iter().any(|phrase| !phrase.is_empty())
     }
 
     /// What went wrong since this was last asked, worth telling whoever is talking.
@@ -244,8 +262,11 @@ fn run(
     loop {
         let chosen = *vox.voice.lock().unwrap();
         if chosen.id != voice.id {
-            match engine.use_voice(chosen, |_| ()) {
-                Ok(gain) => (voice, level.gain) = (chosen, gain),
+            match engine.use_voice(chosen, 1, |_| ()) {
+                Ok(gain) => {
+                    (voice, level.gain) = (chosen, gain);
+                    *vox.ready.lock().unwrap() = chosen;
+                }
                 Err(trouble) => {
                     let mut wanted = vox.voice.lock().unwrap();
                     if wanted.id == chosen.id {
@@ -426,6 +447,8 @@ struct Engine {
     session: *mut c_void,
     request: *mut c_void,
     starts: Cell<Starts>,
+    /// What brings each voice used so far to `LEVEL`.
+    gains: HashMap<&'static str, f32>,
 }
 
 impl Engine {
@@ -495,6 +518,7 @@ impl Engine {
             session: null_mut(),
             request: null_mut(),
             starts: Cell::default(),
+            gains: HashMap::new(),
         };
         let (mut registry, mut model, mut session) = (null_mut(), null_mut(), null_mut());
         let file = CString::new(model_file.to_string_lossy().as_ref());
@@ -532,23 +556,37 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Copies a voice, and says a line with it to nobody. Returns what brings it to `LEVEL`.
+    /// Copies a voice, and says some lines with it to nobody, unless that was done before. The engine
+    /// remembers every voice, so that one is ready at once. Returns what brings it to `LEVEL`.
     /// `tell` hears how many slices of speech have been made so far. If it fails, such as for want of
     /// graphics memory, the voice from before goes on working.
-    fn use_voice(&mut self, voice: &Voice, tell: impl Fn(usize)) -> Result<f32, String> {
+    fn use_voice(
+        &mut self,
+        voice: &'static Voice,
+        lines: usize,
+        tell: impl Fn(usize),
+    ) -> Result<f32, String> {
         let request = unsafe { (self.calls.request_create)() };
         let before = std::mem::replace(&mut self.request, request);
         let gain = self
             .describe(&voice.copies())
-            .and_then(|()| self.warm_up(tell));
+            .and_then(|()| match self.gains.get(voice.id) {
+                Some(gain) => Ok((*gain, true)),
+                None => self.warm_up(lines, tell),
+            });
         let unused = match gain {
-            Ok(_) => before,
+            Ok((gain, sure)) => {
+                if sure {
+                    self.gains.insert(voice.id, gain);
+                }
+                before
+            }
             Err(_) => std::mem::replace(&mut self.request, before),
         };
         if !unused.is_null() {
             unsafe { (self.calls.request_free)(unused) };
         }
-        gain
+        gain.map(|(gain, _)| gain)
     }
 
     /// Fills in the request: the recording to copy, the language and the speed.
@@ -569,9 +607,15 @@ impl Engine {
         Err(reason.to_string_lossy().into_owned())
     }
 
-    fn warm_up(&self, tell: impl Fn(usize)) -> Result<f32, String> {
-        let (mut loud, mut made) = (LEVEL, 0);
-        for _ in 0..LINES {
+    /// Says some lines to nobody. Returns what brings the voice to `LEVEL` going by the last one, and whether
+    /// that is worth remembering.
+    fn warm_up(&self, lines: usize, tell: impl Fn(usize)) -> Result<(f32, bool), String> {
+        let (mut loud, mut made, mut sure) = (LEVEL, 0, true);
+        for line in 1.. {
+            // A line that came out wrong is said again, but only once.
+            if line > lines && (sure || line > lines + 1) {
+                break;
+            }
             self.begin()?;
             self.push("I was going to call you yesterday.", true)?;
             let mut all = vec![];
@@ -581,8 +625,9 @@ impl Engine {
                 tell(made);
             }
             loud = loudness(&all);
+            sure = USUAL.contains(&loud) && all.len() > RATE;
         }
-        Ok(LEVEL / loud.max(0.01))
+        Ok((LEVEL / loud.clamp(*USUAL.start(), *USUAL.end()), sure))
     }
 
     fn begin(&self) -> Result<(), String> {

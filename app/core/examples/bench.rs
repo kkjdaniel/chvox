@@ -407,6 +407,7 @@ fn session() {
         hear: false,
         volume: 1.0,
         feedback: 1.0,
+        sensitivity: 1.0,
         devices: choice.clone(),
     };
     let running = Session::start(setup, Arc::new(Pause::default()), events);
@@ -451,7 +452,7 @@ fn session() {
 
 fn devices() {
     let found = match Devices::find(&Choice::default()) {
-        Err(Missing::Cable) => return println!("no virtual cable"),
+        Err(Missing::Cable(_)) => return println!("no virtual cable"),
         Err(Missing::Other(problem)) => return println!("{problem}"),
         Ok(found) => found,
     };

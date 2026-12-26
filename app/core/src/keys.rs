@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-/// Whether the voice is paused.
+/// Whether the voice is paused, and others hear you as you are.
 #[derive(Default)]
 pub struct Pause(AtomicBool);
 

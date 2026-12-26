@@ -2,7 +2,7 @@
 //!
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
-//! interrupted
+//! interrupted changing unplugged
 use chvox::audio::{Lists, Picked};
 use chvox::models::{FULL, LIGHT};
 use chvox::session::{Event, Live, Step};
@@ -55,7 +55,8 @@ fn stage(screen: &str) -> Stage {
             slow: "The first time can take 20 seconds or more. After that it is quick.",
             done: 0.33,
         }),
-        "cable" => Stage::NoCable,
+        "cable" => Stage::NoCable(None),
+        "unplugged" => Stage::NoCable(Some("Headphones (HyperX Cloud II Wireless)".into())),
         "elsewhere" => Stage::Elsewhere,
         "stopped" => Stage::Stopped("No microphone was found.".into()),
         _ => Stage::Running,
@@ -103,6 +104,7 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
         app.settings.next = Some(&FULL);
         app.models = "nowhere".into(); // or it would not be shown where all of it is here
     }
+    app.changing = screen == "changing";
     if screen == "problem" {
         let notice = "Webcam (C920) is not connected, so another device is used.";
         app.show(Event::Notice(notice.into()));
@@ -128,7 +130,7 @@ fn main() {
         let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
         match screen.as_str() {
             "settings" | "switching" | "interrupted" => open_part(cx, false, build),
-            "voices" | "playing" => open_part(cx, true, build),
+            "voices" | "playing" | "changing" => open_part(cx, true, build),
             _ => open(cx, build),
         }
     });

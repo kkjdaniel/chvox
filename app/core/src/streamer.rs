@@ -26,6 +26,12 @@ const CONTEXT: usize = 6;
 const LOW: f64 = 1.0;
 /// With less than this left, even one word is better than a gap.
 const DRY: f64 = 0.3;
+/// Seconds that quieter sound still counts after sound that was loud enough, as words fade out.
+const FADE: f64 = 0.3;
+
+/// Seconds kept from before you were loud enough, if someone further away was talking just then. Words often
+/// begin softly, but with more than this the voice would say some of theirs.
+const LEAD: f64 = 0.2;
 
 /// A few words to say next.
 #[derive(Clone, Debug, Default)]
@@ -39,11 +45,43 @@ pub struct Piece {
     pub sound: Option<Vec<f32>>,
 }
 
+/// Tells you from quieter sound further away, such as other people talking, which the detector cannot.
+#[derive(Default)]
+pub struct Gate {
+    /// Sound has to be this loud to count as you talking. With 0, all of it does.
+    pub least: f32,
+    /// Samples since it last was.
+    faint: usize,
+}
+
+impl Gate {
+    fn open(&mut self, chunk: &[f32]) -> bool {
+        let power = chunk.iter().map(|v| v * v).sum::<f32>() / chunk.len().max(1) as f32;
+        self.faint = match power.sqrt() >= self.least {
+            true => 0,
+            false => self.faint.saturating_add(chunk.len()),
+        };
+        seconds(self.faint) <= FADE
+    }
+}
+
+/// How loud sound has to be at this sensitivity, from 0 to 1. At 1 anything goes. Just below that only the
+/// faintest sound is left out, at 50 dB under the loudest there can be, and at 0 all but a raised voice.
+pub fn least(sensitivity: f32) -> f32 {
+    match sensitivity {
+        s if s >= 1.0 => 0.0,
+        s => 10f32.powf((-18.0 - 32.0 * s.max(0.0)) / 20.0),
+    }
+}
+
 pub struct Streamer {
     engine: Arc<Engine>,
+    pub gate: Gate,
     /// Sound from just before speech is noticed.
     before: Vec<f32>,
     pub talking: bool,
+    /// Whether the detector last heard anyone at all.
+    heard: bool,
     audio: Vec<f32>,
     /// Samples since the last pass.
     fresh: usize,
@@ -64,8 +102,10 @@ impl Streamer {
     pub fn new(engine: Arc<Engine>) -> Self {
         Self {
             engine,
+            gate: Gate::default(),
             before: vec![],
             talking: false,
+            heard: false,
             audio: vec![],
             fresh: 0,
             length: 0,
@@ -82,9 +122,16 @@ impl Streamer {
     /// `behind`: more microphone sound is already waiting, so skip optional work.
     pub fn feed(&mut self, chunk: &[f32], queued: f64, behind: bool) -> Option<Piece> {
         let was = self.talking;
-        self.talking = self.engine.talking(chunk);
+        // The detector always hears everything, as sudden silences in a noise can sound like speech to it.
+        let others = std::mem::replace(&mut self.heard, self.engine.talking(chunk));
+        self.talking = self.gate.open(chunk) && self.heard;
         if self.talking && !was {
-            self.audio = self.before.clone();
+            let most = if others { LEAD } else { 1.0 };
+            let skip = self
+                .before
+                .len()
+                .saturating_sub((most * MIC_RATE as f64) as usize);
+            self.audio = self.before[skip..].to_vec();
             (self.fresh, self.length, self.unspoken) = (0, 0, 0);
             self.last.clear();
             self.said.clear();
@@ -93,6 +140,9 @@ impl Streamer {
         self.before
             .drain(..self.before.len().saturating_sub(MIC_RATE / 2));
         let ended = was && !self.talking;
+        if ended && self.heard {
+            self.before.clear(); // the next phrase may follow at once, and must not repeat the end of this one
+        }
         if !self.talking && !ended {
             return None;
         }
@@ -106,11 +156,12 @@ impl Streamer {
         self.next_piece(ended, queued)
     }
 
-    /// Finish off whatever you were in the middle of saying, and start afresh. Only words are said: a
-    /// sound cut short by pausing may be the start of something that others were not meant to hear.
+    /// Finish off whatever you were in the middle of saying, and start afresh. Only words are said: when
+    /// pausing cuts a sound short, others hear the rest of it from you.
     pub fn flush(&mut self, queued: f64) -> Option<Piece> {
         let was = std::mem::take(&mut self.talking);
         self.engine.reset();
+        self.heard = false;
         self.before.clear();
         if was {
             self.next_piece(true, queued)
@@ -284,6 +335,28 @@ mod tests {
         let now = words(now);
         let count = settled(&now, resume, &words(last), resume > 0, queued);
         now[resume..resume + count].join(" ")
+    }
+
+    #[test]
+    fn only_loud_sound_opens_the_gate_and_it_closes_slowly() {
+        let (loud, faint) = ([0.1; 1600], [0.01; 1600]); // 0.1 s each
+        let mut gate = Gate::default();
+        assert!((0..9).all(|_| gate.open(&[0.0; 1600])), "all goes at first");
+        gate.least = least(0.5);
+        assert!(![(); 4].map(|()| gate.open(&faint))[3]);
+        assert!(gate.open(&loud));
+        let after = [(); 5].map(|()| gate.open(&faint));
+        assert_eq!(after, [true, true, true, false, false]);
+    }
+
+    #[test]
+    fn less_sensitive_needs_louder_sound() {
+        assert_eq!(least(1.0), 0.0);
+        let all = [0.99, 0.75, 0.5, 0.25, 0.0].map(least);
+        assert!(
+            all.is_sorted() && all[0] < 0.004 && all[4] < 0.13,
+            "{all:?}"
+        );
     }
 
     #[test]

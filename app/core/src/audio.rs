@@ -2,7 +2,8 @@
 use crate::engine::{CHUNK, MIC_RATE, RATE};
 use crate::system;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{Device, DeviceType, ErrorKind, FromSample, Host, SampleFormat, SizedSample, Stream};
+use cpal::{InterfaceType, StreamConfig};
 use sherpa_onnx::LinearResampler;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -19,6 +20,7 @@ pub struct Player {
     /// The volume wanted and the volume now, as bits. The second follows the first smoothly.
     volume: AtomicU32,
     gain: AtomicU32,
+    direct: Mutex<Direct>,
 }
 
 impl Default for Player {
@@ -30,6 +32,7 @@ impl Default for Player {
             peak: AtomicU32::default(),
             volume: full(),
             gain: full(),
+            direct: Mutex::default(),
         }
     }
 }
@@ -89,9 +92,108 @@ impl Player {
         self.gain.store(gain.to_bits(), Relaxed);
     }
 
+    /// Adds your own voice to what the output is about to play. The volume does not apply to it.
+    fn fill_direct(&self, out: &mut [f32], channels: usize) {
+        let loudest = self.direct.lock().unwrap().fill(out, channels);
+        let peak = f32::from_bits(self.peak.load(Relaxed)).max(loudest);
+        self.peak.store(peak.to_bits(), Relaxed);
+    }
+
     /// The loudest sound played since this was last asked, 0 to 1.
     pub fn take_peak(&self) -> f32 {
         f32::from_bits(self.peak.swap(0, Relaxed))
+    }
+}
+
+/// Your own voice on its way to an output, just as the microphone gives it.
+#[derive(Default)]
+struct Direct {
+    waiting: VecDeque<f32>,
+    /// Samples per second that the output takes.
+    rate: usize,
+    /// About the most samples that the microphone has given at once lately.
+    given: usize,
+    /// Being played, which begins once there is enough for it not to break off again at once.
+    flowing: bool,
+}
+
+impl Direct {
+    fn add(&mut self, sound: &[f32]) {
+        // After a stall it may give a lot at once, which must not hold everything up from then on.
+        self.given = sound.len().max(self.given - self.given / 50);
+        self.waiting.extend(sound);
+    }
+
+    /// Adds it to the next samples, and returns the loudest of it.
+    fn fill(&mut self, out: &mut [f32], channels: usize) -> f32 {
+        let enough = self.given + out.len() / channels;
+        // The two devices never run at quite the same speed, so it would be heard later and later.
+        if self.waiting.len() > enough * 2 + self.rate / 50 {
+            self.waiting.drain(..self.waiting.len() - enough);
+        }
+        self.flowing |= self.given > 0 && self.waiting.len() >= enough;
+        let mut loudest = 0f32;
+        for frame in out.chunks_mut(channels) {
+            if !self.flowing {
+                break;
+            }
+            let Some(sample) = self.waiting.pop_front() else {
+                self.flowing = false;
+                break;
+            };
+            loudest = loudest.max(sample.abs());
+            for v in frame {
+                // Exactly as it came, unless the voice is still saying something.
+                *v = match *v == 0.0 {
+                    true => sample,
+                    false => limit(*v + sample),
+                };
+            }
+        }
+        loudest
+    }
+}
+
+/// The way from the microphone straight to an output, past everything else, for as long as it is open.
+struct Shortcut<O> {
+    player: Arc<Player>,
+    open: O,
+    was_open: bool,
+    resampler: Option<LinearResampler>,
+}
+
+impl<O: Fn() -> bool> Shortcut<O> {
+    /// The output has to be there already, as its rate must be known.
+    fn new(player: Arc<Player>, rate: usize, open: O) -> Self {
+        let wanted = player.direct.lock().unwrap().rate;
+        let resampler = if rate == wanted {
+            None
+        } else {
+            LinearResampler::create(rate as i32, wanted as i32)
+        };
+        Self {
+            player,
+            open,
+            was_open: false,
+            resampler,
+        }
+    }
+
+    fn pass(&mut self, sound: &[f32]) {
+        let was = std::mem::replace(&mut self.was_open, (self.open)());
+        if !self.was_open {
+            return;
+        }
+        let converted = self.resampler.as_ref().map(|r| r.resample(sound, false));
+        let mut direct = self.player.direct.lock().unwrap();
+        if !was {
+            // Whatever is left from the last time.
+            *direct = Direct {
+                rate: direct.rate,
+                ..Default::default()
+            };
+        }
+        direct.add(converted.as_deref().unwrap_or(sound));
     }
 }
 
@@ -129,15 +231,37 @@ pub struct Lists {
 
 impl Lists {
     pub fn find() -> Self {
-        let host = cpal::default_host();
-        let list = |all: Result<Vec<Device>, cpal::Error>| {
-            all.unwrap_or_default().iter().filter_map(picked).collect()
-        };
+        let list = |all: Vec<Device>| all.iter().filter_map(picked).collect();
+        let (mics, outputs) = ask(all).unwrap_or_default();
         Self {
-            mics: list(host.input_devices().map(Iterator::collect)),
-            outputs: list(host.output_devices().map(Iterator::collect)),
+            mics: list(mics),
+            outputs: list(outputs),
         }
     }
+}
+
+/// Asks the system about its sound devices, always through the same host. Devices are looked up again and
+/// again, and on Linux most new hosts leave a connection open for good, until the sound server takes no more.
+fn ask<T>(question: impl Fn(&Host) -> Result<T, cpal::Error>) -> Result<T, cpal::Error> {
+    static HOST: Mutex<Option<Host>> = Mutex::new(None);
+    let mut kept = HOST.lock().unwrap_or_else(|e| e.into_inner());
+    // The sound server may have started since, and is better than doing without.
+    let best = cpal::available_hosts().first().copied();
+    if let Some(host) = kept.as_ref().filter(|host| Some(host.id()) == best)
+        && let Ok(answer) = question(host)
+    {
+        return Ok(answer);
+    }
+    // The first time, or the sound server was restarted.
+    question(kept.insert(cpal::default_host()))
+}
+
+/// Every microphone and every output.
+fn all(host: &Host) -> Result<(Vec<Device>, Vec<Device>), cpal::Error> {
+    Ok((
+        host.input_devices()?.collect(),
+        host.output_devices()?.collect(),
+    ))
 }
 
 fn picked(device: &Device) -> Option<Picked> {
@@ -154,6 +278,27 @@ pub fn is_cable(name: &str) -> bool {
     system::CABLE_PARTS.iter().any(|part| name.contains(part))
 }
 
+/// Whether an output is heard in the room, where the microphone would pick it up again. Not every system
+/// says so, but then its name or id mostly does.
+fn is_loudspeaker(device: &Device) -> bool {
+    let Ok(about) = device.description() else {
+        return false;
+    };
+    if is_cable(about.name()) {
+        return false;
+    }
+    let id = device.id().map(|id| id.to_string()).unwrap_or_default();
+    about.device_type() == DeviceType::Speaker
+        || about.interface_type() == InterfaceType::Hdmi
+        || sounds_loud(&format!("{} {id}", about.name()))
+}
+
+fn sounds_loud(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let parts = ["speaker", "built-in audio", "hdmi"];
+    parts.iter().any(|part| name.contains(part))
+}
+
 pub struct Devices {
     mic: Device,
     cable: Device,
@@ -167,7 +312,8 @@ pub struct Devices {
 
 /// What can go wrong while finding the devices.
 pub enum Missing {
-    Cable,
+    /// Nowhere for the voice to go: no virtual cable, nor the output that was picked, if one was.
+    Cable(Option<String>),
     Other(String),
 }
 
@@ -181,12 +327,12 @@ fn name(device: &Device) -> String {
 impl Devices {
     /// Finds all three: the picked ones if they are there, or else the most suitable.
     pub fn find(choice: &Choice) -> Result<Self, Missing> {
-        let host = cpal::default_host();
-        let list = |found: Result<_, cpal::Error>| {
-            found.map_err(|e| Missing::Other(format!("{}: {e}", system::AUDIO)))
-        };
-        let mics: Vec<Device> = list(host.input_devices().map(Iterator::collect))?;
-        let outputs: Vec<Device> = list(host.output_devices().map(Iterator::collect))?;
+        let found = ask(|host| {
+            let defaults = (host.default_input_device(), host.default_output_device());
+            Ok((all(host)?, defaults))
+        });
+        let ((mics, outputs), (usual_mic, usual_output)) =
+            found.map_err(|e| Missing::Other(format!("{}: {e}", system::AUDIO)))?;
         let mut absent = vec![];
         let mut wanted = |pick: &Option<Picked>, all: &[Device]| {
             let pick = pick.as_ref()?;
@@ -211,14 +357,18 @@ impl Devices {
                 let called = |start: &&str| outputs.iter().find(|d| name(d).starts_with(*start));
                 system::CABLES.iter().find_map(called).cloned()
             })
-            .ok_or(Missing::Cable)?;
+            .ok_or_else(|| {
+                // A cable is not something to connect: it has to be installed again.
+                let device = choice.cable.as_ref().filter(|pick| !is_cable(&pick.name));
+                Missing::Cable(device.map(|pick| pick.name.clone()))
+            })?;
         let mic = match wanted(&choice.mic, &mics) {
             Some(mic) => mic,
-            None => suitable(host.default_input_device(), &mics, "microphone")?,
+            None => suitable(usual_mic, &mics, "microphone")?,
         };
         let headset = match wanted(&choice.headset, &outputs) {
             Some(headset) => headset,
-            None => suitable(host.default_output_device(), &outputs, "headset")?,
+            None => suitable(usual_output, &outputs, "headset")?,
         };
         Ok(Self {
             mic_name: name(&mic),
@@ -234,6 +384,12 @@ impl Devices {
     /// Whether Discord and the headset share a device, which would play everything twice.
     pub fn shared_output(&self) -> bool {
         matches!((self.cable.id(), self.headset.id()), (Ok(a), Ok(b)) if a == b)
+    }
+
+    /// Whether your own voice can go where the changed one goes. From a loudspeaker it would come back
+    /// through the microphone, louder every time round.
+    pub fn takes_your_voice(&self) -> bool {
+        !is_loudspeaker(&self.cable)
     }
 
     pub fn play_to_cable(
@@ -255,8 +411,11 @@ impl Devices {
     }
 
     /// Hands over the microphone as chunks of the size and rate the speech detector wants, as they come.
+    /// While `direct` says so, it also goes straight to `output`, which has to be open already.
     pub fn listen(
         &self,
+        output: Arc<Player>,
+        direct: impl Fn() -> bool + Send + 'static,
         hear: impl FnMut(Vec<f32>) + Send + 'static,
         lost: Sender<String>,
     ) -> Result<Stream, String> {
@@ -266,10 +425,11 @@ impl Devices {
         };
         let supported = self.mic.default_input_config().map_err(problem)?;
         let config = supported.config();
+        let shortcut = Shortcut::new(output, config.sample_rate as usize, direct);
         let stream = match supported.sample_format() {
-            SampleFormat::F32 => record::<f32>(&self.mic, config, hear, lost),
-            SampleFormat::I16 => record::<i16>(&self.mic, config, hear, lost),
-            SampleFormat::I32 => record::<i32>(&self.mic, config, hear, lost),
+            SampleFormat::F32 => record::<f32>(&self.mic, config, shortcut, hear, lost),
+            SampleFormat::I16 => record::<i16>(&self.mic, config, shortcut, hear, lost),
+            SampleFormat::I32 => record::<i32>(&self.mic, config, shortcut, hear, lost),
             other => {
                 return Err(format!(
                     "{} uses an unsupported format ({other}).",
@@ -297,11 +457,9 @@ fn report(lost: Sender<String>) -> impl FnMut(cpal::Error) + Send + 'static {
 fn play(device: &Device, player: Arc<Player>, lost: Sender<String>) -> Result<Stream, cpal::Error> {
     let usual = device.default_output_config()?;
     let channels = usual.channels().min(2);
-    let sample_rate = if system::CONVERTS {
-        RATE as u32
-    } else {
-        usual.sample_rate()
-    };
+    // Your own voice would lose its high tones at the rate of the voice. Besides, a Mac would switch the
+    // whole device to another rate, and most devices cannot run at that one.
+    let sample_rate = usual.sample_rate();
     let config = StreamConfig {
         channels,
         sample_rate,
@@ -317,6 +475,7 @@ fn play(device: &Device, player: Arc<Player>, lost: Sender<String>) -> Result<St
 fn record<T>(
     device: &Device,
     config: StreamConfig,
+    mut shortcut: Shortcut<impl Fn() -> bool + Send + 'static>,
     mut hear: impl FnMut(Vec<f32>) + Send + 'static,
     lost: Sender<String>,
 ) -> Result<Stream, cpal::Error>
@@ -324,9 +483,12 @@ where
     T: SizedSample,
     f32: FromSample<T>,
 {
-    let mut slicer = Slicer::new(config.sample_rate as usize, config.channels.into());
+    let mut slicer = Slicer::new(config.sample_rate as usize);
+    let mut mixer = Mixer::new(config.channels.into());
     let slice = move |data: &[T], _: &_| {
-        slicer.add(data.iter().map(|v| f32::from_sample_(*v)), &mut hear);
+        let sound = mixer.mix(data.iter().map(|v| f32::from_sample_(*v)));
+        shortcut.pass(&sound);
+        slicer.add(&sound, &mut hear);
     };
     let stream = device.build_input_stream(config, slice, report(lost), None)?;
     stream.play()?;
@@ -349,6 +511,10 @@ impl Feed {
         } else {
             Some(LinearResampler::create(RATE as i32, rate as i32)?)
         };
+        *player.direct.lock().unwrap() = Direct {
+            rate,
+            ..Default::default()
+        };
         Some(Self {
             player,
             resampler,
@@ -357,6 +523,11 @@ impl Feed {
     }
 
     fn fill(&mut self, out: &mut [f32], channels: usize) {
+        self.fill_voice(out, channels);
+        self.player.fill_direct(out, channels);
+    }
+
+    fn fill_voice(&mut self, out: &mut [f32], channels: usize) {
         let Some(resampler) = &self.resampler else {
             return self.player.fill(out, channels);
         };
@@ -376,36 +547,60 @@ impl Feed {
     }
 }
 
-/// Turns whatever the microphone gives into mono chunks at the recogniser's rate.
+/// Makes one channel of all those that a microphone has. An audio interface has one for each of its sockets,
+/// and those with nothing in them must not make you quieter.
+struct Mixer {
+    /// How loud each channel has been over the last few seconds.
+    power: Vec<f32>,
+}
+
+impl Mixer {
+    fn new(channels: usize) -> Self {
+        Self {
+            power: vec![0.0; channels.max(1)],
+        }
+    }
+
+    fn mix(&mut self, samples: impl Iterator<Item = f32>) -> Vec<f32> {
+        let samples: Vec<f32> = samples.collect();
+        let count = self.power.len();
+        let frames = samples.chunks_exact(count);
+        for (channel, power) in self.power.iter_mut().enumerate() {
+            let now = frames.clone().map(|f| f[channel] * f[channel]).sum::<f32>();
+            *power = (now / frames.len().max(1) as f32).max(*power * 0.998);
+        }
+        // Those within 20 dB of the loudest: the two sides of a stereo microphone are, an empty socket is not.
+        let least = self.power.iter().copied().fold(0.0, f32::max) / 100.0;
+        let used: Vec<usize> = (0..count).filter(|c| self.power[*c] >= least).collect();
+        frames
+            .map(|f| used.iter().map(|c| f[*c]).sum::<f32>() / used.len() as f32)
+            .collect()
+    }
+}
+
+/// Turns what the microphone gives into chunks at the recogniser's rate.
 struct Slicer {
-    channels: usize,
     resampler: Option<LinearResampler>,
     waiting: Vec<f32>,
 }
 
 impl Slicer {
-    fn new(rate: usize, channels: usize) -> Self {
+    fn new(rate: usize) -> Self {
         let resampler = if rate == MIC_RATE {
             None
         } else {
             LinearResampler::create(rate as i32, MIC_RATE as i32)
         };
         Self {
-            channels: channels.max(1),
             resampler,
             waiting: vec![],
         }
     }
 
-    fn add(&mut self, samples: impl Iterator<Item = f32>, mut send: impl FnMut(Vec<f32>)) {
-        let samples: Vec<f32> = samples.collect();
-        let mono: Vec<f32> = samples
-            .chunks_exact(self.channels)
-            .map(|f| f.iter().sum::<f32>() / self.channels as f32)
-            .collect();
+    fn add(&mut self, sound: &[f32], mut send: impl FnMut(Vec<f32>)) {
         match &self.resampler {
-            Some(resampler) => self.waiting.extend(resampler.resample(&mono, false)),
-            None => self.waiting.extend(mono),
+            Some(resampler) => self.waiting.extend(resampler.resample(sound, false)),
+            None => self.waiting.extend(sound),
         }
         while self.waiting.len() >= CHUNK {
             send(self.waiting.drain(..CHUNK).collect());
@@ -494,16 +689,147 @@ mod tests {
         }
     }
 
+    /// What an output at 48 kHz plays of a microphone at this rate, which gives 10 ms at a time.
+    fn passed(
+        player: &Arc<Player>,
+        rate: usize,
+        blocks: usize,
+        open: impl Fn(usize) -> bool,
+    ) -> Vec<f32> {
+        let mut feed = Feed::new(player.clone(), 48000).unwrap();
+        let now = std::cell::Cell::new(0);
+        let mut shortcut = Shortcut::new(player.clone(), rate, || open(now.get()));
+        let mut heard = vec![];
+        for block in 0..blocks {
+            now.set(block);
+            let tone = |i| (std::f32::consts::TAU * 440.0 * i as f32 / rate as f32).sin() * 0.95;
+            let sound: Vec<f32> = (block * rate / 100..(block + 1) * rate / 100)
+                .map(tone)
+                .collect();
+            shortcut.pass(&sound);
+            let mut out = [0.0; 480 * 2];
+            feed.fill(&mut out, 2);
+            assert!(out.chunks(2).all(|f| f[0] == f[1]));
+            heard.extend(out.iter().step_by(2));
+        }
+        heard
+    }
+
+    #[test]
+    fn your_own_voice_passes_untouched_and_soon() {
+        let player = Arc::new(Player::default());
+        player.set_volume(0.0); // is only for the voice
+        for rate in [48000, 44100, 24000, 16000] {
+            let heard = passed(&player, rate, 100, |_| true);
+            let begins = heard.iter().position(|v| *v != 0.0).unwrap();
+            assert!(begins <= 960, "{rate}: {begins}");
+            // Without a gap or a jump, and as loud as it was.
+            let steps = heard[begins + 480..].windows(2);
+            assert!(steps.clone().all(|w| (w[1] - w[0]).abs() < 0.06), "{rate}");
+            assert!((loudest(&heard[4800..]) - 0.95).abs() < 0.01, "{rate}");
+            assert!(player.take_peak() > 0.9);
+        }
+        let heard = passed(&player, 48000, 100, |_| true);
+        let tone = |i: usize| (std::f32::consts::TAU * 440.0 * i as f32 / 48000.0).sin() * 0.95;
+        let begins = heard.iter().position(|v| *v != 0.0).unwrap() - 1; // a tone begins with 0
+        let same = |(i, v): (usize, &f32)| *v == tone(i);
+        assert!(heard[begins..].iter().enumerate().all(same));
+    }
+
+    #[test]
+    fn your_own_voice_only_passes_while_paused() {
+        let player = Arc::new(Player::default());
+        assert!(
+            passed(&player, 48000, 50, |_| false)
+                .iter()
+                .all(|v| *v == 0.0)
+        );
+        let heard = passed(&player, 48000, 50, |block| (10..20).contains(&block));
+        let (before, after) = (loudest(&heard[..4800]), loudest(&heard[480 * 22..]));
+        assert_eq!((before, after), (0.0, 0.0));
+        assert!(loudest(&heard[480 * 12..480 * 20]) > 0.9);
+    }
+
+    #[test]
+    fn your_own_voice_never_falls_behind() {
+        let player = Arc::new(Player::default());
+        let mut feed = Feed::new(player.clone(), 48000).unwrap();
+        let mut shortcut = Shortcut::new(player.clone(), 48000, || true);
+        for _ in 0..1000 {
+            shortcut.pass(&[0.1; 490]); // a little more than is played
+            feed.fill(&mut [0.0; 480], 1);
+            let waiting = player.direct.lock().unwrap().waiting.len();
+            assert!(waiting < 48000 / 15, "{waiting}");
+        }
+    }
+
+    #[test]
+    fn a_stall_only_holds_your_voice_up_for_a_moment() {
+        let player = Arc::new(Player::default());
+        let mut feed = Feed::new(player.clone(), 48000).unwrap();
+        let mut shortcut = Shortcut::new(player.clone(), 48000, || true);
+        shortcut.pass(&[0.1; 14400]); // 0.3 s at once
+        let mut waiting = 0;
+        for _ in 0..400 {
+            shortcut.pass(&[0.1; 480]);
+            feed.fill(&mut [0.0; 480], 1);
+            waiting = player.direct.lock().unwrap().waiting.len();
+        }
+        assert!(waiting < 48000 / 15, "{waiting}");
+    }
+
+    #[test]
+    fn your_own_voice_and_the_last_words_never_distort() {
+        let player = Arc::new(Player::default());
+        player.add(&[0.9; RATE]);
+        let heard = passed(&player, 48000, 50, |_| true);
+        let both = loudest(&heard[960..]);
+        assert!(both > 0.95 && both < 1.0, "{both}");
+    }
+
+    #[test]
+    fn an_empty_socket_does_not_make_you_quieter() {
+        let mut mixer = Mixer::new(8);
+        let hum = |i: usize| if i % 16 < 8 { 0.0005 } else { -0.0005 };
+        let quiet = mixer.mix((0..8 * 480).map(hum));
+        assert!((loudest(&quiet) - 0.0005).abs() < 1e-6);
+        let only_first = |i: usize| if i.is_multiple_of(8) { 0.5 } else { hum(i) };
+        assert_eq!(mixer.mix((0..8 * 480).map(only_first)), [0.5; 480]);
+        // It is still that one while you take a breath.
+        assert_eq!(mixer.mix((0..8 * 480).map(hum)).len(), 480);
+        assert_eq!(mixer.mix((0..8 * 480).map(only_first)), [0.5; 480]);
+        // Both sides of a stereo microphone are used, even if one is fainter.
+        let both = Mixer::new(2).mix([0.4, 0.2].into_iter().cycle().take(960));
+        assert!(both.iter().all(|v| (v - 0.3).abs() < 1e-6));
+    }
+
+    #[test]
+    fn loudspeakers_are_told_from_headphones() {
+        for name in [
+            "MacBook Pro-Lautsprecher coreaudio:BuiltInSpeakerDevice",
+            "Speakers (Realtek(R) Audio)",
+            "Built-in Audio Analog Stereo",
+        ] {
+            assert!(sounds_loud(name), "{name}");
+        }
+        for name in [
+            "AirPods Pro",
+            "External Headphones coreaudio:BuiltInHeadphoneOutputDevice",
+            "Loopback Audio",
+        ] {
+            assert!(!sounds_loud(name), "{name}");
+        }
+    }
+
     #[test]
     fn stereo_48k_becomes_mono_16k_chunks() {
-        let mut slicer = Slicer::new(48000, 2);
+        let (mut slicer, mut mixer) = (Slicer::new(48000), Mixer::new(2));
         let tone =
             |i: usize| (std::f32::consts::TAU * 440.0 * (i / 2) as f32 / 48000.0).sin() * 0.5;
         let mut chunks = vec![];
         for start in 0..100 {
-            slicer.add((start * 960..(start + 1) * 960).map(tone), |c| {
-                chunks.push(c)
-            });
+            let sound = mixer.mix((start * 960..(start + 1) * 960).map(tone));
+            slicer.add(&sound, |c| chunks.push(c));
         }
         // One second in, so just under one second out: 31 full chunks.
         assert_eq!(chunks.len(), 31);

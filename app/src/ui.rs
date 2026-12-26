@@ -1,5 +1,5 @@
 //! The main window, and everything the windows share: what is going on and what can be done.
-use crate::audio::Lists;
+use crate::audio::{Devices, Lists};
 use crate::engine::{NORMAL, level};
 use crate::face::face;
 use crate::keys::Pause;
@@ -14,9 +14,10 @@ use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, lo
 use crate::update::{self, Release};
 use crate::voices::Voice;
 use crate::voices_view::{self, VoicesView};
+use crate::vox::{self, Vox};
 use crate::widgets::{
-    DOWN, GEAR, MUTED, PAUSE, SPEAKER, Slid, Slider, button, frame, icon, link, open_window,
-    percent, pressable, tab_key, title_button, volume_slider,
+    DOWN, GEAR, MIC, MUTED, PAUSE, SPEAKER, Slid, Slider, button, frame, icon, link, open_window,
+    percent, pressable, spinner, tab_key, title_button, volume_slider,
 };
 use gpui::{
     AnyElement, AnyWindowHandle, AppContext, Application, ClipboardItem, Context, Div, Entity,
@@ -38,6 +39,8 @@ const BAND: f32 = 72.0;
 const FACE: f32 = 128.0;
 /// How long a problem stays on show.
 const PROBLEM: Duration = Duration::from_secs(8);
+/// How often to look for devices that were connected or unplugged.
+pub const LOOK: Duration = Duration::from_secs(2);
 
 /// Whose work is being downloaded, which has to be said.
 const CREDIT: &str = "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), \
@@ -65,7 +68,8 @@ pub enum Stage {
     Downloading(Arc<Download>),
     Loading(Step),
     Running,
-    NoCable,
+    /// With the name of the output that was picked, if it is that which is missing.
+    NoCable(Option<String>),
     Stopped(String),
     /// Another copy is running, and two would talk over each other.
     Elsewhere,
@@ -88,6 +92,8 @@ pub struct App {
     pub live: Option<Arc<Live>>,
     pub pause: Arc<Pause>,
     pub lists: Lists,
+    /// The chosen voice is still getting ready.
+    pub changing: bool,
     pub settings: Settings,
     /// Only shows things: nothing is started, saved or changed.
     pub idle: bool,
@@ -123,8 +129,8 @@ pub struct App {
     active: bool,
     /// Whether the strip was moving when last looked at.
     moving: bool,
-    /// Whether the window's title says that it is paused.
-    titled: Option<bool>,
+    /// What the window's title says.
+    titled: &'static str,
     _ticker: Task<()>,
 }
 
@@ -139,7 +145,40 @@ impl App {
             _ => app.begin(),
         }
         app.look_for_update(cx);
+        app.wait_for_output(cx);
         app
+    }
+
+    /// Begins again by itself once there is somewhere for the voice to go.
+    fn wait_for_output(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let mut found_before = false;
+            loop {
+                cx.background_executor().timer(LOOK).await;
+                let choice = this.update(cx, |app: &mut Self, _| {
+                    let waiting = matches!(app.stage, Stage::NoCable(_));
+                    waiting.then(|| app.settings.devices.clone())
+                });
+                let Ok(choice) = choice else { return }; // the window has closed
+                let Some(choice) = choice else {
+                    found_before = false;
+                    continue;
+                };
+                let look = async move { Devices::find(&choice).ok().map(|d| d.absent.is_empty()) };
+                let found = cx.background_spawn(look).await;
+                // The microphone of a headset may turn up a moment after the rest of it.
+                if found == Some(true) || found.is_some() && found_before {
+                    let _ = this.update(cx, |app, cx| {
+                        if matches!(app.stage, Stage::NoCable(_)) {
+                            app.begin();
+                            cx.notify();
+                        }
+                    });
+                }
+                found_before = found.is_some();
+            }
+        })
+        .detach();
     }
 
     /// A window that shows `stage` and starts nothing.
@@ -173,6 +212,7 @@ impl App {
             live: None,
             pause: Arc::default(),
             lists: Lists::default(),
+            changing: false,
             settings,
             idle: true,
             playing: None,
@@ -195,7 +235,7 @@ impl App {
             clock: Clock::default(),
             active: true,
             moving: false,
-            titled: None,
+            titled: "",
             _ticker: ticker,
         }
     }
@@ -220,6 +260,7 @@ impl App {
             hear: self.settings.hear,
             volume: self.settings.volume,
             feedback: self.settings.feedback,
+            sensitivity: self.settings.sensitivity,
             devices: self.settings.devices.clone(),
         };
         let (events, news) = channel();
@@ -399,13 +440,30 @@ impl App {
         }
     }
 
-    /// Whether others heard the voice within the last second.
+    /// Whether others heard the voice within the last second, or you while it is paused. The room behind you
+    /// is then heard as well, and is never quite silent.
     fn speaking(&self) -> bool {
         let second = (1.0 / COLUMN) as usize;
+        let least = if self.pause.on() { 0.05 } else { 0.005 };
         self.live.as_ref().is_some_and(|live| {
             let (columns, _) = live.columns();
-            columns.iter().take(second).any(|(_, voice)| *voice > 0.005)
+            columns.iter().take(second).any(|(_, voice)| *voice > least)
         })
+    }
+
+    /// Whether others hear you while the voice is paused, as they mostly do.
+    fn passing(&self) -> bool {
+        let passing = |live: &Arc<Live>| live.passing.load(Relaxed);
+        self.live.as_ref().is_none_or(passing)
+    }
+
+    /// The taskbar shows this too, so it can be checked from inside a game.
+    fn title(&self) -> &'static str {
+        match (self.pause.on(), self.passing()) {
+            (true, true) => "Paused, your own voice is on - Chvox",
+            (true, false) => "Paused - Chvox",
+            _ => "Chvox",
+        }
     }
 
     /// How long to wait before looking again. Slower behind a game, to leave it the graphics card.
@@ -419,7 +477,8 @@ impl App {
 
     /// Catches up with what has happened. Returns whether anything needs redrawing.
     fn tick(&mut self) -> bool {
-        let mut changed = self.catch_up() | self.follow_update() | self.follow_recogniser();
+        let mut changed =
+            self.catch_up() | self.follow_update() | self.follow_recogniser() | self.follow_voice();
         self.time_download();
         if let Stage::Downloading(download) = &self.stage {
             let result = download.result.lock().unwrap().take();
@@ -437,7 +496,7 @@ impl App {
         // Drawn once more after it stops, to leave it at rest.
         let moving = self.lively();
         let moved = std::mem::replace(&mut self.moving, moving);
-        changed || self.titled != Some(self.pause.on()) || moving || moved
+        changed || self.titled != self.title() || moving || moved
     }
 
     fn catch_up(&mut self) -> bool {
@@ -503,7 +562,7 @@ impl App {
                 self.save();
                 self.end();
                 self.stage = match stop {
-                    Stop::NoCable => Stage::NoCable,
+                    Stop::NoCable(picked) => Stage::NoCable(picked),
                     Stop::Problem(problem) => Stage::Stopped(problem),
                 };
             }
@@ -516,7 +575,7 @@ impl App {
         self.save();
         match &self.live {
             Some(live) => live.use_devices(self.settings.devices.clone()),
-            None if matches!(self.stage, Stage::Stopped(_) | Stage::NoCable) => self.begin(),
+            None if matches!(self.stage, Stage::Stopped(_) | Stage::NoCable(_)) => self.begin(),
             None => {}
         }
     }
@@ -534,6 +593,13 @@ impl App {
         self.apply_volumes();
     }
 
+    pub fn set_sensitivity(&mut self, sensitivity: f32) {
+        self.settings.sensitivity = sensitivity;
+        if let Some(live) = &self.live {
+            live.set_sensitivity(sensitivity);
+        }
+    }
+
     fn apply_volumes(&self) {
         if let Some(live) = &self.live {
             live.set_volumes(self.settings.volume, self.settings.feedback);
@@ -546,7 +612,17 @@ impl App {
         if let Some(session) = &self.session {
             session.use_voice(voice);
         }
+        self.follow_voice();
         cx.notify();
+    }
+
+    /// Whether another voice has begun or finished getting ready.
+    fn follow_voice(&mut self) -> bool {
+        if self.idle {
+            return false;
+        }
+        let now = vox::get().is_some_and(Vox::changing);
+        std::mem::replace(&mut self.changing, now) != now
     }
 
     /// Changes what recognises your words, which may have to be fetched first.
@@ -668,10 +744,11 @@ impl App {
         });
         let size = FACE + self.press.now * 3.0;
         let inset = px((FACE - size) / 2.0);
-        // Paused shows a crossed-out microphone. Under the mouse, it shows what pressing would do.
-        let sign = match off > 0.5 {
-            true => icon(MUTED, 24.),
-            false => icon(PAUSE, 20.),
+        // Paused shows whether others hear you instead. Otherwise it shows what pressing would do.
+        let sign = match (off > 0.5, self.passing()) {
+            (true, true) => icon(MIC, 24.),
+            (true, false) => icon(MUTED, 24.),
+            _ => icon(PAUSE, 20.),
         };
         let badge = div()
             .absolute()
@@ -763,7 +840,10 @@ impl App {
                     .truncate()
                     .child(self.settings.voice.name),
             )
-            .child(icon(DOWN, 16.))
+            .child(match self.changing {
+                true => spinner("changing", 16.).into_any_element(),
+                false => icon(DOWN, 16.).into_any_element(),
+            })
             .on_click(cx.listener(|app, _, _, cx| app.open_voices(cx)));
         let gear = pressable("settings")
             .flex_none()
@@ -829,7 +909,7 @@ impl App {
                 )
                 .children((!row.is_empty()).then(|| {
                     let row = div().children(row);
-                    row.flex().items_center().gap(px(14.)).pt(px(8.))
+                    row.flex().items_center().gap(px(8.)).pt(px(8.))
                 }));
             let asleep = f32::from(u8::from(problem.is_some()));
             div()
@@ -861,7 +941,9 @@ impl App {
             }))
         };
         let settings = |cx: &mut Context<Self>| {
-            link("devices", "Settings").on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)))
+            link("devices", "Settings")
+                .ml(px(4.))
+                .on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)))
         };
         let news = self.problem.as_ref().map(|(news, _)| news.as_str());
         match &self.stage {
@@ -929,7 +1011,18 @@ impl App {
                 let about = if slow { step.slow } else { step.about };
                 page(step.title, about, news, vec![])
             }
-            Stage::NoCable => {
+            Stage::NoCable(Some(picked)) => page(
+                "Output not connected",
+                &format!("The voice goes to {picked}. Connect it, and Chvox carries on by itself."),
+                None,
+                vec![
+                    button("other", "Choose another output", true)
+                        .on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)))
+                        .into_any_element(),
+                    again("Check again", false, cx).into_any_element(),
+                ],
+            ),
+            Stage::NoCable(None) => {
                 let get =
                     button("get-cable", NO_CABLE.button, true).on_click(|_, _, cx| match NO_CABLE
                         .does
@@ -992,10 +1085,9 @@ impl Render for App {
             window,
             cx,
         );
-        // The taskbar shows this too, so it can be checked from inside a game.
-        if self.titled != Some(paused) {
-            self.titled = Some(paused);
-            window.set_window_title(if paused { "Paused - Chvox" } else { "Chvox" });
+        if self.titled != self.title() {
+            self.titled = self.title();
+            window.set_window_title(self.titled);
         }
         let body = match self.stage {
             Stage::Running => self.running(cx).into_any_element(),

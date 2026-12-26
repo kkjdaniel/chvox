@@ -2,7 +2,7 @@
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, SOFT, rgb};
 use crate::ui::App;
 use crate::voices::{VOICES, Voice};
-use crate::widgets::{PLAY, STOP, TICK, TITLE, frame, icon, pressable, tab_key};
+use crate::widgets::{PLAY, STOP, TICK, TITLE, frame, icon, pressable, spinner, tab_key};
 use gpui::{
     Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Styled, Window, div, px,
@@ -30,6 +30,7 @@ impl VoicesView {
     fn row(&self, voice: &'static Voice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let app = self.app.read(cx);
         let used = voice.id == app.settings.voice.id;
+        let changing = used && app.changing;
         let playing = app.playing.is_some_and(|(id, ..)| id == voice.id);
         let sign = match playing {
             true => STOP,
@@ -73,13 +74,18 @@ impl VoicesView {
                     .flex_none()
                     .text_size(px(13.))
                     .text_color(rgb(SOFT))
-                    .child(voice.about),
+                    .child(if changing {
+                        "Getting ready"
+                    } else {
+                        voice.about
+                    }),
             )
             .child(
                 div()
                     .flex_none()
                     .w(px(16.))
-                    .children(used.then(|| icon(TICK, 16.))),
+                    .children((used && !changing).then(|| icon(TICK, 16.)))
+                    .children(changing.then(|| spinner("changing", 16.))),
             )
             .on_click(cx.listener(move |view, _, _, cx| {
                 view.app.update(cx, |app, cx| app.use_voice(voice, cx));

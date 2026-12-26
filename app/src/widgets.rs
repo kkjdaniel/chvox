@@ -7,12 +7,12 @@ use crate::theme::{
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, DispatchPhase, Div, EventEmitter,
-    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Task, TitlebarOptions, Window, WindowBounds,
-    WindowControlArea, WindowDecorations, WindowOptions, anchored, canvas, deferred, div, point,
-    px, relative, size,
+    Animation, AnimationExt, AnyWindowHandle, App, AppContext, Bounds, Context, DispatchPhase, Div,
+    EventEmitter, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, Task, TitlebarOptions, Transformation, Window,
+    WindowBounds, WindowControlArea, WindowDecorations, WindowOptions, anchored, canvas, deferred,
+    div, percentage, point, px, relative, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -26,12 +26,14 @@ const MAC: bool = cfg!(target_os = "macos");
 /// The icons are from Phosphor, as on the website: bold, or filled for playing, pausing and stopping.
 pub const GEAR: &str = "gear-six-bold";
 pub const SPEAKER: &str = "speaker-high-bold";
+pub const MIC: &str = "microphone-bold";
 pub const MUTED: &str = "microphone-slash-bold";
 pub const PAUSE: &str = "pause-fill";
 pub const PLAY: &str = "play-fill";
 pub const STOP: &str = "stop-fill";
 pub const DOWN: &str = "caret-down-bold";
 pub const TICK: &str = "check-bold";
+const NOTCH: &str = "circle-notch-bold";
 pub const SHRINK: &str = "minus-bold";
 pub const CLOSE: &str = "x-bold";
 
@@ -41,6 +43,14 @@ pub fn icon(name: &'static str, size: f32) -> gpui::Svg {
     drawing.flex_none().size(px(size))
 }
 
+/// Goes round for as long as something takes.
+pub fn spinner(id: &'static str, size: f32) -> impl IntoElement {
+    let round = Animation::new(Duration::from_millis(900)).repeat();
+    icon(NOTCH, size).with_animation(id, round, |drawing, share| {
+        drawing.with_transformation(Transformation::rotate(percentage(share)))
+    })
+}
+
 pub struct Pictures;
 
 impl gpui::AssetSource for Pictures {
@@ -48,11 +58,13 @@ impl gpui::AssetSource for Pictures {
         let picture: Option<&[u8]> = match name {
             GEAR => Some(include_bytes!("../icons/gear-six-bold.svg")),
             SPEAKER => Some(include_bytes!("../icons/speaker-high-bold.svg")),
+            MIC => Some(include_bytes!("../icons/microphone-bold.svg")),
             MUTED => Some(include_bytes!("../icons/microphone-slash-bold.svg")),
             PAUSE => Some(include_bytes!("../icons/pause-fill.svg")),
             PLAY => Some(include_bytes!("../icons/play-fill.svg")),
             STOP => Some(include_bytes!("../icons/stop-fill.svg")),
             DOWN => Some(include_bytes!("../icons/caret-down-bold.svg")),
+            NOTCH => Some(include_bytes!("../icons/circle-notch-bold.svg")),
             TICK => Some(include_bytes!("../icons/check-bold.svg")),
             SHRINK => Some(include_bytes!("../icons/minus-bold.svg")),
             CLOSE => Some(include_bytes!("../icons/x-bold.svg")),
@@ -617,6 +629,18 @@ impl Render for Dropdown {
             .chosen
             .as_ref()
             .map_or(self.automatic.to_string(), |d| d.name.clone());
+        // With no choices at all, they have not been looked up yet.
+        let gone = self.chosen.as_ref().is_some_and(|chosen| {
+            !self.choices.is_empty() && self.choices.iter().all(|d| d.id != chosen.id)
+        });
+        let gone = gone.then(|| {
+            div()
+                .flex_none()
+                .font_weight(FontWeight::NORMAL)
+                .text_size(px(13.))
+                .text_color(rgb(SOFT))
+                .child("Not connected")
+        });
         let trigger = pressable("trigger")
             .relative()
             .h(px(42.))
@@ -631,6 +655,7 @@ impl Render for Dropdown {
             .hover(|s| s.bg(rgb(HOVER)))
             .child(measure.absolute().left_0().top_0().size_full())
             .child(div().flex_1().min_w_0().truncate().child(name))
+            .children(gone)
             .child(icon(DOWN, 16.))
             .on_click(cx.listener(|list, _, _, cx| {
                 // Pressing it while open has just closed the list, so do not open it again.

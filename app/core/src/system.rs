@@ -18,8 +18,6 @@ mod here {
     /// What the voice engine runs on.
     pub const CARD: &std::ffi::CStr = c"vulkan";
     pub const AUDIO: &str = "Windows audio";
-    /// Whether outputs take sound at any rate, and the system converts it to what the device runs at.
-    pub const CONVERTS: bool = true;
     /// What the system's own choice of device is called.
     pub const DEFAULT: &str = "Windows default";
     /// How the names begin of outputs that lead into other apps, best first.
@@ -80,8 +78,6 @@ mod here {
 
     pub const CARD: &std::ffi::CStr = c"metal";
     pub const AUDIO: &str = "Mac audio";
-    /// cpal would switch the device itself to the rate, and most cannot run at the voice's.
-    pub const CONVERTS: bool = false;
     pub const DEFAULT: &str = "Mac default";
     pub const CABLES: &[&str] = &["VB-Cable", "BlackHole"];
     pub const CABLE_PARTS: &[&str] = &["vb-cable", "blackhole"];
@@ -176,7 +172,6 @@ mod here {
 
     pub const CARD: &std::ffi::CStr = c"vulkan";
     pub const AUDIO: &str = "Linux audio";
-    pub const CONVERTS: bool = true;
     pub const DEFAULT: &str = "System default";
     pub const CABLES: &[&str] = &["Chvox"];
     pub const CABLE_PARTS: &[&str] = &["chvox"];

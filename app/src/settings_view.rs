@@ -3,7 +3,7 @@ use crate::audio::{Lists, Picked, is_cable};
 use crate::models::{RECOGNISERS, Recogniser, recommended};
 use crate::system;
 use crate::theme::{PANEL, SOFT, rgb};
-use crate::ui::App;
+use crate::ui::{App, LOOK};
 use crate::widgets::{
     Chosen, Dropdown, Slid, Slider, Toggle, Toggled, button, frame, percent, tab_key, volume_slider,
 };
@@ -11,12 +11,19 @@ use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::Duration;
 
-pub const SIZE: (f32, f32) = (600.0, 418.0);
+pub const SIZE: (f32, f32) = (600.0, 501.0);
+/// How often to look whether it hears you.
+const LISTEN: Duration = Duration::from_millis(100);
 
 pub struct SettingsView {
     app: Entity<App>,
     mic: Entity<Dropdown>,
+    sensitivity: Entity<Slider>,
+    /// It hears something that it takes for you talking.
+    hears: bool,
     output: Entity<Dropdown>,
     headset: Entity<Dropdown>,
     feedback: Entity<Toggle>,
@@ -56,6 +63,32 @@ impl SettingsView {
         })
         .detach();
 
+        let sensitivity = cx.new(|_| Slider::new(settings.sensitivity, 1.0));
+        cx.subscribe(&sensitivity, |view, _, slid, cx| {
+            cx.notify();
+            view.app.update(cx, |app, _| match slid {
+                Slid::To(place) => app.set_sensitivity(*place),
+                Slid::Done => app.save(),
+            });
+        })
+        .detach();
+        cx.spawn(async move |this, cx| {
+            loop {
+                let looked = this.update(cx, |view: &mut Self, cx| {
+                    let live = &view.app.read(cx).live;
+                    let hears = live.as_ref().is_some_and(|live| live.talking.load(Relaxed));
+                    if std::mem::replace(&mut view.hears, hears) != hears {
+                        cx.notify();
+                    }
+                });
+                if looked.is_err() {
+                    return; // the window has closed
+                }
+                cx.background_executor().timer(LISTEN).await;
+            }
+        })
+        .detach();
+
         let feedback = cx.new(|_| Toggle::new(settings.hear));
         cx.subscribe(&feedback, |view, _, Toggled(on), cx| {
             view.app.update(cx, |app, _| app.set_feedback(*on));
@@ -87,6 +120,8 @@ impl SettingsView {
         let mut view = Self {
             app,
             mic,
+            sensitivity,
+            hears: false,
             output,
             headset,
             feedback,
@@ -97,12 +132,24 @@ impl SettingsView {
         };
         view.show_lists(lists, cx);
         view.show_recogniser(cx);
-        // Looking devices up can take a moment, so the window does not wait for it.
+        // Looking devices up can take a moment, so the window does not wait for it. It goes on for as long
+        // as the window is open, as headphones may be connected meanwhile.
         if !view.app.read(cx).idle {
-            let work = cx.background_spawn(async { Lists::find() });
             cx.spawn(async move |this, cx| {
-                let lists = work.await;
-                let _ = this.update(cx, |view: &mut Self, cx| view.show_lists(lists, cx));
+                let mut shown = None;
+                loop {
+                    let found = cx.background_spawn(async { Lists::find() }).await;
+                    let open = this.update(cx, |view: &mut Self, cx| {
+                        if shown.as_ref() != Some(&found) {
+                            view.show_lists(found.clone(), cx);
+                        }
+                    });
+                    if open.is_err() {
+                        return; // the window has closed
+                    }
+                    shown = Some(found);
+                    cx.background_executor().timer(LOOK).await;
+                }
             })
             .detach();
         }
@@ -250,6 +297,21 @@ impl Render for SettingsView {
             .child(div().flex_1().child(self.level.clone()))
             .child(percent(self.app.read(cx).settings.feedback));
         let app = self.app.read(cx);
+        let sensitivity = div()
+            .flex()
+            .items_center()
+            .gap(px(18.))
+            .child(div().flex_1().child(self.sensitivity.clone()))
+            .child(percent(app.settings.sensitivity));
+        // Easy to set by: stay quiet, and turn it down until this goes out.
+        let light = div()
+            .size(px(8.))
+            .rounded_full()
+            .bg(gpui::rgb(app.settings.voice.colour));
+        let hears = match self.hears {
+            true => remark("It hears something now.").child(light),
+            false => remark("Turn this down if it picks up background noise."),
+        };
         let used = app.settings.recogniser;
         let about = match &app.fetching {
             Some((.., percent)) if app.wanted.is_some() => {
@@ -270,6 +332,8 @@ impl Render for SettingsView {
                 .pt(px(18.))
                 .gap(px(14.))
                 .child(row("Microphone", self.mic.clone()))
+                .child(row("Sensitivity", sensitivity))
+                .child(hears.flex().items_center().gap(px(8.)).mt(px(-8.)))
                 .child(row("Output", self.output.clone()))
                 .child(remark(system::CALL_MIC).mt(px(-8.)))
                 .child(row("Headphones", self.headset.clone()))

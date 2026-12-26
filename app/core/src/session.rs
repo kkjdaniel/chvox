@@ -3,12 +3,12 @@ use crate::audio::{Choice, Devices, Missing, Player};
 use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
 use crate::keys::Pause;
 use crate::models::Recogniser;
-use crate::streamer::{Piece, Streamer};
+use crate::streamer::{Piece, Streamer, least};
 use crate::voices::Voice;
 use crate::vox;
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -48,7 +48,8 @@ const RECOGNITION: Step = Step {
 };
 
 pub enum Stop {
-    NoCable,
+    /// With the name of the output that was picked, if it is that which is missing.
+    NoCable(Option<String>),
     Problem(String),
 }
 
@@ -56,6 +57,9 @@ pub enum Stop {
 pub const COLUMN: f32 = CHUNK as f32 / MIC_RATE as f32;
 /// Columns kept, enough to fill the window.
 const COLUMNS: usize = 80;
+
+/// Longest that the voice may take over its last words before others hear you after pausing.
+const LAST_WORDS: Duration = Duration::from_secs(4);
 
 /// Loudness over the last few seconds, for the moving strip.
 #[derive(Default)]
@@ -70,6 +74,14 @@ struct Columns {
 pub struct Live {
     columns: Mutex<Columns>,
     pub hear: AtomicBool,
+    /// Whether it takes what it hears for you talking.
+    pub talking: AtomicBool,
+    /// How loud that has to be, as bits.
+    least: AtomicU32,
+    /// Whether others hear you while the voice is paused. Not if the voice goes to a loudspeaker.
+    pub passes: AtomicBool,
+    /// And whether they can by now, as the voice has said its last words.
+    pub passing: AtomicBool,
     /// The voice and the headset come out of the same device, so the voice is only played once.
     shared: AtomicBool,
     voice: Arc<Player>,
@@ -103,6 +115,11 @@ impl Live {
         self.headset.set_volume(feedback);
     }
 
+    /// How quiet a sound still counts as you talking, from 0 to 1.
+    pub fn set_sensitivity(&self, sensitivity: f32) {
+        self.least.store(least(sensitivity).to_bits(), Relaxed);
+    }
+
     /// Plays something to the headset only, over whatever else is heard there. Returns how long it lasts.
     pub fn sample(&self, sound: &[f32]) -> Duration {
         self.headset.lay_over(sound);
@@ -133,6 +150,7 @@ pub struct Setup {
     pub hear: bool,
     pub volume: f32,
     pub feedback: f32,
+    pub sensitivity: f32,
     pub devices: Choice,
 }
 
@@ -149,6 +167,7 @@ impl Session {
             ..Default::default()
         });
         live.set_volumes(setup.volume, setup.feedback);
+        live.set_sensitivity(setup.sensitivity);
         let shared = live.clone();
         std::thread::spawn(move || {
             if let Err(stop) = run(setup, &pause, &shared, &events) {
@@ -172,11 +191,16 @@ impl Drop for Session {
     }
 }
 
-fn run(setup: Setup, pause: &Pause, live: &Arc<Live>, events: &Sender<Event>) -> Result<(), Stop> {
+fn run(
+    setup: Setup,
+    pause: &Arc<Pause>,
+    live: &Arc<Live>,
+    events: &Sender<Event>,
+) -> Result<(), Stop> {
     let find = || {
         let choice = live.choice.lock().unwrap().clone();
         Devices::find(&choice).map_err(|missing| match missing {
-            Missing::Cable => Stop::NoCable,
+            Missing::Cable(picked) => Stop::NoCable(picked),
             Missing::Other(problem) => Stop::Problem(problem),
         })
     };
@@ -187,33 +211,50 @@ fn run(setup: Setup, pause: &Pause, live: &Arc<Live>, events: &Sender<Event>) ->
     let _ = events.send(Event::Loading(RECOGNITION));
     let engine = Arc::new(Engine::new(&setup.models, setup.recogniser).map_err(Stop::Problem)?);
 
-    let mut lost_at: Option<Instant> = None;
+    let mut before = Before::default();
     while !live.stop.load(Relaxed) {
         live.reopen.store(false, Relaxed);
         let players = [live.voice.clone(), live.headset.clone()];
         let ended = find().and_then(|devices| {
-            use_devices(
-                &engine,
-                &devices,
-                players,
-                pause,
-                live,
-                events,
-                &mut lost_at,
-            )
+            use_devices(&engine, &devices, players, pause, live, events, &mut before)
         });
         match ended {
             Ok(End::Asked) => {}
-            Ok(End::Broken) => lost_at = Some(Instant::now()),
+            Ok(End::Broken) => before.lost_at = Some(Instant::now()),
             // Windows takes a moment to settle when a headset is unplugged or switched off.
-            Err(_) if lost_at.is_some_and(|t| t.elapsed() < Duration::from_secs(5)) => {}
+            Err(_)
+                if before
+                    .lost_at
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(5)) => {}
             Err(stop) => return Err(stop),
         }
-        if lost_at.is_some() {
+        if before.lost_at.is_some() {
             std::thread::sleep(Duration::from_millis(500));
         }
     }
     Ok(())
+}
+
+/// The devices from before, for when one of them has stopped working.
+#[derive(Default)]
+struct Before {
+    lost_at: Option<Instant>,
+    /// What they were called.
+    names: [String; 3],
+}
+
+impl Before {
+    /// What to tell about the devices that are used now. Bluetooth headphones stop for a moment whenever
+    /// their microphone is opened, which is not worth a word if they are used again.
+    fn notice(&self, names: &[String; 3], absent: &[String]) -> Option<String> {
+        if let Some(name) = absent.first() {
+            return Some(format!(
+                "{name} is not connected, so another device is used."
+            ));
+        }
+        let changed = self.lost_at.is_some() && self.names != *names;
+        changed.then(|| format!("A sound device changed. Listening to {}.", names[0]))
+    }
 }
 
 /// Opens the devices and listens until something changes.
@@ -221,10 +262,10 @@ fn use_devices(
     engine: &Arc<Engine>,
     devices: &Devices,
     players: [Arc<Player>; 2],
-    pause: &Pause,
+    pause: &Arc<Pause>,
     live: &Arc<Live>,
     events: &Sender<Event>,
-    lost_at: &mut Option<Instant>,
+    before: &mut Before,
 ) -> Result<End, Stop> {
     let (lost, broken) = channel();
     let (chunks, mic) = channel();
@@ -242,19 +283,26 @@ fn use_devices(
         strip.push(loudest(&chunk), voice.take_peak());
         let _ = chunks.send(chunk);
     };
-    let _mic = devices.listen(hear, lost).map_err(Stop::Problem)?;
+    // While the voice is paused, others hear you instead, so that nobody has to change microphones.
+    live.passes.store(devices.takes_your_voice(), Relaxed);
+    let (paused, state) = (pause.clone(), live.clone());
+    let direct = move || paused.on() && state.passing.load(Relaxed);
+    let mic_opened = devices.listen(cable.clone(), direct, hear, lost);
+    let _mic = mic_opened.map_err(Stop::Problem)?;
     let _ = events.send(Event::Ready);
-    if let Some(name) = devices.absent.first() {
-        let _ = events.send(Event::Notice(format!(
-            "{name} is not connected, so another device is used."
-        )));
-    } else if lost_at.is_some() {
-        let _ = events.send(Event::Notice(format!(
-            "A sound device changed. Listening to {}.",
-            devices.mic_name
-        )));
+    let names = [
+        &devices.mic_name,
+        &devices.cable_name,
+        &devices.headset_name,
+    ]
+    .map(String::clone);
+    if let Some(notice) = before.notice(&names, &devices.absent) {
+        let _ = events.send(Event::Notice(notice));
     }
-    *lost_at = None;
+    *before = Before {
+        lost_at: None,
+        names,
+    };
     Ok(listen(
         engine.clone(),
         &mic,
@@ -288,6 +336,8 @@ pub fn listen(
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
     let mut streamer = Streamer::new(engine);
     let mut paused = pause.on(); // it may have been for a while, if only the devices changed
+    let mut since = Instant::now();
+    live.passing.store(false, Relaxed);
     let mut next = None;
     let end = loop {
         if live.stop.load(Relaxed) || live.reopen.load(Relaxed) {
@@ -315,22 +365,33 @@ pub fn listen(
         if paused != before {
             if paused {
                 speaker.finish(&mut streamer);
+                since = Instant::now();
             }
             headset.beep(if paused { 330.0 } else { 660.0 });
         }
         if paused {
+            live.talking.store(false, Relaxed);
+            // Never both at once, which would sound like two people talking.
+            let over = !speaker.busy() || since.elapsed() > LAST_WORDS;
+            if over && live.passes.load(Relaxed) {
+                live.passing.store(true, Relaxed);
+            }
             continue;
         }
+        live.passing.store(false, Relaxed);
+        streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
         let was = streamer.talking;
         if let Some(piece) = streamer.feed(&chunk, speaker.queued(), next.is_some()) {
             speaker.say(piece);
         }
+        live.talking.store(streamer.talking, Relaxed);
         if was && !streamer.talking {
             speaker.end();
         }
     };
     // Otherwise the voice would wait for the rest of the phrase, which goes on without this microphone.
     speaker.finish(&mut streamer);
+    live.talking.store(false, Relaxed);
     end
 }
 
@@ -391,8 +452,40 @@ impl Speaker {
         }
     }
 
+    /// Whether others still hear the voice, or are about to.
+    fn busy(&self) -> bool {
+        self.cable.seconds() > 0.0 || vox::get().is_some_and(|vox| vox.speaking())
+    }
+
     /// Seconds of speech not heard yet, including what is still to be made.
     fn queued(&self) -> f64 {
         self.cable.seconds() + vox::get().map_or(0.0, |vox| vox.waiting())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_other_devices_are_worth_a_notice() {
+        let names = |mic: &str| [mic, "Cable", "Headphones"].map(String::from);
+        let mut before = Before {
+            lost_at: None,
+            names: names("AirPods"),
+        };
+        assert_eq!(before.notice(&names("Webcam"), &[]), None, "chosen");
+        before.lost_at = Some(Instant::now());
+        assert_eq!(
+            before.notice(&names("AirPods"), &[]),
+            None,
+            "the same again"
+        );
+        let changed = before.notice(&names("Webcam"), &[]).unwrap();
+        assert!(changed.ends_with("Listening to Webcam."), "{changed}");
+        let absent = before
+            .notice(&names("Webcam"), &["AirPods".into()])
+            .unwrap();
+        assert!(absent.starts_with("AirPods is not connected"), "{absent}");
     }
 }
