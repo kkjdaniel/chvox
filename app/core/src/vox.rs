@@ -223,9 +223,10 @@ struct Level {
     now: f32,
 }
 
-/// Roughly how long it takes to say.
+/// Roughly how long it takes to say. With too long a guess there seems to be more left to say than there
+/// is, so the next words come too late and the voice stops in the middle of one.
 fn seconds(text: &str) -> f64 {
-    (text.chars().count() + 1) as f64 / 14.0
+    (text.chars().count() + 1) as f64 / 18.0
 }
 
 fn run(
