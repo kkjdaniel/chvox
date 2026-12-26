@@ -27,14 +27,14 @@
 
 ## Features
 
-- Changes your voice live, while you're still talking
-- Six voices: American, English, Indian, Irish, New Zealand and Scottish
-- Gets louder and quieter with you, and keeps your real laugh
-- Works in any app that lets you choose a microphone
-- Runs offline, with no account or subscription
-- Pauses in one click, so that others hear your real voice instead
-- Has a sensitivity setting that keeps out people talking behind you
-- Looks for a newer version on GitHub when it starts, and updates itself in one click
+- **Keeps up with you.** Your new voice starts before you reach the end of your sentence, so nobody is left waiting
+- **Six accents to try on.** American, English, Indian, Irish, New Zealand and Scottish
+- **Plays along with your mood.** Speak softly or get loud and it follows, and your laugh is still your own
+- **Goes where your friends are.** Calls, games and streams, in any app with a microphone setting
+- **Keeps it between you and them.** The AI runs on your computer, with no account, no subscription and no online service
+- **Lets you drop the act.** One click and they hear the real you, another and you're back in character
+- **Tunes out the room.** Turn down the sensitivity and quieter voices behind you stay out of it
+- **Stays fresh.** New versions install themselves in one click
 
 ## What you need
 
