@@ -32,7 +32,7 @@
 - Gets louder and quieter with you, and keeps your real laugh
 - Works in any app that lets you choose a microphone
 - Runs offline, with no account or subscription
-- Pauses in one click
+- Pauses in one click, so that others hear your real voice instead
 - Looks for a newer version on GitHub when it starts, and updates itself in one click
 
 ## What you need

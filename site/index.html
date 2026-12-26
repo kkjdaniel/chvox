@@ -38,8 +38,9 @@ svg{flex:none}.i{fill:currentColor}
 .btn{gap:10px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border:2px solid currentColor;border-radius:25px;background:none;font-weight:700;text-decoration:none}
 .btn.main{background:var(--dark);color:#fff;border-color:var(--dark)}
 .night .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
-.btn{transition:background-color .15s}.btn:hover{background:color-mix(in srgb,currentColor 14%,transparent)}.btn:active{opacity:.8}
-.btn.soon{border-style:dashed}.btn.soon:hover{background:none}
+/* Buttons grow a little under the mouse and give way when pressed, as the character does in the app. */
+.btn{transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.btn:hover{transform:scale(1.05)}}.btn:active{transform:scale(.95)}
+.btn.soon{border-style:dashed}.btn.soon:is(:hover,:active){transform:none}
 .note{font-size:.95rem;margin-top:14px}
 
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:14px max(20px,calc(50vw - 560px))}
@@ -93,7 +94,7 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .pill select{appearance:none;width:100%;height:44px;padding:0 38px 0 18px;border:0;border-radius:22px;background:var(--mine);color:inherit;font:700 1.1rem Gabarito,sans-serif;cursor:pointer}
 .side{background:light-dark(#2d2b27,#38352f);padding:28px;display:flex;flex-direction:column;justify-content:center;gap:16px}
 .side blockquote{margin:0;font:600 1.25rem/1.35 Gabarito,sans-serif}
-.side .btn{background:var(--sun);color:var(--dark);border-color:var(--sun)}
+.side .btn{align-self:flex-start;width:64px;height:64px;padding:0;border-radius:50%;background:var(--sun);color:var(--dark);border-color:var(--sun)}
 .side .note{margin:0;color:#c9c3b7}
 .pick{--n:2;--at:0;--on:#4a463f;--onink:#fff;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);border-radius:22px;background:#1c1a17;padding:3px}
 /* The highlight slides to whichever is pressed. */
@@ -107,10 +108,9 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .who{border-radius:28px;color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
 .who canvas{grid-column:1/-1;display:block;width:100%;height:92px;margin-bottom:22px}
 .who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
-.who .btn{width:84px;min-height:46px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
+.who .btn{width:50px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
 #smooth{display:block;width:100%;height:110px;margin-top:34px}
 
-.btn.main:hover,.who .btn:hover{background:#45413a}.night .btn.main:hover,.side .btn:hover{background:#ffe07a}
 
 /* Big claims, each with a picture */
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
@@ -145,12 +145,12 @@ footer p{max-width:52rem}
 
 @media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps{grid-template-columns:minmax(0,1fr)}
-.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45;text-wrap:balance}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{width:100%;margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
+.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45;text-wrap:balance}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 /* On a phone the logo and the app window already show the character. */
 @media(max-width:640px){#star{display:none}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pick::before,.pick button{transition:none}#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.pick::before,.pick button{transition:none}#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
@@ -163,8 +163,9 @@ footer p{max-width:52rem}
 <symbol id="i-volume" viewBox="0 0 256 256"><path d="M157.27,21.22a12,12,0,0,0-12.64,1.31L75.88,76H32A20,20,0,0,0,12,96v64a20,20,0,0,0,20,20H75.88l68.75,53.47A12,12,0,0,0,164,224V32A12,12,0,0,0,157.27,21.22ZM36,100H68v56H36Zm104,99.46L92,162.13V93.87l48-37.33ZM212,128a44,44,0,0,1-11,29.11,12,12,0,1,1-18-15.88,20,20,0,0,0,0-26.43,12,12,0,0,1,18-15.86A43.94,43.94,0,0,1,212,128Zm40,0a83.87,83.87,0,0,1-21.39,56,12,12,0,0,1-17.89-16,60,60,0,0,0,0-80,12,12,0,1,1,17.88-16A83.87,83.87,0,0,1,252,128Z"/></symbol>
 <symbol id="i-down" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></symbol>
 <symbol id="i-gear" viewBox="0 0 256 256"><path d="M128,76a52,52,0,1,0,52,52A52.06,52.06,0,0,0,128,76Zm0,80a28,28,0,1,1,28-28A28,28,0,0,1,128,156Zm113.86-49.57A12,12,0,0,0,236,98.34L208.21,82.49l-.11-31.31a12,12,0,0,0-4.25-9.12,116,116,0,0,0-38-21.41,12,12,0,0,0-9.68.89L128,37.27,99.83,21.53a12,12,0,0,0-9.7-.9,116.06,116.06,0,0,0-38,21.47,12,12,0,0,0-4.24,9.1l-.14,31.34L20,98.35a12,12,0,0,0-5.85,8.11,110.7,110.7,0,0,0,0,43.11A12,12,0,0,0,20,157.66l27.82,15.85.11,31.31a12,12,0,0,0,4.25,9.12,116,116,0,0,0,38,21.41,12,12,0,0,0,9.68-.89L128,218.73l28.14,15.74a12,12,0,0,0,9.7.9,116.06,116.06,0,0,0,38-21.47,12,12,0,0,0,4.24-9.1l.14-31.34,27.81-15.81a12,12,0,0,0,5.85-8.11A110.7,110.7,0,0,0,241.86,106.43Zm-22.63,33.18-26.88,15.28a11.94,11.94,0,0,0-4.55,4.59c-.54,1-1.11,1.93-1.7,2.88a12,12,0,0,0-1.83,6.31L184.13,199a91.83,91.83,0,0,1-21.07,11.87l-27.15-15.19a12,12,0,0,0-5.86-1.53h-.29c-1.14,0-2.3,0-3.44,0a12.08,12.08,0,0,0-6.14,1.51L93,210.82A92.27,92.27,0,0,1,71.88,199l-.11-30.24a12,12,0,0,0-1.83-6.32c-.58-.94-1.16-1.91-1.7-2.88A11.92,11.92,0,0,0,63.7,155L36.8,139.63a86.53,86.53,0,0,1,0-23.24l26.88-15.28a12,12,0,0,0,4.55-4.58c.54-1,1.11-1.94,1.7-2.89a12,12,0,0,0,1.83-6.31L71.87,57A91.83,91.83,0,0,1,92.94,45.17l27.15,15.19a11.92,11.92,0,0,0,6.15,1.52c1.14,0,2.3,0,3.44,0a12.08,12.08,0,0,0,6.14-1.51L163,45.18A92.27,92.27,0,0,1,184.12,57l.11,30.24a12,12,0,0,0,1.83,6.32c.58.94,1.16,1.91,1.7,2.88A11.92,11.92,0,0,0,192.3,101l26.9,15.33A86.53,86.53,0,0,1,219.23,139.61Z"/></symbol>
+<symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></symbol>
-<symbol id="i-muted" viewBox="0 0 256 256"><path d="M56.88,39.93A12,12,0,1,0,39.12,56.07L76,96.64V128a52,52,0,0,0,72.11,48l11.26,12.39A67.34,67.34,0,0,1,128,196a68.07,68.07,0,0,1-68-68,12,12,0,0,0-24,0,92.14,92.14,0,0,0,80,91.22V240a12,12,0,0,0,24,0V219.23a90.39,90.39,0,0,0,35.92-12.68l23.2,25.52a12,12,0,0,0,17.76-16.14ZM128,156a28,28,0,0,1-28-28v-5l29.9,32.89C129.27,156,128.64,156,128,156Zm63-2.42A67.63,67.63,0,0,0,196,128a12,12,0,0,1,24,0,91.48,91.48,0,0,1-6.74,34.61,12,12,0,0,1-22.23-9ZM85.7,33.75A52,52,0,0,1,180,64v56.54a12,12,0,0,1-24,0V64a28,28,0,0,0-50.79-16.28,12,12,0,0,1-19.51-14Z"/></symbol>
+<symbol id="i-mic" viewBox="0 0 256 256"><path d="M128,180a52.06,52.06,0,0,0,52-52V64A52,52,0,0,0,76,64v64A52.06,52.06,0,0,0,128,180ZM100,64a28,28,0,0,1,56,0v64a28,28,0,0,1-56,0Zm40,155.22V240a12,12,0,0,1-24,0V219.22A92.14,92.14,0,0,1,36,128a12,12,0,0,1,24,0,68,68,0,0,0,136,0,12,12,0,0,1,24,0A92.14,92.14,0,0,1,140,219.22Z"/></symbol>
 <symbol id="i-chat" viewBox="0 0 256 256"><path d="M120,128a16,16,0,1,1-16-16A16,16,0,0,1,120,128Zm32-16a16,16,0,1,0,16,16A16,16,0,0,0,152,112Zm84,16A108,108,0,0,1,78.77,224.15L46.34,235A20,20,0,0,1,21,209.66l10.81-32.43A108,108,0,1,1,236,128Zm-24,0A84,84,0,1,0,55.27,170.06a12,12,0,0,1,1,9.81l-9.93,29.79,29.79-9.93a12.1,12.1,0,0,1,3.8-.62,12,12,0,0,1,6,1.62A84,84,0,0,0,212,128Z"/></symbol>
 <symbol id="i-shield" viewBox="0 0 256 256"><path d="M208,36H48A20,20,0,0,0,28,56v56c0,54.29,26.32,87.22,48.4,105.29,23.71,19.39,47.44,26,48.44,26.29a12.1,12.1,0,0,0,6.32,0c1-.28,24.73-6.9,48.44-26.29,22.08-18.07,48.4-51,48.4-105.29V56A20,20,0,0,0,208,36Zm-4,76c0,35.71-13.09,64.69-38.91,86.15A126.28,126.28,0,0,1,128,219.38a126.14,126.14,0,0,1-37.09-21.23C65.09,176.69,52,147.71,52,112V60H204ZM79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0Z"/></symbol>
 <symbol id="i-receipt" viewBox="0 0 256 256"><path d="M216,36H40A20,20,0,0,0,20,56V208a12,12,0,0,0,17.37,10.73L64,205.42l26.63,13.31a12,12,0,0,0,10.74,0L128,205.42l26.63,13.31a12,12,0,0,0,10.74,0L192,205.42l26.63,13.31A12,12,0,0,0,236,208V56A20,20,0,0,0,216,36Zm-4,152.58-14.63-7.31a12,12,0,0,0-10.74,0L160,194.58l-26.63-13.31a12,12,0,0,0-10.74,0L96,194.58,69.37,181.27a12,12,0,0,0-10.74,0L44,188.58V60H212ZM95.51,135.51,111,120,95.51,104.49a12,12,0,0,1,17-17L128,103l15.51-15.52a12,12,0,0,1,17,17L145,120l15.52,15.51a12,12,0,0,1-17,17L128,137l-15.51,15.52a12,12,0,0,1-17-17Z"/></symbol>
@@ -210,7 +211,7 @@ footer p{max-width:52rem}
   </div></div></div>
   <div class="side">
     <blockquote>“Yeah, I think we should go left. There’s two of them behind the wall. So wait for me before you push.”</blockquote>
-    <button class="btn" id="play">Play it</button>
+    <button class="btn" id="play" aria-label="Play"></button>
     <div class="pick" role="group" aria-label="What to listen to"><button id="hv" aria-pressed="true">New voice</button><button id="hm" aria-pressed="false">Original</button></div>
     <p class="note" id="say" aria-live="polite"></p>
   </div>
@@ -238,7 +239,7 @@ footer p{max-width:52rem}
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-chat"/></svg><h3>Works where you talk</h3><p>Calls, games, streams: any app that lets you choose a microphone.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Private by design</h3><p>The AI runs on your own computer, so no online service ever listens to you.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-receipt"/></svg><h3>No sign-up, no subscription</h3><p>There is no account to make and nothing to pay, however much you talk.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause in one press</h3><p>Press one key and your new voice goes quiet. Press it again to carry on.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause in one press</h3><p>One press and others hear your real voice, with no need to change microphones. Press again to carry on.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Listen to your new voice in your headphones, or turn it off and forget it is there.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-window"/></svg><h3>One small window</h3><p>A voice, a volume and a big button. That is all you need to learn.</p></div>
   </div>
@@ -395,7 +396,7 @@ function bar(c,x,mid,w,h,colour,alpha=1){c.globalAlpha=alpha;c.fillStyle=colour;
 
 /* The strip moves as it does in the app: your voice comes in from the left, and the new one goes out to the right. */
 let paused=false,time=3.4,swell=0,who=0;
-const BADGE=58,BADGE_ICON=`<i aria-hidden="true">${icon('pause',20,'stop')}${icon('muted',24,'go')}</i>`;
+const BADGE=58,BADGE_ICON=`<i aria-hidden="true">${icon('pause',20,'stop')}${icon('mic',24,'go')}</i>`;
 function strip(){
   const canvasOf=$('strip'),[c,w,h]=fit(canvasOf),ink=getComputedStyle(canvasOf).color,mid=h/2,centre=w/2,room=h-52,mic=CLIPS.chat[0],voice=VOICES[who].levels;
   const loud=$('vol').value/100,pos=time*RATE,now=Math.floor(pos),part=pos-now;
@@ -419,7 +420,7 @@ const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+
 const lit=[];
 function cards(gone=0){
   document.querySelectorAll('#people canvas').forEach((canvas,k)=>{
-    const[c,w,h]=fit(canvas),all=VOICES[k].levels,from=all.findIndex(v=>v>12),to=all.findLastIndex(v=>v>12)+1,n=Math.floor((w+4)/11),on=playing&&k===who?1:0;
+    const[c,w,h]=fit(canvas),all=VOICES[k].levels,from=all.findIndex(v=>v>12),to=all.findLastIndex(v=>v>12)+1,n=Math.floor((w+4)/11),on=(playing||held)&&k===who?1:0;
     const now=lit[k]=calm.matches?on:mix(lit[k]||0,on,Math.min(1,gone*12));
     for(let i=0;i<n;i++){
       const a=from+Math.floor(i/n*(to-from)),b=Math.max(a+1,from+Math.floor((i+1)/n*(to-from)));
@@ -461,7 +462,8 @@ function draw(){strip();cards();smooth();waves.forEach(wave)}
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
 let av=VOICES[0].audio;
-let playing=false,seen=false,last=0,frame=0;
+/* `held` is paused part-way through, to carry on from there. */
+let playing=false,held=false,seen=false,last=0,frame=0;
 function volume(){am.volume=.5;av.volume=$('vol').value/200;$('vol').style.setProperty('--v',$('vol').value/2+'%');$('volout').value=$('vol').value+'%'}
 function choose(voice){
   av.muted=!voice;am.muted=voice;
@@ -470,7 +472,7 @@ function choose(voice){
 function step(now){
   frame=0;
   const gone=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
-  if(!paused)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
+  if(!paused&&!held)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
   swell=Math.max(0,swell-gone*24);
   if(!calm.matches)clock+=gone;
   /* Only what is on the screen is drawn. */
@@ -481,41 +483,43 @@ function step(now){
 }
 function wake(){if(!frame&&seen&&(playing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
 const about=()=>VOICES[who].live?'A real recording of Chvox. The original is a test voice.':'Made by the AI in Chvox. The original is a test voice.';
-/* Puts the right words on every play button. */
+/* Puts the right sign on every play button. */
 function label(){
-  $('play').textContent=playing?'Stop':'Play it';
-  document.querySelectorAll('#people button').forEach((b,k)=>{
-    const on=playing&&k===who;b.textContent=on?'Stop':'Play';b.setAttribute('aria-label',`${on?'Stop':'Play'} ${VOICES[k].name}`);
-  });
+  const sign=(b,on,what)=>{b.innerHTML=icon(on?'pause':'play',24);b.setAttribute('aria-label',(on?'Pause ':'Play ')+what)};
+  sign($('play'),playing&&!paused,'the demo');
+  document.querySelectorAll('#people button').forEach((b,k)=>sign(b,playing&&!paused&&k===who,VOICES[k].name));
 }
-function stop(){playing=false;am.pause();av.pause();label();strip();cards();wake()}
+function stop(keep=false){playing=false;held=keep;am.pause();av.pause();label();strip();cards();wake()}
+/* What a play button does to the voice that is chosen. */
+function toggle(){if(!playing)start();else if(paused)$('disc').click();else stop(true)}
 function pick(k){
-  const was=av.muted;who=k;av=VOICES[k].audio;av.muted=was;volume();$('persona').value=k;$('say').textContent=about();
+  const was=av.muted;held=false;who=k;av=VOICES[k].audio;av.muted=was;volume();$('persona').value=k;$('say').textContent=about();
   strip();
 }
 async function start(){
   if(paused)$('disc').click();
   /* The recordings begin with the moment before Chvox speaks, which is skipped when listening to the new voice. */
-  time=av.muted?0:Math.max(0,VOICES[who].levels.findIndex(v=>v>12)/RATE-.06);
-  am.currentTime=av.currentTime=time;playing=true;label();volume();last=performance.now();wake();
-  try{await Promise.all([av.play(),am.play()])}
+  if(!held)am.currentTime=av.currentTime=time=av.muted?0:Math.max(0,VOICES[who].levels.findIndex(v=>v>12)/RATE-.06);
+  held=false;playing=true;label();volume();last=performance.now();wake();
+  try{await Promise.all([av.play(),am.ended||am.play()])}
   catch(e){if(playing&&e.name!=='AbortError'){stop();$('say').textContent='The recording would not play in this browser.'}}
 }
-$('play').onclick=()=>playing?stop():start();
+$('play').onclick=toggle;
 $('persona').innerHTML=VOICES.map((p,k)=>`<option value="${k}">${p.name}</option>`).join('');
 $('persona').onchange=e=>{const on=playing;if(on)stop();pick(+e.target.value);if(on)start()};
-$('people').innerHTML=VOICES.map(p=>`<div class="who" style="background:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name}</h3><p>${p.about}</p></div><button class="btn">Play</button></div>`).join('');
+$('people').innerHTML=VOICES.map(p=>`<div class="who" style="background:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name}</h3><p>${p.about}</p></div><button class="btn"></button></div>`).join('');
 document.querySelectorAll('#people button').forEach((b,k)=>b.onclick=()=>{
-  const same=playing&&k===who;if(playing)stop();if(same)return;
+  if(playing&&k===who)return toggle();
+  if(playing)stop();
   choose(true);if(k!==who)pick(k);start();
 });
 $('hv').onclick=()=>choose(true);$('hm').onclick=()=>choose(false);
 $('vol').oninput=()=>{volume();strip()};
 $('disc').onclick=()=>{
   paused=!paused;swell=5;$('disc').setAttribute('aria-pressed',paused);
-  if(playing)if(paused){am.pause();av.pause()}else{av.play().catch(stop);if(!am.ended)am.play().catch(()=>{})}
-  $('say').textContent=paused?'Paused. Nobody hears anything until you press it again.':about();
-  strip();last=performance.now();wake();
+  if(playing)if(paused){am.pause();av.pause()}else{av.play().catch(()=>stop());if(!am.ended)am.play().catch(()=>{})}
+  $('say').textContent=paused?'Paused. In the app, others now hear your real voice.':about();
+  label();strip();last=performance.now();wake();
 };
 const probe=document.body.appendChild(document.createElement('i'));probe.style.cssText='position:absolute;color:var(--voice);border-color:var(--ink)';
 $('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=FACE;
