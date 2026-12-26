@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>A free, open source AI voice changer that runs on your own computer.</b><br>
-  You talk, and another voice says your words a moment behind you. No account, no subscription, nothing sent online.
+  <b>A free, open source AI voice changer for Discord, D&amp;D, games and streams.</b><br>
+  You talk, and another voice says your words a moment behind you. It all runs on your own computer.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 - **Keeps up with you.** Your new voice starts before you reach the end of your sentence, so nobody is left waiting
 - **Six accents to try on.** American, English, Indian, Irish, New Zealand and Scottish
 - **Plays along with your mood.** Speak softly or get loud and it follows, and your laugh is still your own
-- **Goes where your friends are.** Calls, games and streams, in any app with a microphone setting
+- **Goes where your friends are.** Discord calls, D&D nights, games and streams, in any app with a microphone setting
 - **Keeps it between you and them.** The AI runs on your computer, with no account, no subscription and no online service
 - **Lets you drop the act.** One click and they hear the real you, another and you're back in character
 - **Tunes out the room.** Turn down the sensitivity and quieter voices behind you stay out of it
