@@ -61,6 +61,9 @@ cargo run --release
 
 ## Licence
 
-Chvox's own code is [MIT](LICENSE). The finished app includes eSpeak NG, so as a whole it is under the GPL 3.0. The voice
-model, [VoXtream3](https://huggingface.co/herimor/voxtream3), is **not for commercial use**. Everything it is made with is
-in [THIRD-PARTY.md](THIRD-PARTY.md).
+Copyright (c) 2026 kkjdaniel. Chvox is under the [GNU AGPL 3.0](LICENSE): you can use, change and share it, but if you
+give anyone a version of it, or let people use your changed version over a network, you must give them its full source
+code under the same licence. Versions up to 0.7.0 came out with Chvox's own code under the MIT licence.
+
+The voice model, [VoXtream3](https://huggingface.co/herimor/voxtream3), is separate and **not for commercial use**.
+Everything Chvox is made with is in [THIRD-PARTY.md](THIRD-PARTY.md).

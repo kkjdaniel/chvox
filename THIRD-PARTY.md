@@ -1,14 +1,14 @@
 # What Chvox is made with
 
-Chvox's own code is under the [MIT licence](LICENSE). The finished app also contains eSpeak NG, so **the app as a
-whole is under the [GNU GPL 3.0](licenses/GPL-3.0.txt)**. Its complete source is this repository, plus the exact
-sources named in [`app/voice/engine/CMakeLists.txt`](app/voice/engine/CMakeLists.txt), which the build downloads.
+Chvox's own code is under the **[GNU AGPL 3.0](LICENSE)**. The finished app also contains the parts below, each under its
+own licence. Its complete source is this repository, plus the exact sources named in
+[`app/voice/engine/CMakeLists.txt`](app/voice/engine/CMakeLists.txt), which the build downloads.
 
 ## Inside the app
 
 | | Licence |
 |---|---|
-| [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52.0, turns words into sounds | GPL 3.0 or later |
+| [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52.0, turns words into sounds | [GPL 3.0](licenses/GPL-3.0.txt) or later |
 | [audio.cpp](https://github.com/0xShug0/audio.cpp), runs the voice, with [our changes](app/voice/engine/chvox.patch) | [Apache 2.0](licenses/Apache-2.0.txt) |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), runs speech recognition | Apache 2.0 |
 | [Symphonia](https://github.com/pdeljanov/Symphonia), reads the recordings that people add as voices | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
