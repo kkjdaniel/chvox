@@ -151,7 +151,7 @@ pub fn level(x: &[f32], wanted: f32) -> Vec<f32> {
     x
 }
 
-fn soften(x: &mut [f32]) {
+pub fn soften(x: &mut [f32]) {
     let (n, fade) = (x.len(), RATE as f32 / 50.0);
     for (i, v) in x.iter_mut().enumerate() {
         *v *= (i.min(n - 1 - i) as f32 / fade).min(1.0);

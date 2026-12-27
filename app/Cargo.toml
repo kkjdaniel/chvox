@@ -17,6 +17,7 @@ description = "Live voice changer: talk, and another voice says your words a mom
 chvox-core = { path = "core" }
 gpui = "=0.3.0"
 gpui_platform = "=0.3.0"
+unicode-segmentation = "1.10"
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"

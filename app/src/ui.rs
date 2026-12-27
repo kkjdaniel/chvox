@@ -11,7 +11,7 @@ use crate::strip::{Colours, Picture, height, strip};
 use crate::system::{self, NO_CABLE};
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb};
 use crate::update::{self, Release};
-use crate::voices::Voice;
+use crate::voices::{self, VOICES, Voice};
 use crate::voices_view::{self, VoicesView};
 use crate::vox::{self, Vox};
 use crate::widgets::{
@@ -557,6 +557,33 @@ impl App {
         }
         self.follow_voice();
         cx.notify();
+    }
+
+    /// Keeps a voice that sounds like this recording, and speaks with it from now on.
+    pub fn add_voice(
+        &mut self,
+        name: &str,
+        sound: &[f32],
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        self.use_voice(voices::add(name, sound)?, cx);
+        Ok(())
+    }
+
+    pub fn remove_voice(
+        &mut self,
+        voice: &'static Voice,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        voices::remove(voice)?;
+        if self.playing.is_some_and(|(id, ..)| id == voice.id) {
+            self.preview(voice, cx);
+        }
+        if self.settings.voice.id == voice.id {
+            self.use_voice(&VOICES[0], cx);
+        }
+        cx.notify();
+        Ok(())
     }
 
     fn follow_voice(&mut self) -> bool {

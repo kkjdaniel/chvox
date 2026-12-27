@@ -49,6 +49,9 @@ const WARMING: Step = Step {
     done: PREPARED,
 };
 const LINES: usize = 3;
+/// How many voices that people added stay ready, besides all of Chvox's own. The engine has to listen to the
+/// recordings of any others again.
+const ADDED: usize = 24;
 const SLICES: f32 = 75.0;
 
 type Play = Box<dyn Fn(&[f32]) + Send>;
@@ -497,7 +500,7 @@ impl Engine {
         let file = file.map_err(|e| e.to_string())?;
         let family = ModelConfig([c"voxtream3".as_ptr(), null(), null(), null()]);
         let card = BackendConfig(system::CARD.as_ptr(), 0, 2);
-        let slots = CString::new(VOICES.len().to_string()).map_err(|e| e.to_string())?;
+        let slots = CString::new((VOICES.len() + ADDED).to_string()).map_err(|e| e.to_string())?;
         unsafe {
             engine.check(registry_create(null(), &mut registry))?;
             engine.check(model_load(

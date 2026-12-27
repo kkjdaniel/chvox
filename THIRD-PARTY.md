@@ -11,6 +11,7 @@ sources named in [`app/voice/engine/CMakeLists.txt`](app/voice/engine/CMakeLists
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52.0, turns words into sounds | GPL 3.0 or later |
 | [audio.cpp](https://github.com/0xShug0/audio.cpp), runs the voice, with [our changes](app/voice/engine/chvox.patch) | [Apache 2.0](licenses/Apache-2.0.txt) |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), runs speech recognition | Apache 2.0 |
+| [Symphonia](https://github.com/pdeljanov/Symphonia), reads the recordings that people add as voices | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 | [GPUI](https://gpui.rs), draws the windows | Apache 2.0 |
 | [Gabarito](app/fonts/Gabarito-OFL.txt) and [Figtree](app/fonts/Figtree-OFL.txt), the typefaces | SIL Open Font License 1.1 |
 | [Phosphor Icons](https://phosphoricons.com) 2.1.1, the [icons](app/icons), also on the website | [MIT](licenses/Phosphor-MIT.txt) |

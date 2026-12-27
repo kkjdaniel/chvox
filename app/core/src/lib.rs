@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod clip;
 pub mod download;
 pub mod engine;
 pub mod keys;

@@ -33,6 +33,7 @@ Your new voice starts before you have finished your sentence. It gets quieter or
 - Free to use, with no subscription, no paid upgrades and no account
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
+- Add your own voices from a short recording, which stays on your computer
 - Press pause and people hear your normal voice
 - Adjustable microphone sensitivity, to keep out people talking in the background
 - Updates install in one click

@@ -1,28 +1,236 @@
-use crate::theme::{DARK, DISPLAY, HOVER, PANEL, SOFT, rgb};
+use crate::clip;
+use crate::field::{Field, Typed};
+use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, rgb};
 use crate::ui::App;
-use crate::voices::{VOICES, Voice};
-use crate::widgets::{PLAY, STOP, TICK, TITLE, frame, icon, pressable, spinner, tab_key};
-use gpui::{
-    Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+use crate::voices::{self, VOICES, Voice};
+use crate::widgets::{
+    BIN, PLAY, STOP, Scrollbar, TICK, TITLE, button, frame, icon, pressable, spinner, tab_key,
 };
+use gpui::{
+    AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    PathPromptOptions, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, point, px,
+};
+use std::path::Path;
 
 const ROW: f32 = 44.0;
 const GAP: f32 = 4.0;
 const EDGE: f32 = 12.0;
-pub const SIZE: (f32, f32) = (
-    360.0,
-    TITLE + EDGE * 2.0 + VOICES.len() as f32 * (ROW + GAP) - GAP,
-);
+const FOOT: f32 = 86.0;
+/// Fits Chvox's own voices and half a row, so that one cut in two shows that there are more.
+const LIST: f32 = EDGE + (VOICES.len() as f32 + 0.5) * (ROW + GAP);
+pub const SIZE: (f32, f32) = (360.0, TITLE + LIST + FOOT);
 
 pub struct VoicesView {
     app: Entity<App>,
+    name: Entity<Field>,
+    adding: Adding,
+    /// Asked to be removed, which takes a second press.
+    removing: Option<&'static str>,
+    problem: Option<String>,
+    scroll: ScrollHandle,
+    bar: Entity<Scrollbar>,
+}
+
+enum Adding {
+    No,
+    /// A file is being chosen or read.
+    Choosing,
+    Naming(Vec<f32>),
 }
 
 impl VoicesView {
     pub fn new(app: Entity<App>, cx: &mut Context<Self>) -> Self {
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        Self { app }
+        let name = cx.new(|cx| Field::new("Name", cx));
+        cx.observe(&name, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&name, |view, _, typed, cx| match typed {
+            Typed::Enter => view.add(cx),
+            Typed::Escape => view.cancel(cx),
+        })
+        .detach();
+        let scroll = ScrollHandle::new();
+        let used = app.read(cx).settings.voice.id;
+        let mut all = VOICES.iter().chain(voices::added());
+        let row = all.position(|voice| voice.id == used).unwrap_or(0) as f32;
+        let middle = EDGE + row * (ROW + GAP) + ROW / 2.0;
+        scroll.set_offset(point(px(0.), px((LIST / 2.0 - middle).min(0.0))));
+        let bar = cx.new(|_| Scrollbar::new(scroll.clone()));
+        Self {
+            app,
+            name,
+            adding: Adding::No,
+            removing: None,
+            problem: None,
+            scroll,
+            bar,
+        }
+    }
+
+    fn choose(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !matches!(self.adding, Adding::No) {
+            return;
+        }
+        (self.adding, self.problem) = (Adding::Choosing, None);
+        let asked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        cx.spawn_in(window, async move |view, cx| {
+            let path = match asked.await {
+                Ok(Ok(paths)) => paths.and_then(|paths| paths.into_iter().next()),
+                Ok(Err(problem)) => {
+                    let problem = format!("No file could be chosen: {problem}");
+                    let _ = view.update(cx, |view, cx| view.stop(Some(problem), cx));
+                    return;
+                }
+                Err(_) => None,
+            };
+            let Some(path) = path else {
+                let _ = view.update(cx, |view, cx| view.stop(None, cx));
+                return;
+            };
+            let file = path.clone();
+            let work = cx.background_spawn(async move { clip::read(&file) });
+            let sound = work.await;
+            let _ = view.update_in(cx, |view, window, cx| match sound {
+                Ok(sound) => view.ask_name(sound, &path, window, cx),
+                Err(problem) => view.stop(Some(problem), cx),
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub fn ask_name(
+        &mut self,
+        sound: Vec<f32>,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.adding = Adding::Naming(sound);
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        self.name
+            .update(cx, |field, cx| field.suggest(name.trim(), window, cx));
+        cx.notify();
+    }
+
+    fn stop(&mut self, problem: Option<String>, cx: &mut Context<Self>) {
+        (self.adding, self.problem) = (Adding::No, problem);
+        cx.notify();
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.stop(None, cx);
+    }
+
+    fn add(&mut self, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).text().trim().to_string();
+        let Adding::Naming(sound) = &self.adding else {
+            return;
+        };
+        if name.is_empty() {
+            return;
+        }
+        let added = self
+            .app
+            .update(cx, |app, cx| app.add_voice(&name, sound, cx));
+        match added {
+            Ok(()) => {
+                self.scroll.scroll_to_bottom();
+                self.stop(None, cx);
+            }
+            Err(problem) => self.problem = Some(problem),
+        }
+        cx.notify();
+    }
+
+    fn remove(&mut self, voice: &'static Voice, cx: &mut Context<Self>) {
+        if self.removing.replace(voice.id) == Some(voice.id) {
+            self.removing = None;
+            let removed = self.app.update(cx, |app, cx| app.remove_voice(voice, cx));
+            self.problem = removed.err();
+        }
+        cx.notify();
+    }
+
+    fn bin(&self, voice: &'static Voice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let bin = pressable(SharedString::from(format!("remove-{}", voice.id)))
+            .flex_none()
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(14.))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                cx.stop_propagation();
+                view.remove(voice, cx);
+            }));
+        match self.removing == Some(voice.id) {
+            true => bin
+                .px(px(12.))
+                .bg(rgb(RED))
+                .hover(|s| s.opacity(0.8))
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(WHITE))
+                .child("Remove?")
+                .on_mouse_down_out(cx.listener(|view, _, _, cx| {
+                    view.removing = None;
+                    cx.notify();
+                })),
+            false => bin
+                .w(px(28.))
+                .opacity(0.6)
+                .hover(|s| s.opacity(1.0))
+                .child(icon(BIN, 16.).text_color(rgb(TEXT))),
+        }
+    }
+
+    fn foot(&self, cx: &mut Context<Self>) -> Div {
+        let small = |text: &str| {
+            let colour = if self.problem.is_some() { WARN } else { SOFT };
+            let text = self.problem.as_deref().unwrap_or(text).to_string();
+            div()
+                .px(px(6.))
+                .text_size(px(13.))
+                .line_height(px(18.))
+                .text_color(rgb(colour))
+                .child(text)
+        };
+        let foot = div()
+            .flex_none()
+            .px(px(EDGE))
+            .pt(px(8.))
+            .pb(px(EDGE))
+            .flex()
+            .flex_col();
+        if !matches!(self.adding, Adding::Naming(_)) {
+            let choose = button("add", "Add a voice", false)
+                .justify_center()
+                .on_click(cx.listener(|view, _, window, cx| view.choose(window, cx)));
+            let about = small("Needs a clear recording of at least 5 seconds.");
+            return foot.gap(px(6.)).child(choose).child(about.text_center());
+        }
+        let nameless = self.name.read(cx).text().trim().is_empty();
+        let add = button("save", "Add", true)
+            .flex_1()
+            .justify_center()
+            .opacity(if nameless { 0.4 } else { 1.0 })
+            .on_click(cx.listener(|view, _, _, cx| view.add(cx)));
+        let cancel = button("cancel", "Cancel", false)
+            .flex_1()
+            .justify_center()
+            .on_click(cx.listener(|view, _, _, cx| view.cancel(cx)));
+        foot.gap(px(10.))
+            .child(self.name.clone())
+            .child(small(
+                "The recording stays on this computer. Only add a voice that you have permission to use.",
+            ))
+            .child(div().flex().gap(px(8.)).child(cancel).child(add))
     }
 
     fn row(&self, voice: &'static Voice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -67,8 +275,9 @@ impl VoicesView {
             .rounded(px(ROW / 2.0))
             .child(play)
             .child(name)
-            .child(
-                div()
+            .child(match voice.is_added() && !changing {
+                true => self.bin(voice, cx).into_any_element(),
+                false => div()
                     .flex_none()
                     .text_size(px(13.))
                     .text_color(rgb(SOFT))
@@ -76,8 +285,9 @@ impl VoicesView {
                         "Getting ready"
                     } else {
                         voice.about
-                    }),
-            )
+                    })
+                    .into_any_element(),
+            })
             .child(
                 div()
                     .flex_none()
@@ -97,21 +307,29 @@ impl VoicesView {
 
 impl Render for VoicesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows: Vec<_> = VOICES
-            .iter()
+        let rows: Vec<_> = (VOICES.iter().chain(voices::added()))
             .map(|voice| self.row(voice, cx).into_any_element())
             .collect();
-        frame("Voices").on_key_down(tab_key).child(
-            div()
-                .id("list")
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .p(px(EDGE))
-                .flex()
-                .flex_col()
-                .gap(px(GAP))
-                .children(rows),
-        )
+        let list = div()
+            .id("list")
+            .track_scroll(&self.scroll)
+            .size_full()
+            .overflow_y_scroll()
+            .p(px(EDGE))
+            .flex()
+            .flex_col()
+            .gap(px(GAP))
+            .children(rows);
+        frame("Voices")
+            .on_key_down(tab_key)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(list)
+                    .child(self.bar.clone()),
+            )
+            .child(self.foot(cx))
     }
 }

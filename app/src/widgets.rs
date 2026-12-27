@@ -8,10 +8,11 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     Animation, AnimationExt, AnyWindowHandle, App, AppContext, Bounds, Context, DispatchPhase, Div,
     EventEmitter, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Task, TitlebarOptions, Transformation, Window,
-    WindowBounds, WindowControlArea, WindowDecorations, WindowOptions, anchored, canvas, deferred,
-    div, percentage, point, px, relative, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, ScrollHandle,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Task, TitlebarOptions,
+    Transformation, Window, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions,
+    anchored, canvas, deferred, div, fill, linear_color_stop, linear_gradient, percentage, point,
+    px, relative, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -29,6 +30,7 @@ pub const PLAY: &str = "play-fill";
 pub const STOP: &str = "stop-fill";
 pub const DOWN: &str = "caret-down-bold";
 pub const TICK: &str = "check-bold";
+pub const BIN: &str = "trash-bold";
 const NOTCH: &str = "circle-notch-bold";
 pub const SHRINK: &str = "minus-bold";
 pub const CLOSE: &str = "x-bold";
@@ -61,6 +63,7 @@ impl gpui::AssetSource for Pictures {
             DOWN => Some(include_bytes!("../icons/caret-down-bold.svg")),
             NOTCH => Some(include_bytes!("../icons/circle-notch-bold.svg")),
             TICK => Some(include_bytes!("../icons/check-bold.svg")),
+            BIN => Some(include_bytes!("../icons/trash-bold.svg")),
             SHRINK => Some(include_bytes!("../icons/minus-bold.svg")),
             CLOSE => Some(include_bytes!("../icons/x-bold.svg")),
             _ => None,
@@ -476,6 +479,151 @@ impl Render for Slider {
                 cx.notify();
                 cx.emit(Slid::Done);
             }))
+    }
+}
+
+/// Lies over a list to show that there is more of it: a bar that can be dragged, and ends that fade out.
+pub struct Scrollbar {
+    list: ScrollHandle,
+    /// How far below its top the bar was grabbed.
+    held: Option<f32>,
+    over: bool,
+}
+
+const FADE: f32 = 40.0;
+const SHORTEST: f32 = 36.0;
+const MARGIN: f32 = 4.0;
+
+struct Bar {
+    top: f32,
+    height: f32,
+    /// How far it can move, and the list with it.
+    room: f32,
+    most: f32,
+}
+
+impl Scrollbar {
+    pub fn new(list: ScrollHandle) -> Self {
+        Self {
+            list,
+            held: None,
+            over: false,
+        }
+    }
+
+    /// Nothing if all of the list is in view.
+    fn bar(&self) -> Option<Bar> {
+        let most = f32::from(self.list.max_offset().y);
+        let view = f32::from(self.list.bounds().size.height);
+        if most < 1.0 {
+            return None;
+        }
+        let track = view - MARGIN * 2.0;
+        let height = (track * view / (view + most)).max(SHORTEST);
+        let room = (track - height).max(1.0);
+        let top = f32::from(self.list.bounds().top()) + MARGIN;
+        let top = top + room * self.scrolled() / most;
+        Some(Bar {
+            top,
+            height,
+            room,
+            most,
+        })
+    }
+
+    fn scrolled(&self) -> f32 {
+        -f32::from(self.list.offset().y)
+    }
+
+    fn grab(&mut self, y: Pixels, cx: &mut Context<Self>) {
+        let Some(bar) = self.bar() else { return };
+        let within = f32::from(y) - bar.top;
+        let on_it = (0.0..bar.height).contains(&within);
+        self.held = Some(if on_it { within } else { bar.height / 2.0 });
+        self.drag(y, cx);
+    }
+
+    fn drag(&mut self, y: Pixels, cx: &mut Context<Self>) {
+        let (Some(held), Some(bar)) = (self.held, self.bar()) else {
+            return;
+        };
+        let moved = f32::from(y) - held - bar.top;
+        let to = self.scrolled() + moved / bar.room * bar.most;
+        let to = point(px(0.), px(-to.clamp(0.0, bar.most)));
+        self.list.set_offset(to);
+        cx.notify();
+    }
+
+    fn draw(&self, window: &mut Window) {
+        let Some(bar) = self.bar() else { return };
+        let list = self.list.bounds();
+        let mut fade = |top: Pixels, angle: f32, hidden: f32| {
+            let part = Bounds::new(point(list.left(), top), size(list.size.width, px(FADE)));
+            let edge = faint(rgb(BACK), (hidden / FADE).clamp(0.0, 1.0));
+            let clear = linear_color_stop(faint(edge, 0.0), 0.0);
+            let shades = linear_gradient(angle, clear, linear_color_stop(edge, 1.0));
+            window.paint_quad(fill(part, shades));
+        };
+        fade(list.top(), 0.0, self.scrolled());
+        let below = bar.most - self.scrolled();
+        fade(list.bottom() - px(FADE), 180.0, below);
+        let busy = self.over || self.held.is_some();
+        let width = if busy { 6.0 } else { 4.0 };
+        let place = Bounds::new(
+            point(list.right() - px(MARGIN + width), px(bar.top)),
+            size(px(width), px(bar.height)),
+        );
+        let colour = faint(rgb(SOFT), if busy { 1.0 } else { 0.55 });
+        window.paint_quad(fill(place, colour).corner_radii(px(width / 2.0)));
+    }
+}
+
+impl Render for Scrollbar {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let bar = cx.entity();
+        let drawing = canvas(
+            |_, _, _| (),
+            move |_, (), window, cx| {
+                bar.read(cx).draw(window);
+                let (moved, let_go) = (bar.downgrade(), bar.downgrade());
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        let _ = moved.update(cx, |bar, cx| bar.drag(event.position.y, cx));
+                    }
+                });
+                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        let _ = let_go.update(cx, |bar, cx| {
+                            if bar.held.take().is_some() {
+                                cx.notify();
+                            }
+                        });
+                    }
+                });
+            },
+        );
+        let handle = div()
+            .id("scrollbar")
+            .absolute()
+            .top_0()
+            .right_0()
+            .w(px(12.))
+            .h_full()
+            .on_hover(cx.listener(|bar, over, _, cx| {
+                bar.over = *over;
+                cx.notify();
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|bar, event: &MouseDownEvent, _, cx| bar.grab(event.position.y, cx)),
+            );
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .child(drawing.absolute().size_full())
+            .child(handle)
     }
 }
 
