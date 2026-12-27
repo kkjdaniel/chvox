@@ -136,12 +136,14 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .box{background:var(--panel);border-radius:28px;padding:clamp(24px,4vw,44px)}
 .box p{margin-top:10px;max-width:38rem}
-.own{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);align-items:center;gap:36px clamp(32px,6vw,80px);margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:var(--sun);color:var(--dark)}
-.own>div>h3{font-size:clamp(1.6rem,3vw,2.1rem)}.own>div>p{margin-top:12px;max-width:30rem;font-size:1.08rem}.own .safe{display:flex;align-items:start;gap:8px;margin-top:18px;max-width:none}.own .safe svg{margin:-1.4px 0 0 -2.4px}.own small{display:block;margin-top:18px;font-size:.82rem;opacity:.7}
-.deck{position:relative}.deck::before,.deck::after{content:"";position:absolute;inset:0;border-radius:28px;background:#ffe382;transform:rotate(5deg)}.deck::after{z-index:1;background:#fff0b8;transform:rotate(-3.5deg)}
-.deck .who{position:relative;z-index:2;background:#fff}
-.deck h3{min-height:1.2em;white-space:nowrap}.deck:not(.done) h3::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;vertical-align:-.12em;background:currentColor}
-.deck i{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--dark);color:#fff;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.7,.6,1)}.deck.done i{transform:none}
+.own{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);grid-template-rows:auto auto;gap:18px clamp(32px,6vw,80px);margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:var(--sun);color:var(--dark)}
+.own>:first-child{align-self:end}.own>div>h3{font-size:clamp(1.6rem,3vw,2.1rem)}.own>div>p{margin-top:12px;max-width:30rem;font-size:1.08rem}.own>small{font-size:.82rem;opacity:.7;text-wrap:balance}
+.turn{grid-area:1/2/3/3;align-self:center;position:relative;display:grid;border-radius:28px;background:#fff;overflow:hidden}
+.clip{padding:18px 22px 30px;background:var(--tint)}.clip p{display:flex;justify-content:space-between;font-weight:600;font-size:.95rem}.clip canvas{display:block;width:100%;height:60px;margin-top:10px}
+.turn>.i{position:absolute;z-index:1;left:calc(50% - 20px);bottom:116px;width:40px;height:40px;padding:10px;border-radius:50%;background:#d8d2c5;color:#fff;transition:background .25s,transform .35s cubic-bezier(.3,1.7,.6,1)}.turn.go>.i{background:var(--dark);transform:translateY(4px)}
+.made{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:16px;height:136px;padding:14px 22px 0}.made::before{content:"";position:absolute;inset:0;background:var(--card);clip-path:circle(0 at 60px 55%);transition:clip-path .55s ease-out}.done .made::before{clip-path:circle(120% at 60px 55%)}.made>*{position:relative}
+.made h3{white-space:nowrap}.made h3:empty::before{content:"Give it a name";opacity:.45}.turn.go:not(.done) h3::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;vertical-align:-.12em;background:currentColor}.made p{font-weight:500;margin-top:2px;white-space:nowrap}
+.made .face{display:block;width:100%;transform:scale(.88);transition:transform .4s cubic-bezier(.3,1.9,.6,1)}.done .face{transform:none}.made .skin{fill:#d8d2c5;transition:fill .3s}.done .skin{fill:#fff}.turn:not(.done) :is(.eye,.mouth){display:none}.turn:not(.done) .shut{display:block}
 .wave{margin-top:26px}
 .track{display:grid;grid-template-columns:4.4rem minmax(0,1fr);align-items:center;font-weight:700}
 .track canvas{display:block;width:100%;height:76px}
@@ -172,29 +174,32 @@ footer p{max-width:52rem}
 @media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
 @media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps,.own{grid-template-columns:minmax(0,1fr)}
-.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.own{margin-top:12px;border-radius:22px;padding:24px 24px 34px;gap:32px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}.deck .who{padding:18px;grid-template-columns:minmax(0,1fr) auto}.deck .who canvas{grid-area:auto;grid-column:1/-1}.deck::before,.deck::after{border-radius:22px}
+.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.own{grid-template-rows:none;margin-top:12px;border-radius:22px;padding:24px;gap:22px}.turn{grid-area:auto;border-radius:22px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.split,#more svg,.pick::before,.pick button,.deck i{transition:none}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <!-- Every icon on the page: Phosphor Icons 2.1.1 (phosphoricons.com), MIT licence, copyright 2023 Phosphor Icons.
-     Bold for the page, fill for the platforms and the pause badge. Only the character is our own drawing. -->
+     Bold for the page, fill for the platforms and the pause badge. Only the character is our own drawing, and the line through the card. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-minus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/></symbol>
 <symbol id="i-close" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol>
 <symbol id="i-volume" viewBox="0 0 256 256"><path d="M157.27,21.22a12,12,0,0,0-12.64,1.31L75.88,76H32A20,20,0,0,0,12,96v64a20,20,0,0,0,20,20H75.88l68.75,53.47A12,12,0,0,0,164,224V32A12,12,0,0,0,157.27,21.22ZM36,100H68v56H36Zm104,99.46L92,162.13V93.87l48-37.33ZM212,128a44,44,0,0,1-11,29.11,12,12,0,1,1-18-15.88,20,20,0,0,0,0-26.43,12,12,0,0,1,18-15.86A43.94,43.94,0,0,1,212,128Zm40,0a83.87,83.87,0,0,1-21.39,56,12,12,0,0,1-17.89-16,60,60,0,0,0,0-80,12,12,0,1,1,17.88-16A83.87,83.87,0,0,1,252,128Z"/></symbol>
 <symbol id="i-down" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-into" viewBox="0 0 256 256"><path d="M208.49,152.49l-72,72a12,12,0,0,1-17,0l-72-72a12,12,0,0,1,17-17L116,187V40a12,12,0,0,1,24,0V187l51.51-51.52a12,12,0,0,1,17,17Z"/></symbol>
 <symbol id="i-gear" viewBox="0 0 256 256"><path d="M128,76a52,52,0,1,0,52,52A52.06,52.06,0,0,0,128,76Zm0,80a28,28,0,1,1,28-28A28,28,0,0,1,128,156Zm113.86-49.57A12,12,0,0,0,236,98.34L208.21,82.49l-.11-31.31a12,12,0,0,0-4.25-9.12,116,116,0,0,0-38-21.41,12,12,0,0,0-9.68.89L128,37.27,99.83,21.53a12,12,0,0,0-9.7-.9,116.06,116.06,0,0,0-38,21.47,12,12,0,0,0-4.24,9.1l-.14,31.34L20,98.35a12,12,0,0,0-5.85,8.11,110.7,110.7,0,0,0,0,43.11A12,12,0,0,0,20,157.66l27.82,15.85.11,31.31a12,12,0,0,0,4.25,9.12,116,116,0,0,0,38,21.41,12,12,0,0,0,9.68-.89L128,218.73l28.14,15.74a12,12,0,0,0,9.7.9,116.06,116.06,0,0,0,38-21.47,12,12,0,0,0,4.24-9.1l.14-31.34,27.81-15.81a12,12,0,0,0,5.85-8.11A110.7,110.7,0,0,0,241.86,106.43Zm-22.63,33.18-26.88,15.28a11.94,11.94,0,0,0-4.55,4.59c-.54,1-1.11,1.93-1.7,2.88a12,12,0,0,0-1.83,6.31L184.13,199a91.83,91.83,0,0,1-21.07,11.87l-27.15-15.19a12,12,0,0,0-5.86-1.53h-.29c-1.14,0-2.3,0-3.44,0a12.08,12.08,0,0,0-6.14,1.51L93,210.82A92.27,92.27,0,0,1,71.88,199l-.11-30.24a12,12,0,0,0-1.83-6.32c-.58-.94-1.16-1.91-1.7-2.88A11.92,11.92,0,0,0,63.7,155L36.8,139.63a86.53,86.53,0,0,1,0-23.24l26.88-15.28a12,12,0,0,0,4.55-4.58c.54-1,1.11-1.94,1.7-2.89a12,12,0,0,0,1.83-6.31L71.87,57A91.83,91.83,0,0,1,92.94,45.17l27.15,15.19a11.92,11.92,0,0,0,6.15,1.52c1.14,0,2.3,0,3.44,0a12.08,12.08,0,0,0,6.14-1.51L163,45.18A92.27,92.27,0,0,1,184.12,57l.11,30.24a12,12,0,0,0,1.83,6.32c.58.94,1.16,1.91,1.7,2.88A11.92,11.92,0,0,0,192.3,101l26.9,15.33A86.53,86.53,0,0,1,219.23,139.61Z"/></symbol>
 <symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></symbol>
 <symbol id="i-mic" viewBox="0 0 256 256"><path d="M128,180a52.06,52.06,0,0,0,52-52V64A52,52,0,0,0,76,64v64A52.06,52.06,0,0,0,128,180ZM100,64a28,28,0,0,1,56,0v64a28,28,0,0,1-56,0Zm40,155.22V240a12,12,0,0,1-24,0V219.22A92.14,92.14,0,0,1,36,128a12,12,0,0,1,24,0,68,68,0,0,0,136,0,12,12,0,0,1,24,0A92.14,92.14,0,0,1,140,219.22Z"/></symbol>
 <symbol id="i-chat" viewBox="0 0 256 256"><path d="M120,128a16,16,0,1,1-16-16A16,16,0,0,1,120,128Zm32-16a16,16,0,1,0,16,16A16,16,0,0,0,152,112Zm84,16A108,108,0,0,1,78.77,224.15L46.34,235A20,20,0,0,1,21,209.66l10.81-32.43A108,108,0,1,1,236,128Zm-24,0A84,84,0,1,0,55.27,170.06a12,12,0,0,1,1,9.81l-9.93,29.79,29.79-9.93a12.1,12.1,0,0,1,3.8-.62,12,12,0,0,1,6,1.62A84,84,0,0,0,212,128Z"/></symbol>
 <symbol id="i-shield" viewBox="0 0 256 256"><path d="M208,36H48A20,20,0,0,0,28,56v56c0,54.29,26.32,87.22,48.4,105.29,23.71,19.39,47.44,26,48.44,26.29a12.1,12.1,0,0,0,6.32,0c1-.28,24.73-6.9,48.44-26.29,22.08-18.07,48.4-51,48.4-105.29V56A20,20,0,0,0,208,36Zm-4,76c0,35.71-13.09,64.69-38.91,86.15A126.28,126.28,0,0,1,128,219.38a126.14,126.14,0,0,1-37.09-21.23C65.09,176.69,52,147.71,52,112V60H204ZM79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0Z"/></symbol>
-<symbol id="i-receipt" viewBox="0 0 256 256"><path d="M216,36H40A20,20,0,0,0,20,56V208a12,12,0,0,0,17.37,10.73L64,205.42l26.63,13.31a12,12,0,0,0,10.74,0L128,205.42l26.63,13.31a12,12,0,0,0,10.74,0L192,205.42l26.63,13.31A12,12,0,0,0,236,208V56A20,20,0,0,0,216,36Zm-4,152.58-14.63-7.31a12,12,0,0,0-10.74,0L160,194.58l-26.63-13.31a12,12,0,0,0-10.74,0L96,194.58,69.37,181.27a12,12,0,0,0-10.74,0L44,188.58V60H212ZM95.51,135.51,111,120,95.51,104.49a12,12,0,0,1,17-17L128,103l15.51-15.52a12,12,0,0,1,17,17L145,120l15.52,15.51a12,12,0,0,1-17,17L128,137l-15.51,15.52a12,12,0,0,1-17-17Z"/></symbol>
+<mask id="cut"><path fill="#fff" d="M0 0h256v256H0z"/><path d="M48 32l160 192" stroke="#000" stroke-width="60" stroke-linecap="round"/></mask>
+<symbol id="i-nocard" viewBox="0 0 256 256"><path mask="url(#cut)" d="M224,44H32A20,20,0,0,0,12,64V192a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V64A20,20,0,0,0,224,44Zm-4,24V88H36V68ZM36,188V112H220v76Z"/><path d="M48 32l160 192" stroke="currentColor" stroke-width="24" stroke-linecap="round"/></symbol>
 <symbol id="i-hold" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM116,96v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Z"/></symbol>
 <symbol id="i-headphones" viewBox="0 0 256 256"><path d="M204.73,51.85A108.07,108.07,0,0,0,20,128v56a28,28,0,0,0,28,28H64a28,28,0,0,0,28-28V144a28,28,0,0,0-28-28H44.84A84.05,84.05,0,0,1,128,44h.64a83.7,83.7,0,0,1,82.52,72H192a28,28,0,0,0-28,28v40a28,28,0,0,0,28,28h16a28,28,0,0,0,28-28V128A107.34,107.34,0,0,0,204.73,51.85ZM64,140a4,4,0,0,1,4,4v40a4,4,0,0,1-4,4H48a4,4,0,0,1-4-4V140Zm148,44a4,4,0,0,1-4,4H192a4,4,0,0,1-4-4V144a4,4,0,0,1,4-4h20Z"/></symbol>
 <symbol id="i-person" viewBox="0 0 256 256"><path d="M152.5,164.53a72,72,0,1,0-89,0,124.08,124.08,0,0,0-48.69,35.75,12,12,0,0,0,18.38,15.44C46.88,199.42,71,180,108,180s61.12,19.42,74.81,35.72a12,12,0,1,0,18.38-15.44A124,124,0,0,0,152.5,164.53ZM60,108a48,48,0,1,1,48,48A48.05,48.05,0,0,1,60,108Zm192,0a143.09,143.09,0,0,1-11.61,56.73,12,12,0,1,1-22-9.46,120.48,120.48,0,0,0,0-94.54,12,12,0,1,1,22-9.46A143.09,143.09,0,0,1,252,108ZM207,64.76a108.26,108.26,0,0,1,0,86.48,12,12,0,0,1-22-9.62,84.35,84.35,0,0,0,0-67.24,12,12,0,1,1,22-9.62Z"/></symbol>
@@ -248,15 +253,22 @@ footer p{max-width:52rem}
 
 <section class="band" id="voices">
   <h2>Find your new voice</h2>
-  <p class="lead">Chvox comes with lots of voices, from deep to bright, in accents from around the world. Here are a few to try. Switch whenever you like, even in the middle of a call.</p>
+  <p class="lead">Chvox comes with lots of voices, from deep to bright, in accents from around the world. Switch between them and your own custom voices whenever you like, even mid-call.</p>
   <div class="people" id="people"></div>
-  <div class="own"><div><h3>…or add your own</h3><p>Choose a clear recording of a voice, at least 5 seconds long. Give it a name and start talking.</p><p class="safe"><svg class="i" width="26" height="26" aria-hidden="true"><use href="#i-shield"/></svg><span><b>Private and local.</b> Your recordings never leave your computer.</span></p><small>Only add a voice that you have permission to use.</small></div>
-    <div class="deck" id="own" aria-hidden="true"><div class="who"><canvas></canvas><div><h3></h3><p></p></div><i><svg class="i" width="24" height="24"><use href="#i-play"/></svg></i></div></div></div>
+  <div class="own">
+    <div><h3>…or add your own</h3><p>Choose a clear recording of a voice, at least 5 seconds long. Give it a name and start talking. Your recordings never leave your computer.</p></div>
+    <div class="turn" id="own" aria-hidden="true">
+      <div class="clip"><p>Your recording<span></span></p><canvas></canvas></div>
+      <svg class="i"><use href="#i-into"/></svg>
+      <div class="made"><div></div><div><h3></h3><p></p></div></div>
+    </div>
+    <small>Only add a voice that you have permission to use.</small>
+  </div>
 </section>
 
 <section class="band tint" id="features">
   <h2>Near-instant voice changing</h2>
-  <p class="lead">Just talk. Chvox starts speaking in your new voice while you are still finishing your sentence, so the conversation keeps moving.</p>
+  <p class="lead">Just talk. Your new voice starts while you are still finishing your sentence, with up to sub-second latency, so the conversation keeps flowing.</p>
   <div class="box" style="margin-top:36px"><h3>You say it, they hear it</h3><div class="wave" style="margin-top:14px" data-clip="chat"></div></div>
   <div class="pair">
     <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="quiet"></div></div>
@@ -268,7 +280,7 @@ footer p{max-width:52rem}
   <h2>Private, free and simple to use</h2>
   <div class="list">
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs on your computer</h3><p>Your voice is changed on your own device. No third party processes it, and no recordings are kept.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-receipt"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-nocard"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-chat"/></svg><h3>Works with your apps</h3><p>Use it in Discord, games, streaming software and any other app that lets you choose a microphone.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, at a volume that suits you.</p></div>
@@ -488,17 +500,19 @@ function smooth(){
     if(x+5<=w)bar(c,x,h/2,5,Math.max(5,Math.max(...list.slice(k,k+3))/300*h*edge),green,edge);
   }
 }
-// An empty card that becomes a voice: the recording comes in, it gets a name, and it is ready.
-const OWN=[['Space captain',3],['Narrator',1],['Old wizard',4]].map(([name,k])=>{const back=[...VOICES[k].levels].reverse();return[name,back.slice(back.findIndex(v=>v>12))]}),TURN=7,NAMED=1.7;
+// A recording becomes a voice: it comes in, it gets a name, and the new voice wakes up and talks.
+const OWN=[['Space captain',3,'0:08'],['Narrator',1,'0:12'],['Old wizard',4,'0:06']].map(([name,k,long])=>{const back=[...VOICES[k].levels].reverse();return[name,VOICES[k].colour,long,back.slice(back.findIndex(v=>v>12))]}),TURN=8,NAMED=2;
 function own(){
-  const el=$('own'),age=calm.matches?TURN-1:clock-(el.from||0),turn=Math.floor(age/TURN),t=age%TURN;
-  const[name,all]=OWN[turn%OWN.length],typed=name.slice(0,Math.max(0,Math.floor((t-NAMED)*13)));
-  const done=t>NAMED+name.length/13+.45&&t<TURN-.4,[c,w,h]=fit(el.querySelector('canvas')),n=Math.floor((w+4)/11);
-  el.classList.toggle('done',done);
-  for(const[what,text]of[['h3',typed],['p',done?'Ready to use':'Your recording']]){const part=el.querySelector(what);if(part.textContent!==text)part.textContent=text}
+  const el=$('own'),age=calm.matches?TURN-1:clock-(el.begun??clock),turn=Math.floor(age/TURN),t=age%TURN;
+  const[name,colour,long,all]=OWN[turn%OWN.length],typed=name.slice(0,Math.max(0,Math.floor((t-NAMED)*13)));
+  const wakes=NAMED+name.length/13+.45,done=t>wakes&&t<TURN-.5,[c,w,h]=fit(el.querySelector('canvas')),n=Math.floor((w+4)/11);
+  el.classList.toggle('go',t>NAMED-.5&&t<TURN-.5);el.classList.toggle('done',done);
+  if(done)el.style.setProperty('--card',colour);
+  for(const[what,text]of[['span',long],['h3',t<TURN-.5?typed:''],['.made p',done?'Ready to use':'Your new voice']]){const part=el.querySelector(what);if(part.textContent!==text)part.textContent=text}
+  speak(el,done&&!calm.matches?tall(at(all,Math.floor((t-wakes)*RATE))):.5);
   for(let i=0;i<n;i++){
-    const up=calm.matches?1:spring(t-i/n*1.3)*Math.min(1,(TURN-t)/.4),sway=calm.matches||!done?1:.86+.14*Math.sin(clock*2.4-i*.45);
-    bar(c,i*11,h/2,7,Math.min(h,Math.max(7,Math.min(1,Math.max(0,...all.slice(i*4,i*4+4))/300)*h*up*sway)),'#1c1a17',mix(.2,1,Math.min(1,up)));
+    const up=calm.matches?1:spring(t-i/n*1.3)*Math.min(1,(TURN-t)/.4);
+    bar(c,i*(w-7)/(n-1),h/2,7,Math.min(h,Math.max(7,Math.min(1,Math.max(0,...all.slice(i*4,i*4+4))/300)*h*up)),'#1c1a17',mix(.2,1,Math.min(1,up)));
   }
 }
 function draw(){strip();cards();own();smooth();waves.forEach(wave)}
@@ -561,12 +575,14 @@ $('disc').onclick=()=>{
   label();strip();last=performance.now();wake();
 };
 const probe=document.body.appendChild(document.createElement('i'));probe.style.cssText='position:absolute;color:var(--voice);border-color:var(--ink)';
-$('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=FACE;
+$('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=document.querySelector('.made>div').innerHTML=FACE;
 choose(true);volume();pick(0);label();
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
 });for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),...waves])watch.observe(el);
+// Starts once most of it is on the screen, so that nobody arrives halfway through.
+new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
 calm.onchange=()=>{draw();wake()};
 const resized=new ResizeObserver(draw);resized.observe(document.body);
 }</script>
