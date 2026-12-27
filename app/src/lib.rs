@@ -1,4 +1,3 @@
-//! The windows of Chvox. Everything else is in `core`.
 pub use chvox_core::{audio, engine, keys, models, session, settings, system, update, voices, vox};
 pub mod face;
 pub mod motion;

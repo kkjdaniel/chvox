@@ -1,9 +1,6 @@
-//! What counts as a word, a laugh, or a natural place to break.
 use regex_lite::Regex;
 use std::sync::LazyLock;
 
-/// Laughs and murmurs. A voice garbles these, so your own sound is used.
-/// Must not match real words: it once swallowed "he" and "hi".
 static SOUNDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         "^(?:m+h*m+|h+m+|mhm+|u+h+|u+m+|uhhuh|uhuh|e+r+m*|a+h+|ha+h*|heh+|a?(?:h+[aeio]+){2,}h*|ugh|phew)$",
@@ -11,7 +8,6 @@ static SOUNDS: LazyLock<Regex> = LazyLock::new(|| {
     .expect("the pattern is valid")
 });
 
-/// A piece of speech sounds unfinished if it stops on one of these.
 const JOINERS: &[&str] = &[
     "a", "an", "the", "to", "of", "in", "on", "at", "and", "or", "but", "so", "if", "as", "for",
     "with", "from", "by", "my", "your", "his", "her", "our", "their", "its", "i", "he", "she",
@@ -19,7 +15,6 @@ const JOINERS: &[&str] = &[
     "could", "would", "should", "can", "will", "not", "very",
 ];
 
-/// New thoughts usually start on one of these, so the word before is a good place to break.
 const OPENERS: &[&str] = &[
     "and", "but", "so", "because", "then", "when", "while", "who", "which", "that", "if", "or",
     "although", "though", "until", "after", "before",

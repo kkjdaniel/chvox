@@ -1,5 +1,3 @@
-//! Changes voice again and again, for watching how much memory that takes. Nothing is played.
-//!
 //! switching [ROUNDS]     goes through every voice ROUNDS times, 4 unless given
 use chvox_core::{models, voices::VOICES, vox};
 use std::sync::mpsc::channel;
@@ -13,7 +11,7 @@ fn main() {
     vox.play_to(move |_| made.send(()).unwrap());
     for round in 1..=rounds {
         for voice in VOICES {
-            while heard.recv_timeout(Duration::from_millis(300)).is_ok() {} // the last one finishes
+            while heard.recv_timeout(Duration::from_millis(300)).is_ok() {}
             let begun = Instant::now();
             vox.use_voice(voice);
             vox.say("Yes.", 0.1).unwrap();

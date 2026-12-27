@@ -1,6 +1,3 @@
-//! The local voice: VoXtream3 on the graphics card, through audio.cpp.
-//!
-//! Words go in as they are recognised and speech comes out in one continuous go per phrase.
 use crate::engine::{RATE, loudness};
 use crate::session::{Event, Step};
 use crate::voices::{VOICES, Voice};
@@ -16,16 +13,11 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Seconds from the first words of a phrase to the sound of them, so that the next are known by then.
 const CUSHION: f64 = 0.6;
-/// The most it may run ahead of what is heard, so that it knows as many words as it can.
 const LEAD: f64 = 0.3;
-/// How loud everything is made, before matching how loud you were.
 const LEVEL: f32 = 0.1;
-/// How loud a voice comes out by itself. All of them say a line at 0.08 to 0.14, give or take 3 dB.
 const USUAL: RangeInclusive<f32> = 0.04..=0.25;
 
-/// How much of all the loading is done after each step, going by the time it takes on a normal start.
 const READ: f32 = 0.33;
 const PREPARED: f32 = 0.6;
 pub const LOADED: f32 = 0.74;
@@ -42,7 +34,6 @@ const READING: Step = Step {
     slow: "Still working. This depends on how fast your disk is.",
     done: 0.0,
 };
-/// Nearly all of the wait on a first start: the driver compiles what the voice needs, then keeps it.
 const PREPARING: Step = Step {
     title: "Preparing your graphics card",
     about: "Quick, except the first time.",
@@ -55,34 +46,25 @@ const WARMING: Step = Step {
     slow: "Still working.",
     done: PREPARED,
 };
-/// Lines said to warm up at the start, and about how many 80 ms slices of speech that makes.
 const LINES: usize = 3;
 const SLICES: f32 = 75.0;
 
 type Play = Box<dyn Fn(&[f32]) + Send>;
-/// Pieces still to be said: about how many seconds each takes, and how loud you were. Your own sound
-/// has no loudness to follow, as it is played as it is.
 type Phrase = VecDeque<(f64, Option<f32>)>;
 
 enum Job {
     Say(String),
-    /// Your own laugh or murmur, for when everything before it has been said.
     Sound(Vec<f32>),
     End,
-    /// Another voice was chosen.
     Change,
 }
 
 pub struct Vox {
     jobs: Mutex<Sender<(Job, Instant)>>,
     output: Mutex<Option<Play>>,
-    /// What is still to be said in each phrase. The last one is still open.
     waiting: Mutex<VecDeque<Phrase>>,
     voice: Mutex<&'static Voice>,
-    /// The one that is ready. Another may have been chosen since.
     ready: Mutex<&'static Voice>,
-    /// What went wrong since last asked. Kept here rather than sent, so that nothing in here holds
-    /// on to a session's news: that is how the window notices that a session has died.
     troubles: Mutex<Vec<Event>>,
 }
 
@@ -92,7 +74,6 @@ pub fn get() -> Option<&'static Vox> {
     VOX.get()
 }
 
-/// Loads the voice, telling how it goes. The first time is slower, as the graphics driver has to prepare.
 pub fn start(
     models: &Path,
     voice: &'static Voice,
@@ -119,7 +100,7 @@ pub fn start(
             Ok(loaded) => loaded,
             Err(trouble) => return drop(ready.send(Err(trouble))),
         };
-        drop(tell); // this thread never ends, and must not keep the session's news open
+        drop(tell);
         let _ = VOX.set(Vox {
             jobs: Mutex::new(jobs),
             output: Mutex::default(),
@@ -143,10 +124,9 @@ impl Vox {
     /// Speaks with another voice from the next phrase on. It gets ready at once, if nothing is being said.
     pub fn use_voice(&self, voice: &'static Voice) {
         *self.voice.lock().unwrap() = voice;
-        let _ = self.send(Job::Change); // if the voice has stopped, there is nothing to change
+        let _ = self.send(Job::Change);
     }
 
-    /// Whether the voice that was chosen last still has to get ready.
     pub fn changing(&self) -> bool {
         let chosen = self.voice.lock().unwrap().id;
         chosen != self.ready.lock().unwrap().id
@@ -167,7 +147,6 @@ impl Vox {
         self.send(Job::Sound(sound))
     }
 
-    /// The phrase is over.
     pub fn end(&self) -> Result<(), String> {
         self.waiting.lock().unwrap().push_back(Phrase::new());
         self.send(Job::End)
@@ -199,7 +178,6 @@ impl Vox {
         sent.map_err(|_| "the voice stopped".into())
     }
 
-    /// Plays some speech as loud as you were for those words.
     fn play(&self, sound: &mut [f32], level: &mut Level) {
         if let Some(phrase) = self.waiting.lock().unwrap().front_mut() {
             let mut made = sound.len() as f64 / RATE as f64;
@@ -214,7 +192,7 @@ impl Vox {
             }
         }
         for v in &mut *sound {
-            level.now += (level.wanted - level.now) * 0.0004; // over about 0.1 s, so it never jumps
+            level.now += (level.wanted - level.now) * 0.0004;
             *v *= level.now * level.gain;
         }
         self.hand_over(sound);
@@ -235,14 +213,11 @@ impl Vox {
 }
 
 struct Level {
-    /// Brings the voice to `LEVEL`.
     gain: f32,
     wanted: f32,
     now: f32,
 }
 
-/// Roughly how long it takes to say. With too long a guess there seems to be more left to say than there
-/// is, so the next words come too late and the voice stops in the middle of one.
 fn seconds(text: &str) -> f64 {
     (text.chars().count() + 1) as f64 / 18.0
 }
@@ -270,7 +245,7 @@ fn run(
                 Err(trouble) => {
                     let mut wanted = vox.voice.lock().unwrap();
                     if wanted.id == chosen.id {
-                        *wanted = voice; // or it would try again after every phrase
+                        *wanted = voice;
                     }
                     drop(wanted);
                     vox.report(Event::Notice(format!(
@@ -293,14 +268,12 @@ fn run(
             Ok((Job::Change, _)) => continue,
             Err(_) => return,
         };
-        // Some graphics cards need half of that to begin, which must not come on top.
         let spent = came.elapsed() + engine.starts.get().usual();
         std::thread::sleep(Duration::from_secs_f64(CUSHION).saturating_sub(spent));
         let (mut ended, mut own) = (false, vec![]);
         if let Err(trouble) = phrase(&engine, &first, work, &mut ended, &mut own, |sound| {
             vox.play(sound, &mut level)
         }) {
-            // The rest of the phrase is skipped. Carry on with the next.
             vox.report(Event::Said {
                 text: first,
                 ended: true,
@@ -321,8 +294,6 @@ fn run(
     }
 }
 
-/// Says one phrase, taking more words from `work` until it ends. A laugh at the end of it is left in
-/// `own`, to be played after the words.
 fn phrase(
     engine: &Engine,
     first: &str,
@@ -347,7 +318,7 @@ fn phrase(
                     engine.push("", true)?;
                 }
                 Ok((Job::Sound(sound), _)) => own.extend(sound),
-                Ok((Job::Change, _)) => {} // once this phrase is over
+                Ok((Job::Change, _)) => {}
                 Err(TryRecvError::Empty) => break,
             }
         }
@@ -355,7 +326,6 @@ fn phrase(
             std::thread::sleep(Duration::from_millis(5));
             continue;
         }
-        // Hurry gently when words pile up.
         let behind = due - made - CUSHION;
         let wanted = match behind {
             _ if behind < 0.3 => 4.6,
@@ -378,7 +348,6 @@ fn phrase(
     }
 }
 
-/// The parts of audiocpp.h that are used. Everything returns 0 if it worked.
 struct Calls {
     last_error: unsafe extern "C" fn() -> *const c_char,
     request_create: unsafe extern "C" fn() -> *mut c_void,
@@ -405,12 +374,9 @@ struct ModelConfig([*const c_char; 4]);
 #[repr(C)]
 struct BackendConfig(*const c_char, c_int, c_int);
 
-/// How long the graphics card takes from beginning a phrase to its first sound.
 #[derive(Clone, Copy, Default)]
 struct Starts {
-    /// When this phrase was begun, until there is any sound of it.
     begun: Option<Instant>,
-    /// How long the last two took.
     took: [Duration; 2],
 }
 
@@ -420,7 +386,6 @@ impl Starts {
         self
     }
 
-    /// It needs more words first. That is up to whoever is talking, so this phrase does not count.
     fn wait(mut self) -> Self {
         self.begun = None;
         self
@@ -433,21 +398,17 @@ impl Starts {
         self
     }
 
-    /// The shorter of the two, as something else may have held up the card once. Never most of the
-    /// cushion, which is there for the next words.
     fn usual(self) -> Duration {
         let [a, b] = self.took;
         a.min(b).min(Duration::from_secs_f64(CUSHION / 2.0))
     }
 }
 
-/// Lives on one thread for as long as the app does, so the session is never freed.
 struct Engine {
     calls: Calls,
     session: *mut c_void,
     request: *mut c_void,
     starts: Cell<Starts>,
-    /// What brings each voice used so far to `LEVEL`.
     gains: HashMap<&'static str, f32>,
 }
 
@@ -525,7 +486,6 @@ impl Engine {
         let file = file.map_err(|e| e.to_string())?;
         let family = ModelConfig([c"voxtream3".as_ptr(), null(), null(), null()]);
         let card = BackendConfig(system::CARD.as_ptr(), 0, 2);
-        // Remembers every voice, rather than its usual four, so that each is only prepared once.
         let slots = CString::new(VOICES.len().to_string()).map_err(|e| e.to_string())?;
         unsafe {
             engine.check(registry_create(null(), &mut registry))?;
@@ -556,10 +516,6 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Copies a voice, and says some lines with it to nobody, unless that was done before. The engine
-    /// remembers every voice, so that one is ready at once. Returns what brings it to `LEVEL`.
-    /// `tell` hears how many slices of speech have been made so far. If it fails, such as for want of
-    /// graphics memory, the voice from before goes on working.
     fn use_voice(
         &mut self,
         voice: &'static Voice,
@@ -589,7 +545,6 @@ impl Engine {
         gain.map(|(gain, _)| gain)
     }
 
-    /// Fills in the request: the recording to copy, the language and the speed.
     fn describe(&self, sound: &[f32]) -> Result<(), String> {
         let (voice, option) = (self.calls.request_voice, self.calls.request_option);
         self.check(unsafe { voice(self.request, sound.as_ptr(), sound.len(), RATE as c_int, 1) })?;
@@ -607,12 +562,9 @@ impl Engine {
         Err(reason.to_string_lossy().into_owned())
     }
 
-    /// Says some lines to nobody. Returns what brings the voice to `LEVEL` going by the last one, and whether
-    /// that is worth remembering.
     fn warm_up(&self, lines: usize, tell: impl Fn(usize)) -> Result<(f32, bool), String> {
         let (mut loud, mut made, mut sure) = (LEVEL, 0, true);
         for line in 1.. {
-            // A line that came out wrong is said again, but only once.
             if line > lines && (sure || line > lines + 1) {
                 break;
             }
@@ -639,7 +591,6 @@ impl Engine {
         self.push_text(text, 0.0, last)
     }
 
-    /// Syllables per second from here on.
     fn set_rate(&self, rate: f32) -> Result<(), String> {
         self.push_text("", rate, false)
     }
@@ -658,7 +609,6 @@ impl Engine {
         })
     }
 
-    /// The next 80 ms, or nothing while it needs more words or has finished.
     fn next(&self) -> Result<Option<Vec<f32>>, String> {
         let mut event = null_mut();
         self.check(unsafe { (self.calls.next_event)(self.session, &mut event) })?;
@@ -683,7 +633,6 @@ impl Engine {
     }
 }
 
-/// Puts a file from inside the program where the system can load it, unless it is there already.
 fn unpack(folder: &Path, name: &str, data: &[u8], tell: impl Fn()) -> Result<(), String> {
     let path = folder.join(name);
     if std::fs::read(&path).is_ok_and(|found| found == data) {
@@ -700,12 +649,10 @@ fn unpack(folder: &Path, name: &str, data: &[u8], tell: impl Fn()) -> Result<(),
 mod tests {
     use super::*;
 
-    /// After phrases that took this many milliseconds to their first sound.
     fn usual(phrases: &[u64]) -> u128 {
         let now = Instant::now();
         let one = |starts: Starts, ms: &u64| {
             let sound = now + Duration::from_millis(*ms);
-            // Only the first sound counts.
             starts
                 .begin(now)
                 .sound(sound)

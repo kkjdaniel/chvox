@@ -1,4 +1,3 @@
-//! What the voice costs by itself, at real speed. Nothing is played.
 use chvox_core::{models, voices::VOICES, vox};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

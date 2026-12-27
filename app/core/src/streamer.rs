@@ -1,56 +1,33 @@
-//! Decides what to say next from microphone chunks, while you are still talking.
-//!
-//! What you have said so far is recognised again several times a second. Words are spoken once
-//! two passes in a row agree, because the newest words often change as more sound arrives.
-//!
-//! The settings were tuned with examples/bench.rs and approved by ear. Measure before changing.
 use crate::engine::{Engine, LOUDNESS, MIC_RATE, loudness};
 use crate::words::{is_sound, joins, opens, plain};
 use std::sync::Arc;
 
-/// Seconds of new sound between passes.
 const EVERY: f64 = 0.15;
-/// Seconds between you starting to talk and the voice starting.
 const HOLD: f64 = 0.4;
-/// Fewest words to break after at a natural pause.
 const PIECE: usize = 3;
-/// Speak this many even without a natural pause.
 const BIG: usize = 7;
-/// Accept this few if the listener is about to hear a gap.
 const HURRY_PIECE: usize = 2;
-/// Seconds of sound after which finished words are dropped.
 const LONG: f64 = 4.0;
-/// Already spoken words kept, so the next ones are still understood.
 const CONTEXT: usize = 6;
-/// Seconds of speech left to play that counts as "about to".
 const LOW: f64 = 1.0;
-/// With less than this left, even one word is better than a gap.
 const DRY: f64 = 0.3;
-/// Seconds that quieter sound still counts after sound that was loud enough, as words fade out.
 const FADE: f64 = 0.3;
 
-/// Seconds kept from before you were loud enough, if someone further away was talking just then. Words often
-/// begin softly, but with more than this the voice would say some of theirs.
 const LEAD: f64 = 0.2;
 
-/// A few words to say next.
 #[derive(Clone, Debug, Default)]
 pub struct Piece {
     pub text: String,
-    /// Last piece of what you were saying.
     pub ended: bool,
-    /// How loud to say it, to match how you said it.
     pub loudness: f32,
     /// Your own laugh or murmur, played instead of the text.
     pub sound: Option<Vec<f32>>,
 }
 
-/// Tells you from quieter sound further away, such as other people talking, which the detector cannot.
 #[derive(Default)]
 pub struct Gate {
     /// Sound has to be this loud to count as you talking. With 0, all of it does.
     pub least: f32,
-    /// Samples since it last was.
     faint: usize,
 }
 
@@ -77,17 +54,12 @@ pub fn least(sensitivity: f32) -> f32 {
 pub struct Streamer {
     engine: Arc<Engine>,
     pub gate: Gate,
-    /// Sound from just before speech is noticed.
     before: Vec<f32>,
     pub talking: bool,
-    /// Whether the detector last heard anyone at all.
     heard: bool,
     audio: Vec<f32>,
-    /// Samples since the last pass.
     fresh: usize,
-    /// Samples since you started talking.
     length: usize,
-    /// Samples since the last piece, and how loud that was.
     unspoken: usize,
     loudness: Option<f32>,
     last: Vec<String>,
@@ -122,7 +94,6 @@ impl Streamer {
     /// `behind`: more microphone sound is already waiting, so skip optional work.
     pub fn feed(&mut self, chunk: &[f32], queued: f64, behind: bool) -> Option<Piece> {
         let was = self.talking;
-        // The detector always hears everything, as sudden silences in a noise can sound like speech to it.
         let others = std::mem::replace(&mut self.heard, self.engine.talking(chunk));
         self.talking = self.gate.open(chunk) && self.heard;
         if self.talking && !was {
@@ -141,7 +112,7 @@ impl Streamer {
             .drain(..self.before.len().saturating_sub(MIC_RATE / 2));
         let ended = was && !self.talking;
         if ended && self.heard {
-            self.before.clear(); // the next phrase may follow at once, and must not repeat the end of this one
+            self.before.clear();
         }
         if !self.talking && !ended {
             return None;
@@ -197,7 +168,7 @@ impl Streamer {
         }
         if self.said.iter().chain(&ready).all(|w| is_sound(w)) {
             if !ended {
-                return None; // may be a laugh or "mm-hmm": wait and see
+                return None;
             }
             let sound = self.engine.own_sound(&self.audio);
             let text = if now.is_empty() {
@@ -232,7 +203,6 @@ impl Streamer {
         })
     }
 
-    /// How loud you were for the words about to be said, eased so that pieces do not jump.
     fn listen_to_loudness(&mut self) -> f32 {
         let recent = self.unspoken.max(MIC_RATE / 2).min(self.audio.len());
         self.unspoken = 0;
@@ -243,7 +213,6 @@ impl Streamer {
         eased
     }
 
-    /// Drop sound that has been dealt with, so long sentences stay as quick as short ones.
     fn forget(&mut self, starts: &[f32], spoken: usize) {
         let cut = spoken.saturating_sub(CONTEXT);
         if seconds(self.audio.len()) < LONG || cut == 0 || cut >= starts.len() {
@@ -256,7 +225,6 @@ impl Streamer {
     }
 }
 
-/// How many words after `resume` are safe to speak already, cut at a natural place; may be none.
 fn settled(now: &[String], resume: usize, last: &[String], started: bool, queued: f64) -> usize {
     let agreed = now
         .iter()
@@ -267,7 +235,7 @@ fn settled(now: &[String], resume: usize, last: &[String], started: bool, queued
     let count = agreed
         .min(now.len().saturating_sub(1))
         .saturating_sub(resume);
-    let dry = started && queued < DRY; // never open with a lone word: a gap would follow it
+    let dry = started && queued < DRY;
     let fewest = if dry { 1 } else { PIECE };
     for end in (fewest..=count).rev() {
         let word = &ready[end - 1];
@@ -289,7 +257,6 @@ fn settled(now: &[String], resume: usize, last: &[String], started: bool, queued
     if end >= least { end } else { 0 }
 }
 
-/// Where in the latest transcript the already spoken words end.
 fn resume_point(now: &[String], said: &[String]) -> usize {
     if said.is_empty() {
         return 0;
@@ -339,7 +306,7 @@ mod tests {
 
     #[test]
     fn only_loud_sound_opens_the_gate_and_it_closes_slowly() {
-        let (loud, faint) = ([0.1; 1600], [0.01; 1600]); // 0.1 s each
+        let (loud, faint) = ([0.1; 1600], [0.01; 1600]);
         let mut gate = Gate::default();
         assert!((0..9).all(|_| gate.open(&[0.0; 1600])), "all goes at first");
         gate.least = least(0.5);

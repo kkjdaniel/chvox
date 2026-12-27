@@ -1,12 +1,8 @@
-//! The moving strip of sound: the microphone flows in from the left, and what others hear flows out
-//! to the right.
 use crate::motion::{faint, mix};
 use gpui::{Bounds, IntoElement, Pixels, Rgba, Styled, Window, canvas, fill, point, px, size};
 
-/// Width of a bar and the distance from one to the next.
 const BAR: f32 = 5.0;
 const STEP: f32 = 8.0;
-/// How far from the middle the bars end, to make room for the character.
 const ROOM: f32 = 58.0;
 
 pub struct Colours {
@@ -15,11 +11,8 @@ pub struct Colours {
 }
 
 pub enum Picture {
-    /// Levels of (microphone, voice), newest first, and how far along the next column is.
     Sound { columns: Vec<(f32, f32)>, part: f32 },
-    /// A download, 0 to 1.
     Progress(f32),
-    /// Something is loading: seconds since it began, and how much is done, 0 to 1.
     Ripple(f32, f32),
 }
 
@@ -40,7 +33,6 @@ pub fn strip(picture: Picture, colours: Colours) -> impl IntoElement {
     canvas(|_, _, _| (), paint).size_full()
 }
 
-/// How tall a sound looks: evenly spaced in loudness as people hear it, from -46 dB up.
 pub fn height(level: f32) -> f32 {
     ((20.0 * level.max(1e-6).log10() + 46.0) / 46.0)
         .clamp(0.0, 1.0)
@@ -68,7 +60,6 @@ impl Area {
         for i in 0..count {
             let (mic, voice) = columns.get(i).copied().unwrap_or_default();
             let x = (i as f32 + part - 1.0) * STEP;
-            // Bars shrink and fade into the character on one side, and grow out of it on the other.
             let near = |x: f32| ((((x - centre).abs() - ROOM - 4.0) / 50.0).clamp(0.0, 1.0)).sqrt();
             let share = near(x);
             if x < centre - ROOM {
@@ -88,7 +79,6 @@ impl Area {
         }
     }
 
-    /// Every bar of the strip, shaped like speech, with the first part of them lit.
     fn progress(&self, share: f32, colours: &Colours, window: &mut Window) {
         let count = (self.width / STEP) as usize + 1;
         for i in 0..count {
@@ -100,7 +90,6 @@ impl Area {
         }
     }
 
-    /// Waves that keep moving, so a long step does not look stuck, with the first part of them lit.
     fn ripple(&self, seconds: f32, share: f32, colours: &Colours, window: &mut Window) {
         let count = (self.width / STEP) as usize + 1;
         for i in 0..count {

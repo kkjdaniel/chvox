@@ -1,6 +1,5 @@
-//! The voices to choose from. To add one, put a clear 5 to 15 second recording of someone who agreed
-//! to it in voice/files and list it in voice/src/lib.rs and here, with a copy of it as its sample.
-//! Then make the real samples with core/examples/samples.rs. Every recording must be as long as the
+//! To add one, put a clear 5 to 15 second recording of someone who agreed to it in voice/files and list it
+//! in voice/src/lib.rs and here, with a copy of it as its sample. Every recording must be as long as the
 //! others: the engine rebuilds itself for a new length, and loses hundreds of megabytes doing so.
 
 #[derive(PartialEq, Debug)]
@@ -9,13 +8,11 @@ pub struct Voice {
     pub id: &'static str,
     pub name: &'static str,
     pub about: &'static str,
-    /// The colour the website gives it.
     pub colour: u32,
-    /// The recording that the voice copies, and a sample of the result.
     files: [&'static [u8]; 2],
 }
 
-/// The first is used until another is chosen. Names and colours are the website's.
+/// The first is used until another is chosen.
 pub static VOICES: &[Voice] = &[
     Voice {
         id: "p251",
@@ -70,13 +67,11 @@ impl Voice {
         read(self.files[0])
     }
 
-    /// What it sounds like.
     pub fn sample(&self) -> Vec<f32> {
         read(self.files[1])
     }
 }
 
-/// The sound in one of our own WAV files: 16-bit mono at 24 kHz with a plain 44-byte header.
 fn read(wav: &[u8]) -> Vec<f32> {
     let samples = wav[44..].as_chunks::<2>().0.iter();
     samples

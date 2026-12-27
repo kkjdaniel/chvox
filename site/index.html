@@ -21,7 +21,6 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Change your voice as you speak. Five smiling speech bubbles in different colours.">
 <meta name="twitter:card" content="summary_large_image">
-<!-- For search engines -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chvox","description":"Free AI voice changer for Discord, D&D, games and streams. Pick a voice, start talking, and your friends hear it almost instantly. Runs on your own computer.","url":"https://kkjdaniel.github.io/chvox/","image":"https://kkjdaniel.github.io/chvox/share.png","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11, macOS 13.3, Linux","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://kkjdaniel.github.io/chvox/#download","sameAs":"https://github.com/kkjdaniel/chvox"}</script>
 <style>
 @font-face{font-family:Gabarito;src:url(fonts/gabarito.woff2)format("woff2");font-weight:400 900;font-display:swap}
@@ -54,14 +53,12 @@ svg{flex:none}.i{fill:currentColor}
 .btn{gap:10px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border:2px solid currentColor;border-radius:25px;background:none;font-weight:700;text-decoration:none}
 .btn.main{background:var(--dark);color:#fff;border-color:var(--dark)}
 .night .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
-/* Buttons grow a little under the mouse and give way when pressed, as the character does in the app. */
 .btn{transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.btn:hover{transform:scale(1.05)}}.btn:active{transform:scale(.95)}
 .btn.soon{border-style:dashed}.btn.soon:is(:hover,:active){transform:none}
 .note{font-size:.95rem;margin-top:14px}
 
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:14px max(20px,calc(50vw - 560px))}
 .logo{display:flex;align-items:center;gap:10px;font:700 1.6rem/44px Gabarito,sans-serif;text-decoration:none}
-/* Pointed at, the logo rocks on its tail, blinks and says something. It always finishes, even if the pointer leaves. */
 .logo svg{transform-origin:33% 92%}.logo .eyes,.logo .lips{transform-box:fill-box;transform-origin:50% 50%}.logo .lips{transform-origin:50% 0}
 @media(prefers-reduced-motion:no-preference){.hi svg{animation:rock .8s ease-in-out}.hi .eyes{animation:blink .8s}.hi .lips{animation:talk .8s ease-in-out}}
 @keyframes rock{20%{transform:rotate(-10deg) scale(1.06)}45%{transform:rotate(7deg) scale(1.06)}70%{transform:rotate(-3deg)}}
@@ -70,16 +67,13 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 nav{display:flex;flex-wrap:wrap;gap:0 20px;font-weight:600}nav a{position:relative;line-height:44px;text-decoration:none}
 nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height:3px;border-radius:2px;background:currentColor}
 
-/* First screen: the words, and whoever is speaking */
 .hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
 .hero .tag{font-weight:700;margin-bottom:14px}
 #star svg{display:block;width:100%;max-width:380px;margin-inline:auto}
 
-/* The demo: a copy of the app's window, and what to do with it */
 .demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:light-dark(#1c1a17,#2a2824);color:#f6f3ec;overflow:hidden}
 .stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
-/* The window is always laid out at its full 560 by 284, then shrunk as one piece to fit narrower screens.
-   Firefox can only work out the scale when the width is registered as a length. */
+/* Firefox can only work out the scale when the width is registered as a length. */
 @property --fit{syntax:'<length>';inherits:false;initial-value:560px}
 .fit{width:100%;max-width:560px;aspect-ratio:560/284;min-height:0;container-type:inline-size}
 .app{--card:light-dark(#fff,#171614);--mine:light-dark(#f4f1ea,#3a3731);--text:light-dark(#1c1a17,#f6f3ec);
@@ -113,13 +107,11 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .side .btn{align-self:flex-start;width:64px;height:64px;padding:0;border-radius:50%;background:var(--sun);color:var(--dark);border-color:var(--sun)}
 .side .note{margin:0;color:#c9c3b7}
 .pick{--n:2;--at:0;--on:#4a463f;--onink:#fff;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);border-radius:22px;background:#1c1a17;padding:3px}
-/* The highlight slides to whichever is pressed. */
 .pick::before{content:'';position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:20px;background:var(--on);transform:translateX(calc(var(--at)*100%));transition:transform .28s cubic-bezier(.3,.9,.3,1)}
 .pick:has(:nth-child(2)[aria-pressed=true]){--at:1}.pick:has(:nth-child(3)[aria-pressed=true]){--at:2}
 .pick button{position:relative;transition:color .2s;min-height:42px;border:0;border-radius:20px;background:none;font-size:.9rem;font-weight:600;color:#c9c3b7}
 .pick button[aria-pressed=true]{color:var(--onink)}
 
-/* Personas */
 .people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
 .who{border-radius:28px;color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
 .who canvas{grid-column:1/-1;display:block;width:100%;height:92px;margin-bottom:22px}
@@ -128,7 +120,6 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 #smooth{display:block;width:100%;height:110px;margin-top:34px}
 
 
-/* Big claims, each with a picture */
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .box{background:var(--panel);border-radius:28px;padding:clamp(24px,4vw,44px)}
 .box p{margin-top:10px;max-width:38rem}
@@ -164,7 +155,6 @@ footer p{max-width:52rem}
 .list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
-/* On a phone the logo and the app window already show the character. */
 @media(max-width:640px){#star{display:none}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.pick::before,.pick button{transition:none}#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
@@ -309,19 +299,14 @@ footer p{max-width:52rem}
 
 <script src="release.js"></script>
 <script>{
-/* release.js has the finished apps. Until a platform has a file there, its Download button only says that it is coming soon.
-   sum: the command that shows a file's SHA-256. */
 const BUILDS=[
   {os:'windows',name:'Windows',about:'Windows 10 or 11, with a graphics card',sum:'Get-FileHash'},
   {os:'mac',name:'Mac',about:'Apple silicon, macOS 13.3 or newer',sum:'shasum -a 256'},
   {os:'linux',name:'Linux',about:'64-bit, with a graphics card',sum:'sha256sum'},
 ].map(b=>({...b,...RELEASE[b.os]}));
-/* Loudness of the real recordings, in thousandths, 25 a second: [what was said, what Chvox played]. */
 const CLIPS={
   chat:[[65,282,290,186,130,88,54,29,22,11,1,0,0,0,7,109,202,140,21,241,109,22,113,132,89,72,144,123,78,32,140,114,100,93,118,125,92,55,31,11,8,4,11,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,227,189,112,28,13,73,174,292,186,159,61,41,111,96,65,36,62,71,50,70,128,111,93,54,61,65,52,90,132,135,142,104,84,76,42,2,5,3,1,19,40,120,242,139,156,214,120,36,8,15,78,77,84,65,46,18,55,36,20,114,142,95,58,55,33,12,11,148,141,88,28,22,54,53,42,10,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,98,225,198,170,107,61,43,9,1,2,1,1,1,1,2,1,5,1,1,76,73,17,238,227,162,113,236,139,41,133,155,48,53,180,166,115,110,97,48,25,5,7,2,13,5,3,1,1,1,1,1,1,1,1,0,0,0,0,0,9,63,120,91,21,1,37,214,225,194,234,123,36,68,182,143,135,88,93,120,114,121,118,110,82,53,27,14,36,70,71,47,80,69,87,122,149,122,80,45,17,2,1,2,1,1,1,2,1,2,1,2,2,2,2,1,3,9,75,49,103,168,146,74,7,10,141,130,154,149,122,80,49,72,80,10,8,75,138,103,78,74,73,19,0,73,101,53,14,16,13,6,1,2,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],
   quiet:[[65,282,290,186,130,88,54,29,22,11,1,0,0,0,7,109,202,140,21,241,109,22,113,132,89,72,144,123,78,32,140,114,100,93,118,125,92,55,31,11,8,4,11,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,227,189,112,28,3,18,44,73,47,40,15,10,28,24,16,9,16,18,13,17,32,28,23,13,15,16,13,23,33,34,35,26,21,19,11,0,1,1,0,5,10,30,61,35,39,54,30,9,2,4,19,19,21,16,12,4,14,9,5,28,36,24,14,14,8,3,3,37,35,22,7,6,13,13,10,3,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,1,1,1,1,121,237,219,155,48,16,5,2,1,1,0,1,0,1,11,100,115,43,246,218,131,121,203,159,46,44,124,103,27,40,177,202,156,115,83,80,114,104,58,8,4,1,9,2,2,1,2,0,0,1,1,1,1,1,1,1,1,1,1,1,48,70,89,34,15,5,18,87,108,105,50,5,7,25,25,14,9,4,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,2,1,21,33,20,47,53,59,55,39,67,45,50,64,52,49,39,16,8,22,33,39,57,36,4,3,33,41,36,46,37,29,15,9,22,3,22,38,29,19,23,25,2,10,32,15,5,4,4,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]};
-/* The voices on this page. To add one, put its recording of the demo line in audio/ and add it here, with its
-   loudness measured like CLIPS. */
 const VOICES=[
   {name:'American woman',about:'Medium pitch',file:'audio/american-woman.wav',colour:'#6fd6d0',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,12,97,191,206,172,114,105,73,24,1,11,5,5,5,3,91,127,12,113,209,45,15,184,141,87,90,104,24,135,179,116,73,132,84,142,118,92,37,8,9,6,30,26,7,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,8,121,228,166,122,101,36,118,23,220,194,216,168,40,22,151,170,121,83,106,85,30,22,135,128,112,65,0,0,104,115,62,13,106,68,57,70,72,61,53,56,71,36,4,1,3,5,4,5,5,5,3,2,20,46,133,92,215,148,71,2,9,112,132,111,113,95,96,63,18,98,14,7,47,95,78,66,45,53,3,12,35,32,23,23,53,40,24,5,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {name:'English man',about:'Medium pitch',file:'audio/english-man.wav',colour:'#8fc7ff',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,147,318,342,262,113,79,143,121,58,29,109,225,180,78,10,23,103,147,72,40,31,56,12,35,142,172,174,101,105,105,132,116,62,37,15,4,6,4,6,2,2,3,3,4,3,3,2,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,13,67,75,41,20,2,25,22,171,183,235,149,33,29,78,119,135,93,28,100,49,28,63,111,133,112,88,74,1,67,72,69,57,26,9,3,2,29,53,37,35,76,101,78,48,38,26,17,2,0,0,0,0,0,0,0,0,1,1,1,1,1,2,1,2,1,2,9,41,113,86,238,263,153,19,9,51,111,149,143,90,41,59,12,8,72,138,129,103,88,87,9,19,22,110,81,38,15,9,10,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
@@ -332,11 +317,8 @@ const VOICES=[
 ];
 const $=id=>document.getElementById(id);
 
-/* ---- Downloads ---- */
-/* An icon from the list at the top of the page. The platforms' logos are named after their os. */
 const icon=(name,size,cls='')=>`<svg class="i ${cls}" width="${size}" height="${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const OTHER={android:'an Android device',ios:'an iPhone or iPad',cros:'a Chromebook'};
-/* What this device is: a build's os, 'arm' for Windows on ARM, a key of OTHER, or '' if it cannot be told. */
 async function detect(){
   const ua=navigator.userAgent,data=navigator.userAgentData;
   if(/Android/i.test(ua))return'android';
@@ -349,7 +331,6 @@ async function detect(){
   if(/Macintosh/.test(ua))return'mac';
   return/Linux|X11/.test(ua)?'linux':'';
 }
-/* The steps differ on each platform. */
 function steps(os){
   $('setup').dataset.os=os;
   document.querySelectorAll('#pickos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));
@@ -386,9 +367,7 @@ if(RELEASE.version){
   $('getnote').insertAdjacentText('afterbegin',`Version ${RELEASE.version}. `);
 }
 
-/* ---- The character: a smiling speech bubble. icon.svg is the same drawing. ---- */
 const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17"><ellipse cx="72" cy="78" rx="9" ry="11"/><ellipse cx="128" cy="78" rx="9" ry="11"/><circle cx="75" cy="74" r="3" fill="#fff"/><circle cx="131" cy="74" r="3" fill="#fff"/></g></svg>`;
-/* The mouth opens with the voice. */
 function speak(el,level){
   const open=12+30*level;
   el.querySelector('.mouth').setAttribute('d',`M76 104h48q0 ${open}-24 ${open}t-24-${open}z`);
@@ -398,9 +377,7 @@ const brand=document.querySelector('.logo');
 brand.onpointerenter=()=>brand.classList.add('hi');
 brand.onanimationend=e=>{if(e.animationName==='rock')brand.classList.remove('hi')};
 
-/* ---- Pictures of sound ---- */
 const RATE=25,calm=matchMedia('(prefers-reduced-motion:reduce)');
-/* How tall a sound looks, as in the app. */
 const tall=v=>Math.pow(Math.min(1,Math.max(0,(20*Math.log10(Math.max(v,1e-6))+46)/46)),1.3);
 const at=(list,i)=>(list[i]||0)/1000;
 function fit(canvas){
@@ -410,7 +387,6 @@ function fit(canvas){
 }
 function bar(c,x,mid,w,h,colour,alpha=1){c.globalAlpha=alpha;c.fillStyle=colour;c.beginPath();c.roundRect(x,mid-h/2,w,h,w/2);c.fill();c.globalAlpha=1}
 
-/* The strip moves as it does in the app: your voice comes in from the left, and the new one goes out to the right. */
 let paused=false,time=3.4,swell=0,who=0;
 const BADGE=58,BADGE_ICON=`<i aria-hidden="true">${icon('pause',20,'stop')}${icon('mic',24,'go')}</i>`;
 function strip(){
@@ -427,12 +403,9 @@ function strip(){
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
   speak($('star'),paused?0:level);
 }
-/* The boxes move on their own clock, in seconds. With animations turned off they stay still, fully drawn. */
 let clock=0;
 const mix=(a,b,p)=>a+(b-a)*p;
-/* From 0 to 1 in a third of a second, a little too far and back. */
 const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+1.7*p*p};
-/* Each voice's recording. It ripples gently until it is played, then springs up as the voice reaches it. */
 const lit=[];
 function cards(gone=0){
   document.querySelectorAll('#people canvas').forEach((canvas,k)=>{
@@ -446,11 +419,9 @@ function cards(gone=0){
     }
   });
 }
-/* Two recordings on the same clock. */
 const waves=[...document.querySelectorAll('.wave')];
 for(const el of waves)el.innerHTML=`<div class="track"><span>You</span><canvas role="img" aria-label="Your voice, as bars of sound"></canvas></div>
   <div class="track"><span>Chvox</span><canvas role="img" aria-label="The new voice, a moment behind"></canvas></div>`;
-/* You speak, and Chvox follows. Both are filled in as they are heard, held for a moment, and started again. */
 const LONG=8,HOLD=2.2,SINK=.5;
 function wave(el){
   const style=getComputedStyle(probe),t=(clock-(el.from||0))%(LONG+HOLD+SINK),sink=calm.matches?1:Math.min(1,Math.max(0,(LONG+HOLD+SINK-t)/SINK));
@@ -463,7 +434,6 @@ function wave(el){
     }
   });
 }
-/* One unbroken flow, thinning out at both ends. */
 function smooth(){
   const[c,w,h]=fit($('smooth')),list=VOICES[0].levels.slice(31,185),green=getComputedStyle(probe).color,loop=Math.floor(list.length/3),move=clock*5,first=Math.floor(move);
   for(let i=0;i<w/8+1;i++){
@@ -473,12 +443,9 @@ function smooth(){
 }
 function draw(){strip();cards();smooth();waves.forEach(wave)}
 
-/* ---- The demo: it moves silently until it is played ---- */
-/* Every recording is loaded in advance, so that it starts as soon as it is pressed. */
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
 let av=VOICES[0].audio;
-/* `held` is paused part-way through, to carry on from there. */
 let playing=false,held=false,seen=false,last=0,frame=0;
 function volume(){am.volume=.5;av.volume=$('vol').value/200;$('vol').style.setProperty('--v',$('vol').value/2+'%');$('volout').value=$('vol').value+'%'}
 function choose(voice){
@@ -491,7 +458,6 @@ function step(now){
   if(!paused&&!held)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
   swell=Math.max(0,swell-gone*24);
   if(!calm.matches)clock+=gone;
-  /* Only what is on the screen is drawn. */
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
   if(!calm.matches){if(visible.has($('smooth')))smooth();for(const el of waves)if(visible.has(el))wave(el)}
@@ -499,14 +465,12 @@ function step(now){
 }
 function wake(){if(!frame&&seen&&(playing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
 const about=()=>VOICES[who].live?'A real recording of Chvox. The original is a test voice.':'Made by the AI in Chvox. The original is a test voice.';
-/* Puts the right sign on every play button. */
 function label(){
   const sign=(b,on,what)=>{b.innerHTML=icon(on?'pause':'play',24);b.setAttribute('aria-label',(on?'Pause ':'Play ')+what)};
   sign($('play'),playing&&!paused,'the demo');
   document.querySelectorAll('#people button').forEach((b,k)=>sign(b,playing&&!paused&&k===who,VOICES[k].name));
 }
 function stop(keep=false){playing=false;held=keep;am.pause();av.pause();label();strip();cards();wake()}
-/* What a play button does to the voice that is chosen. */
 function toggle(){if(!playing)start();else if(paused)$('disc').click();else stop(true)}
 function pick(k){
   const was=av.muted;held=false;who=k;av=VOICES[k].audio;av.muted=was;volume();$('persona').value=k;$('say').textContent=about();
@@ -514,7 +478,6 @@ function pick(k){
 }
 async function start(){
   if(paused)$('disc').click();
-  /* The recordings begin with the moment before Chvox speaks, which is skipped when listening to the new voice. */
   if(!held)am.currentTime=av.currentTime=time=av.muted?0:Math.max(0,VOICES[who].levels.findIndex(v=>v>12)/RATE-.06);
   held=false;playing=true;label();volume();last=performance.now();wake();
   try{await Promise.all([av.play(),am.ended||am.play()])}

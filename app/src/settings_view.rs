@@ -1,4 +1,3 @@
-//! The settings window.
 use crate::audio::{Lists, Picked, is_cable};
 use crate::models::{RECOGNISERS, Recogniser, recommended};
 use crate::system;
@@ -15,26 +14,22 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
 pub const SIZE: (f32, f32) = (600.0, 501.0);
-/// How often to look whether it hears you.
 const LISTEN: Duration = Duration::from_millis(100);
 
 pub struct SettingsView {
     app: Entity<App>,
     mic: Entity<Dropdown>,
     sensitivity: Entity<Slider>,
-    /// It hears something that it takes for you talking.
     hears: bool,
     output: Entity<Dropdown>,
     headset: Entity<Dropdown>,
     feedback: Entity<Toggle>,
     level: Entity<Slider>,
     recogniser: Entity<Dropdown>,
-    /// A recogniser whose download was interrupted, and how many MB it still needs.
     unfinished: Option<(&'static Recogniser, u64)>,
     shown: Option<Shown>,
 }
 
-/// What the choice of recogniser looked like when last shown.
 #[derive(PartialEq)]
 struct Shown {
     chosen: &'static Recogniser,
@@ -82,7 +77,7 @@ impl SettingsView {
                     }
                 });
                 if looked.is_err() {
-                    return; // the window has closed
+                    return;
                 }
                 cx.background_executor().timer(LISTEN).await;
             }
@@ -104,7 +99,6 @@ impl SettingsView {
         })
         .detach();
 
-        // What is not the recommended one goes by its id.
         let recogniser = cx.new(|_| Dropdown::new("", None));
         cx.subscribe(&recogniser, |view, _, Chosen(other), cx| {
             let named = |r: &&Recogniser| other.as_ref().is_some_and(|o| o.id == r.id);
@@ -132,8 +126,6 @@ impl SettingsView {
         };
         view.show_lists(lists, cx);
         view.show_recogniser(cx);
-        // Looking devices up can take a moment, so the window does not wait for it. It goes on for as long
-        // as the window is open, as headphones may be connected meanwhile.
         if !view.app.read(cx).idle {
             cx.spawn(async move |this, cx| {
                 let mut shown = None;
@@ -145,7 +137,7 @@ impl SettingsView {
                         }
                     });
                     if open.is_err() {
-                        return; // the window has closed
+                        return;
                     }
                     shown = Some(found);
                     cx.background_executor().timer(LOOK).await;
@@ -157,7 +149,6 @@ impl SettingsView {
     }
 
     fn show_lists(&mut self, lists: Lists, cx: &mut Context<Self>) {
-        // Never offer the cable where it would feed the voice back into itself.
         let real = |all: &[Picked]| {
             all.iter()
                 .filter(|d| !is_cable(&d.name))
@@ -173,7 +164,6 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Keeps the list in step with what is really used: a download can fail.
     fn show_recogniser(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         let app = self.app.read(cx);
@@ -190,7 +180,6 @@ impl SettingsView {
         }
         self.shown = now;
         let missing = |r: &'static Recogniser| r.missing(&app.models).div_ceil(1_000_000);
-        // Nobody is waiting for it now: the connection was cut off, or Chvox was closed.
         let next = app.settings.next.filter(|_| app.wanted.is_none());
         self.unfinished = next.map(|r| (r, missing(r))).filter(|(_, mb)| *mb > 0);
         let best = recommended();
@@ -251,7 +240,6 @@ fn row(name: &'static str, control: impl IntoElement) -> Div {
         .child(div().flex_1().min_w_0().child(control))
 }
 
-/// Says that a download was interrupted, with a button to carry on with it.
 fn unfinished(
     recogniser: &'static Recogniser,
     missing: u64,
@@ -270,11 +258,10 @@ fn unfinished(
         .flex()
         .items_center()
         .justify_between()
-        .mb(px(-8.)) // as tall as the line it replaces, so that nothing below it moves
+        .mb(px(-8.))
         .child(carry_on)
 }
 
-/// A quieter line under a control, in line with it.
 fn remark(text: impl Into<SharedString>) -> Div {
     div()
         .pl(px(168.))
@@ -303,7 +290,6 @@ impl Render for SettingsView {
             .gap(px(18.))
             .child(div().flex_1().child(self.sensitivity.clone()))
             .child(percent(app.settings.sensitivity));
-        // Easy to set by: stay quiet, and turn it down until this goes out.
         let light = div()
             .size(px(8.))
             .rounded_full()

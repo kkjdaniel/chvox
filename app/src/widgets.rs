@@ -1,4 +1,3 @@
-//! Colours, controls and windows shared by every part of the interface.
 use crate::audio::Picked;
 use crate::motion::{Clock, Spring, faint, follow_windows, mix};
 use crate::theme::{
@@ -18,12 +17,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-/// Height of the title bar.
 pub const TITLE: f32 = 44.0;
-/// The title of the window that closes the others with it.
 pub const MAIN_WINDOW: &str = "Chvox";
 const MAC: bool = cfg!(target_os = "macos");
-/// The icons are from Phosphor, as on the website: bold, or filled for playing, pausing and stopping.
 pub const GEAR: &str = "gear-six-bold";
 pub const SPEAKER: &str = "speaker-high-bold";
 pub const MIC: &str = "microphone-bold";
@@ -43,7 +39,6 @@ pub fn icon(name: &'static str, size: f32) -> gpui::Svg {
     drawing.flex_none().size(px(size))
 }
 
-/// Goes round for as long as something takes.
 pub fn spinner(id: &'static str, size: f32) -> impl IntoElement {
     let round = Animation::new(Duration::from_millis(900)).repeat();
     icon(NOTCH, size).with_animation(id, round, |drawing, share| {
@@ -78,7 +73,6 @@ impl gpui::AssetSource for Pictures {
     }
 }
 
-/// Anything that can be pressed, by mouse or keyboard.
 pub fn pressable(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
     div()
         .id(id)
@@ -121,7 +115,6 @@ pub fn link(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
         .child(label.into())
 }
 
-/// The outermost part of a window: its colours, its text and its title bar.
 pub fn frame(title: &'static str) -> Div {
     div()
         .relative()
@@ -138,8 +131,6 @@ pub fn frame(title: &'static str) -> Div {
         .child(title_bar(title))
 }
 
-/// The window's own title bar. Windows treats it like a real one: it can be dragged, and its buttons
-/// work as usual. Elsewhere it does both itself. It never shows the window's name.
 fn title_bar(title: &'static str) -> impl IntoElement {
     let control = |id: &'static str, sign: &'static str, area: WindowControlArea| {
         let button = div()
@@ -179,18 +170,17 @@ fn title_bar(title: &'static str) -> impl IntoElement {
         .justify_end()
         .bg(rgb(SUN))
         .window_control_area(WindowControlArea::Drag)
-        .children((!MAC).then_some(controls)); // a Mac puts its own on the left
+        .children((!MAC).then_some(controls));
     match cfg!(windows) {
         true => bar,
         false => bar.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
     }
 }
 
-/// A button on the right of the main window's title bar, beside whatever the system has there.
 pub fn title_button(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
     pressable(id)
         .absolute()
-        .occlude() // or it would drag the window
+        .occlude()
         .top(px(8.))
         .right(px(if MAC { 12. } else { 104. }))
         .h(px(TITLE - 16.))
@@ -207,7 +197,6 @@ pub fn title_button(id: &'static str, label: impl Into<SharedString>) -> Statefu
         .child(label.into())
 }
 
-/// Opens a window of fixed size with whatever `build` makes in it.
 pub fn open_window<V: Render>(
     cx: &mut App,
     title: &'static str,
@@ -238,7 +227,6 @@ pub fn open_window<V: Render>(
     cx.spawn(async move |_| opening.await.ok().map(Into::into))
 }
 
-/// Takes away the thin line that Windows 11 draws around a window.
 #[cfg(not(windows))]
 fn paint_edges(_: &Window) {}
 #[cfg(windows)]
@@ -261,7 +249,6 @@ fn paint_edges(window: &Window) {
     }
 }
 
-/// Lets Tab move between controls.
 pub fn tab_key(event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
     if event.keystroke.key == "tab" {
         match event.keystroke.modifiers.shift {
@@ -270,8 +257,6 @@ pub fn tab_key(event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
         }
     }
 }
-
-// ---- A switch ----
 
 pub struct Toggle {
     on: bool,
@@ -324,24 +309,18 @@ impl Render for Toggle {
     }
 }
 
-// ---- A slider ----
-
 pub struct Slider {
-    /// 0 to 1.
     value: f32,
-    /// The normal value: easy to land on, and a double click away.
     usual: f32,
     dragging: bool,
     over: bool,
     grow: Spring,
     clock: Clock,
-    /// Left edge and width of the track on screen.
     track: Rc<Cell<(f32, f32)>>,
 }
 
 pub enum Slid {
     To(f32),
-    /// Let go, so this is worth saving.
     Done,
 }
 
@@ -394,7 +373,6 @@ impl Render for Slider {
             .aim(f32::from(u8::from(self.over || self.dragging)));
         self.clock.run(&mut [&mut self.grow], window, cx);
         let (track, slider) = (self.track.clone(), cx.entity().downgrade());
-        // Dragging goes on outside the slider, so it listens to the whole window meanwhile.
         let listen = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
@@ -421,7 +399,6 @@ impl Render for Slider {
             },
         );
         let size = KNOB + self.grow.now * 2.0;
-        // Placed by share rather than by measured width, so it is right from the first frame.
         let along = |share: f32| div().absolute().left(relative(share));
         pressable("slider")
             .relative()
@@ -447,7 +424,6 @@ impl Render for Slider {
                     .top_0()
                     .h_full()
                     .child(
-                        // Reaches the middle of the knob, so that its end is never seen.
                         along(0.0)
                             .w(relative(self.value))
                             .top(px(10.))
@@ -503,10 +479,7 @@ impl Render for Slider {
     }
 }
 
-// ---- A drop-down list ----
-
 pub struct Dropdown {
-    /// Shown for the first choice, which leaves it to the program.
     automatic: SharedString,
     choices: Vec<Picked>,
     chosen: Option<Picked>,
@@ -522,7 +495,6 @@ pub struct Chosen(pub Option<Picked>);
 impl EventEmitter<Chosen> for Dropdown {}
 
 const ROW: f32 = 36.0;
-/// Between rows, so that one lit under the mouse stands apart from the one in use.
 pub const GAP: f32 = 3.0;
 
 impl Dropdown {
@@ -543,7 +515,6 @@ impl Dropdown {
         self.choices = choices;
     }
 
-    /// Changes what it shows without anyone having pressed anything.
     pub fn show(&mut self, automatic: String, chosen: Option<Picked>) {
         self.automatic = automatic.into();
         self.chosen = chosen;
@@ -629,7 +600,6 @@ impl Render for Dropdown {
             .chosen
             .as_ref()
             .map_or(self.automatic.to_string(), |d| d.name.clone());
-        // With no choices at all, they have not been looked up yet.
         let gone = self.chosen.as_ref().is_some_and(|chosen| {
             !self.choices.is_empty() && self.choices.iter().all(|d| d.id != chosen.id)
         });
@@ -658,7 +628,6 @@ impl Render for Dropdown {
             .children(gone)
             .child(icon(DOWN, 16.))
             .on_click(cx.listener(|list, _, _, cx| {
-                // Pressing it while open has just closed the list, so do not open it again.
                 if list.closed.elapsed() > Duration::from_millis(250) {
                     list.open = true;
                     cx.notify();
@@ -681,7 +650,6 @@ impl Render for Dropdown {
     }
 }
 
-/// A volume from 0 to 2 as a place on its slider and as text.
 pub fn volume_slider(volume: f32) -> Slider {
     Slider::new(volume / 2.0, 0.5)
 }

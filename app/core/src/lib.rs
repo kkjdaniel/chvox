@@ -1,6 +1,3 @@
-//! Live voice changer: talk, and another voice says your words a moment later.
-//!
-//! Microphone -> `streamer` -> `vox` -> `audio::Player` for the cable and the headset.
 pub mod audio;
 pub mod download;
 pub mod engine;

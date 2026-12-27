@@ -1,6 +1,3 @@
-//! Newer versions of Chvox: looks for one on GitHub, and puts it in the place of this one.
-//!
-//! `check` as the app starts -> `prepare` while it goes on running -> `swap` as it closes.
 use crate::download::{Remote, agent, fetch};
 use crate::{settings, system};
 use serde_json::Value;
@@ -12,17 +9,13 @@ use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/kkjdaniel/chvox/releases/latest";
-/// Where people can download it themselves.
 pub const PAGE: &str = "https://github.com/kkjdaniel/chvox/releases/latest";
 
-/// Added to the app's name, for the new version until it is swapped in, and for the old one after that.
 const NEW: &str = ".update";
 const OLD: &str = ".replaced";
 
-/// The app that a new version is waiting beside.
 static READY: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// A version newer than this one.
 pub struct Release {
     pub version: String,
     /// The app to replace. None if that is not possible, such as in a folder that only an administrator
@@ -33,8 +26,7 @@ pub struct Release {
     pub sha256: String,
 }
 
-/// The latest release, if it is newer than this version. Being offline is normal, and nothing else that
-/// can go wrong here is worth interrupting anyone for, so problems are ignored.
+/// The latest release, if it is newer than this version.
 pub fn check() -> Option<Release> {
     let request = agent()
         .get(LATEST)
@@ -67,7 +59,6 @@ fn from_json(latest: &Value, current: &str, app: Option<PathBuf>) -> Option<Rele
     })
 }
 
-/// The numbers of a version such as 0.2.0, which compare in the right order.
 fn numbers(version: &str) -> Option<[u64; 3]> {
     let numbers: Result<Vec<u64>, _> = version.split('.').map(str::parse).collect();
     numbers.ok()?.try_into().ok()
@@ -88,7 +79,6 @@ fn folder() -> PathBuf {
     settings::folder().join("update")
 }
 
-/// An app is a folder on a Mac, and a file elsewhere.
 fn remove(path: &Path) {
     let _ = match path.is_dir() {
         true => fs::remove_dir_all(path),
@@ -191,7 +181,6 @@ mod tests {
         assert!(from_json(&json!({"message": "Not Found"}), "0.9.1", None).is_none());
     }
 
-    /// An app called `name` in a folder of its own.
     fn pretend(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("chvox-{}-{name}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();

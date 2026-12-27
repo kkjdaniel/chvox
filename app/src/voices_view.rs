@@ -1,4 +1,3 @@
-//! The voices window: a row for each voice, to hear it and to choose it.
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, SOFT, rgb};
 use crate::ui::App;
 use crate::voices::{VOICES, Voice};
@@ -11,7 +10,6 @@ use gpui::{
 const ROW: f32 = 44.0;
 const GAP: f32 = 4.0;
 const EDGE: f32 = 12.0;
-/// Just big enough for every voice.
 pub const SIZE: (f32, f32) = (
     360.0,
     TITLE + EDGE * 2.0 + VOICES.len() as f32 * (ROW + GAP) - GAP,
@@ -47,7 +45,7 @@ impl VoicesView {
             .hover(|s| s.opacity(0.8))
             .child(icon(sign, 14.).text_color(rgb(DARK)))
             .on_click(cx.listener(move |view, _, _, cx| {
-                cx.stop_propagation(); // hearing a voice is not choosing it
+                cx.stop_propagation();
                 view.app.update(cx, |app, cx| app.preview(voice, cx));
             }));
         let name = div()

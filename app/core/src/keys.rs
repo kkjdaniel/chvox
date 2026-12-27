@@ -1,10 +1,8 @@
-//! Pausing, from the disc or with a hotkey that works even while a game has focus.
 use crate::system::F8;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-/// Whether the voice is paused, and others hear you as you are.
 #[derive(Default)]
 pub struct Pause(AtomicBool);
 

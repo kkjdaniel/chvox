@@ -1,4 +1,3 @@
-//! Speech detection and recognition.
 use crate::models::{DETECTOR, Recogniser};
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, OfflineTransducerModelConfig, SileroVadModelConfig,
@@ -12,11 +11,8 @@ pub const RATE: usize = 24000;
 pub const MIC_RATE: usize = 16000;
 /// Samples the speech detector wants at a time.
 pub const CHUNK: usize = 512;
-/// A comfortable loudness for speech, for recordings and samples.
 pub const NORMAL: f32 = 0.2;
-/// The voice is as loud as you are, but never lost or distorted.
 pub const LOUDNESS: std::ops::RangeInclusive<f32> = 0.025..=0.3;
-/// Quieter than this is treated as silence.
 const QUIET: f32 = 0.02;
 
 pub struct Engine {
@@ -27,7 +23,6 @@ pub struct Engine {
 impl Engine {
     pub fn new(models: &Path, which: &Recogniser) -> Result<Self, String> {
         let file = |name: &str| Some(models.join(name).to_string_lossy().into_owned());
-        // Six threads was fastest on an 8-core PC; more was slower. Leave smaller PCs some room.
         let threads = std::thread::available_parallelism()
             .map_or(4, |n| n.get() / 2)
             .clamp(2, 6);
@@ -65,7 +60,7 @@ impl Engine {
             recogniser,
             detector,
         };
-        engine.recognise(&vec![0.0; MIC_RATE]); // warm up, so the first words are not late
+        engine.recognise(&vec![0.0; MIC_RATE]);
         Ok(engine)
     }
 
@@ -109,7 +104,6 @@ impl Engine {
         (words, starts)
     }
 
-    /// The speaker's real laugh or murmur, as loud as it was unless that is too quiet to hear.
     pub fn own_sound(&self, audio: &[f32]) -> Vec<f32> {
         let peak = loudest(audio);
         if peak < QUIET {
@@ -126,7 +120,6 @@ impl Engine {
     }
 }
 
-/// How loud speech is, leaving out its pauses: the average of all that is over a tenth of the peak.
 pub fn loudness(x: &[f32]) -> f32 {
     let gate = loudest(x) / 10.0;
     let (mut sum, mut count) = (0.0, 0);
@@ -139,7 +132,6 @@ pub fn loudness(x: &[f32]) -> f32 {
     (sum / f64::from(count.max(1))).sqrt() as f32
 }
 
-/// Trims silence and sets the loudness.
 pub fn level(x: &[f32], wanted: f32) -> Vec<f32> {
     let loud = |v: &f32| v.abs() > QUIET;
     let (Some(first), Some(last)) = (x.iter().position(loud), x.iter().rposition(loud)) else {
@@ -153,7 +145,6 @@ pub fn level(x: &[f32], wanted: f32) -> Vec<f32> {
     x
 }
 
-/// Fade the edges for 20 ms so pieces join without clicks.
 fn soften(x: &mut [f32]) {
     let (n, fade) = (x.len(), RATE as f32 / 50.0);
     for (i, v) in x.iter_mut().enumerate() {
@@ -165,7 +156,6 @@ pub fn loudest(x: &[f32]) -> f32 {
     x.iter().fold(0.0, |most, v| most.max(v.abs()))
 }
 
-/// The value part-way between two samples.
 pub fn between(x: &[f32], at: f64) -> f32 {
     let i = at as usize;
     let Some(&a) = x.get(i) else {

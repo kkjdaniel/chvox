@@ -1,4 +1,3 @@
-# Puts site/ on GitHub Pages, with links to the latest release.
 # Needs Settings > Pages > Source set to "GitHub Actions", once.
 name: Website
 
@@ -6,7 +5,7 @@ on:
   push:
     branches: [main]
     paths: ["site/**", ".github/workflows/site.yml", ".github/latest-release.py"]
-  workflow_run: # after each release, for its version and files
+  workflow_run:
     workflows: [Build]
     types: [completed]
   workflow_dispatch:
@@ -21,7 +20,6 @@ concurrency:
 
 jobs:
   publish:
-    # Builds of tags are releases. The others change nothing on the website.
     if: github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-24.04
     environment:

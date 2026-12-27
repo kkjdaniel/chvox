@@ -1,14 +1,9 @@
-//! Benchmark: plays the clips in test/clips through the real program and measures what comes out.
-//!
 //! bench run LABEL      play every clip in real time, save the recordings, compare with the baseline
 //! bench run LABEL light   the same with the light recogniser. The full one still does the measuring.
 //! bench show LABEL     measure saved recordings again
 //! bench session        start for real, but listening to the cable, and change devices on the way
 //! bench devices        find the sound devices and open the outputs, silently
 //! bench download DIR   fetch the models, showing progress
-//!
-//! The microphone and sound card are simulated, so nothing is heard and the card's own small delay
-//! is not counted. The voice never says a line the same way twice, so recordings are compared by timing, words, pauses and loudness.
 use chvox_core::audio::{Choice, Devices, Lists, Missing, Picked, Player, is_cable};
 use chvox_core::engine::{CHUNK, Engine, MIC_RATE, RATE, between, loudest, loudness};
 use chvox_core::keys::Pause;
@@ -23,14 +18,10 @@ use std::sync::mpsc::channel;
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
-/// Seconds of silence after which a clip is finished.
 const QUIET: f64 = 2.0;
-/// Longest to wait after a clip ends.
 const LIMIT: f64 = 15.0;
-/// Shortest pause worth listing.
 const PAUSE: f64 = 0.15;
 
-/// What is measured. Lower is better.
 const MEASURES: [&str; 7] = [
     "first word delay, s",
     "typical word delay, s",
@@ -131,7 +122,6 @@ fn until(start: Instant, seconds: f64) {
     sleep((start + Duration::from_secs_f64(seconds)).saturating_duration_since(Instant::now()));
 }
 
-/// Plays one clip in real time. Returns what others would hear.
 fn play(engine: &Arc<Engine>, clip: Vec<f32>) -> Vec<f32> {
     engine.reset();
     let players: [Arc<Player>; 2] = Default::default();
@@ -190,7 +180,6 @@ fn play(engine: &Arc<Engine>, clip: Vec<f32>) -> Vec<f32> {
     output.join().unwrap()
 }
 
-/// Compares recordings with what was said, and with the baseline.
 fn show(engine: &Engine, label: &str) {
     let labels = if label == "baseline" {
         vec![label]
@@ -201,7 +190,6 @@ fn show(engine: &Engine, label: &str) {
     for clip in clips() {
         let said = read(&clip, MIC_RATE);
         let name = clip.file_name().unwrap();
-        // Only clips that every set has can be compared.
         if !labels.iter().all(|l| results(l).join(name).exists()) {
             println!("\n{name:?} is left out: not every set has a recording of it.");
             continue;
@@ -263,7 +251,6 @@ fn show(engine: &Engine, label: &str) {
     println!("{}", results(label).display());
 }
 
-/// From the voice's rate down to the recogniser's.
 fn shrink(sound: &[f32]) -> Vec<f32> {
     let step = RATE as f64 / MIC_RATE as f64;
     let count = sound.len() * MIC_RATE / RATE;
@@ -280,7 +267,6 @@ fn median(values: &mut [f64]) -> f64 {
     }
 }
 
-/// Silences between sounds, as (start, length) in seconds.
 fn silences(sound: &[f32], rate: usize) -> Vec<(f64, f64)> {
     let blocks = sound.chunks(rate / 100).enumerate();
     let loud: Vec<usize> = blocks
@@ -291,7 +277,6 @@ fn silences(sound: &[f32], rate: usize) -> Vec<(f64, f64)> {
     loud.windows(2).map(gap).collect()
 }
 
-/// Where the pauses fall. One the speaker also made is natural; one inside a phrase is our gap.
 fn pauses(engine: &Engine, sound: &[f32]) -> String {
     let (words, starts) = engine.recognise(sound);
     let mut found = vec![];
@@ -321,7 +306,6 @@ fn measure(engine: &Engine, sound: &[f32], played: &[f32]) -> [f64; 7] {
         .iter()
         .map(|(_, length)| *length)
         .collect();
-    // Word by word, how far the loudness is from the speaker's.
     let decibels = |sound: &[f32], rate: usize, at: f32| {
         let from = ((at * rate as f32) as usize).min(sound.len());
         let to = (from + rate * 35 / 100).min(sound.len());
@@ -345,7 +329,6 @@ fn measure(engine: &Engine, sound: &[f32], played: &[f32]) -> [f64; 7] {
     ]
 }
 
-/// Pairs up the words two transcripts share, in order: their longest common subsequence.
 fn matches(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
     let same = |i: usize, j: usize| plain(&a[i]) == plain(&b[j]);
     let mut best = vec![vec![0; b.len() + 1]; a.len() + 1];
@@ -387,7 +370,6 @@ fn download(folder: &Path) {
     );
 }
 
-/// The cable stands in for the microphone, so nobody is recorded and nothing is said.
 fn session() {
     let _only_copy = std::net::TcpListener::bind(("127.0.0.1", 47653)).expect("close Chvox first");
     let mics = Lists::find().mics;

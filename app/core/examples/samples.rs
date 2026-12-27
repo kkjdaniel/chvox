@@ -1,5 +1,3 @@
-//! Says a line with every voice, saves it for the voices window, and checks the words. Nothing is played.
-//!
 //! samples FOLDER          writes FOLDER/<id>-sample.wav for each voice; copy the good ones to voice/files
 //! samples FOLDER slow     only the first voice, with time to finish without a graphics card, as on GitHub
 use chvox_core::engine::{Engine, MIC_RATE, RATE, between};
@@ -33,7 +31,6 @@ fn main() {
         *made.lock().unwrap() = (vec![], None);
         let begun = Instant::now();
         vox.use_voice(voice);
-        // Said straight after changing, so the wait includes getting the new voice ready.
         vox.say(LINE, 0.1).unwrap();
         vox.end().unwrap();
         let mut length = 0;
@@ -68,7 +65,6 @@ fn main() {
         };
         let path = Path::new(&folder).join(format!("{}-sample.wav", voice.id));
         let mut wav = hound::WavWriter::create(path, spec).unwrap();
-        // Without the silence at either end.
         let loud = |v: &f32| v.abs() > 0.01;
         let from = sound.iter().position(loud).unwrap_or(0);
         let to = sound.iter().rposition(loud).unwrap_or(0);

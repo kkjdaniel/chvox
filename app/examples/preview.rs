@@ -1,5 +1,3 @@
-//! Shows one screen with made-up contents: no microphone or sound.
-//!
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
 //! interrupted changing unplugged
@@ -13,7 +11,6 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
-/// Something like speech: words with short gaps, and the voice about a second behind.
 fn talk(live: &Live, quiet: bool) {
     let loud = |i: f32| {
         let word = (i * 0.21).sin() * (i * 0.057 + 0.8).sin();
@@ -102,7 +99,7 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
     }
     if screen == "interrupted" {
         app.settings.next = Some(&FULL);
-        app.models = "nowhere".into(); // or it would not be shown where all of it is here
+        app.models = "nowhere".into();
     }
     app.changing = screen == "changing";
     if screen == "problem" {

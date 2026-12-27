@@ -1,8 +1,5 @@
-//! Everything that differs between Windows, Mac and Linux, apart from how the windows are drawn.
-//! Only Windows has been tried for real so far.
 pub use here::*;
 
-/// What to do when there is no virtual cable. The button opens `does` if it is a page, or else copies it.
 pub struct NoCable {
     pub title: &'static str,
     pub about: &'static str,
@@ -15,16 +12,13 @@ mod here {
     use std::path::{Path, PathBuf};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F8};
 
-    /// What the voice engine runs on.
     pub const CARD: &std::ffi::CStr = c"vulkan";
     pub const AUDIO: &str = "Windows audio";
-    /// What the system's own choice of device is called.
     pub const DEFAULT: &str = "Windows default";
     /// How the names begin of outputs that lead into other apps, best first.
     pub const CABLES: &[&str] = &["CABLE Input"];
     /// Found in the names of all parts of a virtual cable, in small letters.
     pub const CABLE_PARTS: &[&str] = &["vb-audio"];
-    /// The microphone to choose in other apps.
     pub const CALL_MIC: &str = "In your call app, choose CABLE Output as the microphone.";
     pub const MIC_BLOCKED: &str = "Windows is blocking the microphone. Allow desktop apps under Settings > \
          Privacy & security > Microphone.";
@@ -39,15 +33,12 @@ mod here {
         std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
     }
 
-    /// The file of a release that is for this system.
     pub const DOWNLOAD: &str = "Chvox.exe";
 
-    /// Where the app itself is, which is what an update replaces.
     pub fn app() -> Option<PathBuf> {
         std::env::current_exe().ok()
     }
 
-    /// Makes an app at `to` out of a downloaded release.
     pub fn unpack(release: &Path, to: &Path) -> std::io::Result<()> {
         std::fs::copy(release, to).map(|_| ())
     }
@@ -55,7 +46,6 @@ mod here {
     /// Called last of all when the app closes.
     pub fn leave() {}
 
-    /// Looks at the F8 key, even while a game has focus.
     pub struct F8;
 
     impl F8 {
@@ -104,7 +94,6 @@ mod here {
         (app.extension()? == "app").then(|| app.to_path_buf())
     }
 
-    /// The release is a disk image with the app on it.
     pub fn unpack(release: &Path, to: &Path) -> io::Result<()> {
         let run = |command: &mut Command| {
             let output = command.output()?;
@@ -117,7 +106,7 @@ mod here {
         let disk = release.with_extension("disk");
         let hdiutil = || Command::new("/usr/bin/hdiutil");
         let close = || run(hdiutil().args(["detach", "-force"]).arg(&disk));
-        let _ = close(); // still open if Chvox was closed at just the wrong moment
+        let _ = close();
         std::fs::create_dir_all(&disk)?;
         let quietly = ["-readonly", "-nobrowse", "-noautoopen", "-mountpoint"];
         run(hdiutil()
@@ -177,7 +166,6 @@ mod here {
     pub const CABLE_PARTS: &[&str] = &["chvox"];
     pub const CALL_MIC: &str = "In your call app, choose Chvox-Microphone as the microphone.";
     pub const MIC_BLOCKED: &str = "The microphone may not be used. Check your sound settings.";
-    /// The website gives the same command.
     pub const NO_CABLE: super::NoCable = super::NoCable {
         title: "No virtual microphone found",
         about: "Other apps receive the voice through it. Copy the command, run it in a terminal, then check \
@@ -204,7 +192,7 @@ mod here {
 
     pub fn unpack(release: &Path, to: &Path) -> std::io::Result<()> {
         fs::copy(release, to)?;
-        fs::set_permissions(to, fs::Permissions::from_mode(0o755)) // a download may not be run
+        fs::set_permissions(to, fs::Permissions::from_mode(0o755))
     }
 
     pub fn leave() {}

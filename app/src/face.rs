@@ -1,5 +1,3 @@
-//! The character: a smiling speech bubble, whose mouth opens with the voice. The website and the icon
-//! have the same drawing, on a square of 200 units.
 use crate::motion::mix;
 use crate::theme::{ASLEEP, DARK, SKIN, WHITE, rgb};
 use gpui::{
@@ -7,14 +5,11 @@ use gpui::{
     StrokeOptions, Styled, Window, canvas, point, px,
 };
 
-/// How it is drawn.
 #[derive(Clone, Copy)]
 struct Look {
     line: f32,
-    /// The right eye, mirrored for the left: distance from the middle, height, and radii.
     eye: [f32; 4],
     glint: f32,
-    /// Half the width of the mouth and the height of its top.
     mouth: (f32, f32),
 }
 
@@ -25,8 +20,6 @@ const LOOK: Look = Look {
     mouth: (24.0, 104.0),
 };
 
-/// The character, filling its box. `level` is how loud it is talking and `asleep` how far its eyes have
-/// closed, both 0 to 1.
 pub fn face(level: f32, asleep: f32) -> impl IntoElement {
     draw(LOOK, 12.0 + 30.0 * level, asleep)
 }
@@ -49,7 +42,6 @@ struct Pen {
 
 impl Pen {
     fn at(&self, x: f32, y: f32) -> Point<Pixels> {
-        // The drawing is a little low in its square.
         self.corner + self.by(x, y - 6.0)
     }
 
@@ -57,7 +49,6 @@ impl Pen {
         point(px(x * self.scale), px(y * self.scale))
     }
 
-    /// Fills a shape, or draws round its edge with a line this wide.
     fn shape(
         &self,
         line: Option<f32>,
@@ -102,7 +93,6 @@ impl Pen {
             turn(path, 190.0, 62.0);
             path.line_to(self.at(190.0, 114.0));
             turn(path, 144.0, 160.0);
-            // The tail.
             path.line_to(self.at(98.0, 160.0));
             path.line_to(self.at(56.0, 192.0));
             path.line_to(self.at(61.0, 160.0));

@@ -1,4 +1,3 @@
-//! Choices kept between starts.
 use crate::audio::{Choice, Picked};
 use crate::models::{self, Recogniser};
 use crate::system;
@@ -30,7 +29,6 @@ pub fn is_plain(path: &Path) -> bool {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
-    /// Play the voice to the headset as well as Discord.
     pub hear: bool,
     /// Volumes of the voice others hear and of the feedback, from 0 to 2. At 1 the voice is as loud
     /// as you are.
@@ -41,7 +39,6 @@ pub struct Settings {
     pub devices: Choice,
     pub voice: &'static Voice,
     pub recogniser: &'static Recogniser,
-    /// The one chosen to replace it, until that is here and gets loaded.
     pub next: Option<&'static Recogniser>,
 }
 
@@ -51,7 +48,6 @@ impl Settings {
         Self::from_json(&serde_json::from_str(&text).unwrap_or_default())
     }
 
-    /// Losing a preference is not worth interrupting anyone for, so problems are ignored.
     pub fn save(&self) {
         let _ = fs::create_dir_all(folder());
         let _ = fs::write(folder().join("settings.json"), self.to_json().to_string());

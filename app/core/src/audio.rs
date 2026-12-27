@@ -1,4 +1,3 @@
-//! Microphone, cable and headset.
 use crate::engine::{CHUNK, MIC_RATE, RATE};
 use crate::system;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -10,14 +9,10 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-/// Speech waiting to be played on one output.
 pub struct Player {
     waiting: Mutex<VecDeque<f32>>,
-    /// A sample heard at the same time as the speech, so that neither holds the other up.
     over: Mutex<VecDeque<f32>>,
-    /// The loudest sample played since last asked, as bits.
     peak: AtomicU32,
-    /// The volume wanted and the volume now, as bits. The second follows the first smoothly.
     volume: AtomicU32,
     gain: AtomicU32,
     direct: Mutex<Direct>,
@@ -53,12 +48,10 @@ impl Player {
         *self.over.lock().unwrap() = sound.iter().copied().collect();
     }
 
-    /// Seconds of sound still to be played.
     pub fn seconds(&self) -> f64 {
         self.waiting.lock().unwrap().len() as f64 / RATE as f64
     }
 
-    /// A short tone laid over whatever is playing right now.
     pub fn beep(&self, pitch: f32) {
         let mut waiting = self.waiting.lock().unwrap();
         let length = RATE * 9 / 100;
@@ -92,7 +85,6 @@ impl Player {
         self.gain.store(gain.to_bits(), Relaxed);
     }
 
-    /// Adds your own voice to what the output is about to play. The volume does not apply to it.
     fn fill_direct(&self, out: &mut [f32], channels: usize) {
         let loudest = self.direct.lock().unwrap().fill(out, channels);
         let peak = f32::from_bits(self.peak.load(Relaxed)).max(loudest);
@@ -105,26 +97,20 @@ impl Player {
     }
 }
 
-/// Your own voice on its way to an output, just as the microphone gives it.
 #[derive(Default)]
 struct Direct {
     waiting: VecDeque<f32>,
-    /// Samples per second that the output takes.
     rate: usize,
-    /// About the most samples that the microphone has given at once lately.
     given: usize,
-    /// Being played, which begins once there is enough for it not to break off again at once.
     flowing: bool,
 }
 
 impl Direct {
     fn add(&mut self, sound: &[f32]) {
-        // After a stall it may give a lot at once, which must not hold everything up from then on.
         self.given = sound.len().max(self.given - self.given / 50);
         self.waiting.extend(sound);
     }
 
-    /// Adds it to the next samples, and returns the loudest of it.
     fn fill(&mut self, out: &mut [f32], channels: usize) -> f32 {
         let enough = self.given + out.len() / channels;
         // The two devices never run at quite the same speed, so it would be heard later and later.
@@ -143,7 +129,6 @@ impl Direct {
             };
             loudest = loudest.max(sample.abs());
             for v in frame {
-                // Exactly as it came, unless the voice is still saying something.
                 *v = match *v == 0.0 {
                     true => sample,
                     false => limit(*v + sample),
@@ -154,7 +139,6 @@ impl Direct {
     }
 }
 
-/// The way from the microphone straight to an output, past everything else, for as long as it is open.
 struct Shortcut<O> {
     player: Arc<Player>,
     open: O,
@@ -163,7 +147,6 @@ struct Shortcut<O> {
 }
 
 impl<O: Fn() -> bool> Shortcut<O> {
-    /// The output has to be there already, as its rate must be known.
     fn new(player: Arc<Player>, rate: usize, open: O) -> Self {
         let wanted = player.direct.lock().unwrap().rate;
         let resampler = if rate == wanted {
@@ -187,7 +170,6 @@ impl<O: Fn() -> bool> Shortcut<O> {
         let converted = self.resampler.as_ref().map(|r| r.resample(sound, false));
         let mut direct = self.player.direct.lock().unwrap();
         if !was {
-            // Whatever is left from the last time.
             *direct = Direct {
                 rate: direct.rate,
                 ..Default::default()
@@ -197,7 +179,6 @@ impl<O: Fn() -> bool> Shortcut<O> {
     }
 }
 
-/// Rounds off peaks that would otherwise be cut off harshly. Leaves everything below 0.8 alone.
 fn limit(sample: f32) -> f32 {
     let over = sample.abs() - 0.8;
     if over <= 0.0 {
@@ -206,7 +187,6 @@ fn limit(sample: f32) -> f32 {
     (0.8 + 0.18 * (over / 0.18).tanh()).copysign(sample)
 }
 
-/// A device someone picked. The name is kept so it can still be shown when unplugged.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Picked {
     pub id: String,
@@ -217,12 +197,10 @@ pub struct Picked {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Choice {
     pub mic: Option<Picked>,
-    /// Where the voice goes for Discord to pick up.
     pub cable: Option<Picked>,
     pub headset: Option<Picked>,
 }
 
-/// Everything there is to choose from.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Lists {
     pub mics: Vec<Picked>,
@@ -252,11 +230,9 @@ fn ask<T>(question: impl Fn(&Host) -> Result<T, cpal::Error>) -> Result<T, cpal:
     {
         return Ok(answer);
     }
-    // The first time, or the sound server was restarted.
     question(kept.insert(cpal::default_host()))
 }
 
-/// Every microphone and every output.
 fn all(host: &Host) -> Result<(Vec<Device>, Vec<Device>), cpal::Error> {
     Ok((
         host.input_devices()?.collect(),
@@ -272,14 +248,12 @@ fn picked(device: &Device) -> Option<Picked> {
     })
 }
 
-/// Part of the virtual cable, so never a real microphone or headset.
 pub fn is_cable(name: &str) -> bool {
     let name = name.to_lowercase();
     system::CABLE_PARTS.iter().any(|part| name.contains(part))
 }
 
-/// Whether an output is heard in the room, where the microphone would pick it up again. Not every system
-/// says so, but then its name or id mostly does.
+/// Not every system says so, but then its name or id mostly does.
 fn is_loudspeaker(device: &Device) -> bool {
     let Ok(about) = device.description() else {
         return false;
@@ -310,7 +284,6 @@ pub struct Devices {
     pub absent: Vec<String>,
 }
 
-/// What can go wrong while finding the devices.
 pub enum Missing {
     /// Nowhere for the voice to go: no virtual cable, nor the output that was picked, if one was.
     Cable(Option<String>),
@@ -358,7 +331,6 @@ impl Devices {
                 system::CABLES.iter().find_map(called).cloned()
             })
             .ok_or_else(|| {
-                // A cable is not something to connect: it has to be installed again.
                 let device = choice.cable.as_ref().filter(|pick| !is_cable(&pick.name));
                 Missing::Cable(device.map(|pick| pick.name.clone()))
             })?;
@@ -381,13 +353,10 @@ impl Devices {
         })
     }
 
-    /// Whether Discord and the headset share a device, which would play everything twice.
     pub fn shared_output(&self) -> bool {
         matches!((self.cable.id(), self.headset.id()), (Ok(a), Ok(b)) if a == b)
     }
 
-    /// Whether your own voice can go where the changed one goes. From a loudspeaker it would come back
-    /// through the microphone, louder every time round.
     pub fn takes_your_voice(&self) -> bool {
         !is_loudspeaker(&self.cable)
     }
@@ -441,8 +410,7 @@ impl Devices {
     }
 }
 
-/// Reports a device that has stopped working. After nearly any error cpal gives up on the device, so only
-/// the few it carries on after are left out.
+/// After nearly any error cpal gives up on the device, so only the few it carries on after are left out.
 fn report(lost: Sender<String>) -> impl FnMut(cpal::Error) + Send + 'static {
     move |e| {
         if !matches!(
@@ -495,16 +463,13 @@ where
     Ok(stream)
 }
 
-/// Brings what a player hands over to the rate of the device.
 struct Feed {
     player: Arc<Player>,
     resampler: Option<LinearResampler>,
-    /// Converted, but not asked for yet.
     ready: VecDeque<f32>,
 }
 
 impl Feed {
-    /// None if the rate makes no sense.
     fn new(player: Arc<Player>, rate: usize) -> Option<Self> {
         let resampler = if rate == RATE {
             None
@@ -532,7 +497,6 @@ impl Feed {
             return self.player.fill(out, channels);
         };
         while self.ready.len() < out.len() / channels {
-            // Only a little at a time, because whatever is left over is heard that much later.
             let mut block = [0.0; RATE / 500];
             self.player.fill(&mut block, 1);
             let converted = resampler.resample(&block, false);
@@ -547,10 +511,7 @@ impl Feed {
     }
 }
 
-/// Makes one channel of all those that a microphone has. An audio interface has one for each of its sockets,
-/// and those with nothing in them must not make you quieter.
 struct Mixer {
-    /// How loud each channel has been over the last few seconds.
     power: Vec<f32>,
 }
 
@@ -569,7 +530,6 @@ impl Mixer {
             let now = frames.clone().map(|f| f[channel] * f[channel]).sum::<f32>();
             *power = (now / frames.len().max(1) as f32).max(*power * 0.998);
         }
-        // Those within 20 dB of the loudest: the two sides of a stereo microphone are, an empty socket is not.
         let least = self.power.iter().copied().fold(0.0, f32::max) / 100.0;
         let used: Vec<usize> = (0..count).filter(|c| self.power[*c] >= least).collect();
         frames
@@ -578,7 +538,6 @@ impl Mixer {
     }
 }
 
-/// Turns what the microphone gives into chunks at the recogniser's rate.
 struct Slicer {
     resampler: Option<LinearResampler>,
     waiting: Vec<f32>,
@@ -661,14 +620,12 @@ mod tests {
         assert_eq!(limit(-0.5), -0.5);
     }
 
-    /// One second of a tone, as a device at this rate gets it.
     fn heard_at(rate: usize) -> (Vec<f32>, f64) {
         let player = Arc::new(Player::default());
         let tone = |i| (std::f32::consts::TAU * 440.0 * i as f32 / RATE as f32).sin() * 0.5;
         player.add(&(0..RATE * 2).map(tone).collect::<Vec<_>>());
         let mut feed = Feed::new(player.clone(), rate).unwrap();
         let mut heard = vec![0.0; rate * 2];
-        // Not a round number, so that there is always something left over.
         heard.chunks_mut(2 * 441).for_each(|out| feed.fill(out, 2));
         assert!(heard.chunks(2).all(|f| f[0] == f[1]), "{rate}");
         (heard.iter().step_by(2).copied().collect(), player.seconds())
@@ -678,9 +635,7 @@ mod tests {
     fn the_voice_sounds_the_same_at_any_rate() {
         for rate in [16000, 24000, 44100, 48000, 96000] {
             let (heard, left) = heard_at(rate);
-            // Played at the right speed, with next to nothing held back.
             assert!((left - 1.0).abs() < 0.003, "{rate}: {left}");
-            // The same tone, without a gap or a jump anywhere. It takes a moment to begin.
             for (i, v) in heard.iter().enumerate().skip(rate / 100) {
                 let t = i as f32 / rate as f32;
                 let tone = (std::f32::consts::TAU * 440.0 * t).sin() * 0.5;
@@ -689,7 +644,6 @@ mod tests {
         }
     }
 
-    /// What an output at 48 kHz plays of a microphone at this rate, which gives 10 ms at a time.
     fn passed(
         player: &Arc<Player>,
         rate: usize,
@@ -718,12 +672,11 @@ mod tests {
     #[test]
     fn your_own_voice_passes_untouched_and_soon() {
         let player = Arc::new(Player::default());
-        player.set_volume(0.0); // is only for the voice
+        player.set_volume(0.0);
         for rate in [48000, 44100, 24000, 16000] {
             let heard = passed(&player, rate, 100, |_| true);
             let begins = heard.iter().position(|v| *v != 0.0).unwrap();
             assert!(begins <= 960, "{rate}: {begins}");
-            // Without a gap or a jump, and as loud as it was.
             let steps = heard[begins + 480..].windows(2);
             assert!(steps.clone().all(|w| (w[1] - w[0]).abs() < 0.06), "{rate}");
             assert!((loudest(&heard[4800..]) - 0.95).abs() < 0.01, "{rate}");
@@ -731,7 +684,7 @@ mod tests {
         }
         let heard = passed(&player, 48000, 100, |_| true);
         let tone = |i: usize| (std::f32::consts::TAU * 440.0 * i as f32 / 48000.0).sin() * 0.95;
-        let begins = heard.iter().position(|v| *v != 0.0).unwrap() - 1; // a tone begins with 0
+        let begins = heard.iter().position(|v| *v != 0.0).unwrap() - 1;
         let same = |(i, v): (usize, &f32)| *v == tone(i);
         assert!(heard[begins..].iter().enumerate().all(same));
     }
@@ -756,7 +709,7 @@ mod tests {
         let mut feed = Feed::new(player.clone(), 48000).unwrap();
         let mut shortcut = Shortcut::new(player.clone(), 48000, || true);
         for _ in 0..1000 {
-            shortcut.pass(&[0.1; 490]); // a little more than is played
+            shortcut.pass(&[0.1; 490]);
             feed.fill(&mut [0.0; 480], 1);
             let waiting = player.direct.lock().unwrap().waiting.len();
             assert!(waiting < 48000 / 15, "{waiting}");
@@ -768,7 +721,7 @@ mod tests {
         let player = Arc::new(Player::default());
         let mut feed = Feed::new(player.clone(), 48000).unwrap();
         let mut shortcut = Shortcut::new(player.clone(), 48000, || true);
-        shortcut.pass(&[0.1; 14400]); // 0.3 s at once
+        shortcut.pass(&[0.1; 14400]);
         let mut waiting = 0;
         for _ in 0..400 {
             shortcut.pass(&[0.1; 480]);
@@ -795,10 +748,8 @@ mod tests {
         assert!((loudest(&quiet) - 0.0005).abs() < 1e-6);
         let only_first = |i: usize| if i.is_multiple_of(8) { 0.5 } else { hum(i) };
         assert_eq!(mixer.mix((0..8 * 480).map(only_first)), [0.5; 480]);
-        // It is still that one while you take a breath.
         assert_eq!(mixer.mix((0..8 * 480).map(hum)).len(), 480);
         assert_eq!(mixer.mix((0..8 * 480).map(only_first)), [0.5; 480]);
-        // Both sides of a stereo microphone are used, even if one is fainter.
         let both = Mixer::new(2).mix([0.4, 0.2].into_iter().cycle().take(960));
         assert!(both.iter().all(|v| (v - 0.3).abs() < 1e-6));
     }
@@ -831,7 +782,6 @@ mod tests {
             let sound = mixer.mix((start * 960..(start + 1) * 960).map(tone));
             slicer.add(&sound, |c| chunks.push(c));
         }
-        // One second in, so just under one second out: 31 full chunks.
         assert_eq!(chunks.len(), 31);
         assert!(chunks.iter().all(|c| c.len() == CHUNK));
         let peak = crate::engine::loudest(&chunks[10]);

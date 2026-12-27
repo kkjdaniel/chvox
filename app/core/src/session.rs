@@ -1,4 +1,3 @@
-//! Loads everything, then listens and speaks until told to stop.
 use crate::audio::{Choice, Devices, Missing, Player};
 use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
 use crate::keys::Pause;
@@ -13,12 +12,10 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// News for whoever is showing what goes on.
 pub enum Event {
     Loading(Step),
     /// Listening. Sent again whenever the devices change.
     Ready,
-    /// Not serious enough to stop for.
     Notice(String),
     Said {
         text: String,
@@ -29,7 +26,6 @@ pub enum Event {
     Stopped(Stop),
 }
 
-/// What is being loaded.
 #[derive(Clone, Copy)]
 pub struct Step {
     pub title: &'static str,
@@ -55,34 +51,24 @@ pub enum Stop {
 
 /// Seconds of sound in one column of the strip: one microphone chunk.
 pub const COLUMN: f32 = CHUNK as f32 / MIC_RATE as f32;
-/// Columns kept, enough to fill the window.
 const COLUMNS: usize = 80;
 
-/// Longest that the voice may take over its last words before others hear you after pausing.
 const LAST_WORDS: Duration = Duration::from_secs(4);
 
-/// Loudness over the last few seconds, for the moving strip.
 #[derive(Default)]
 struct Columns {
-    /// (microphone, voice), newest first.
     levels: VecDeque<(f32, f32)>,
     newest: Option<Instant>,
 }
 
-/// Things that change all the time, shared with the interface.
 #[derive(Default)]
 pub struct Live {
     columns: Mutex<Columns>,
     pub hear: AtomicBool,
-    /// Whether it takes what it hears for you talking.
     pub talking: AtomicBool,
-    /// How loud that has to be, as bits.
     least: AtomicU32,
-    /// Whether others hear you while the voice is paused. Not if the voice goes to a loudspeaker.
     pub passes: AtomicBool,
-    /// And whether they can by now, as the voice has said its last words.
     pub passing: AtomicBool,
-    /// The voice and the headset come out of the same device, so the voice is only played once.
     shared: AtomicBool,
     voice: Arc<Player>,
     headset: Arc<Player>,
@@ -92,7 +78,6 @@ pub struct Live {
 }
 
 impl Live {
-    /// Adds one column to the strip.
     pub fn push(&self, mic: f32, voice: f32) {
         let mut columns = self.columns.lock().unwrap();
         columns.levels.push_front((mic, voice));
@@ -126,12 +111,10 @@ impl Live {
         Duration::from_secs_f64(sound.len() as f64 / RATE as f64)
     }
 
-    /// Stops the sample at once.
     pub fn hush(&self) {
         self.headset.lay_over(&[]);
     }
 
-    /// Changes devices without loading anything again.
     pub fn use_devices(&self, choice: Choice) {
         *self.choice.lock().unwrap() = choice;
         self.reopen.store(true, Relaxed);
@@ -142,7 +125,6 @@ impl Live {
     }
 }
 
-/// What a session needs to begin.
 pub struct Setup {
     pub models: PathBuf,
     pub recogniser: &'static Recogniser,
@@ -204,7 +186,7 @@ fn run(
             Missing::Other(problem) => Stop::Problem(problem),
         })
     };
-    find()?; // before anything slow, so a missing cable is noticed at once
+    find()?;
     let news = events.clone();
     let tell = move |step| drop(news.send(Event::Loading(step)));
     vox::start(&setup.models, setup.voice, tell).map_err(Stop::Problem)?;
@@ -235,17 +217,15 @@ fn run(
     Ok(())
 }
 
-/// The devices from before, for when one of them has stopped working.
 #[derive(Default)]
 struct Before {
     lost_at: Option<Instant>,
-    /// What they were called.
     names: [String; 3],
 }
 
 impl Before {
-    /// What to tell about the devices that are used now. Bluetooth headphones stop for a moment whenever
-    /// their microphone is opened, which is not worth a word if they are used again.
+    /// Bluetooth headphones stop for a moment whenever their microphone is opened, which is not worth a
+    /// word if they are used again.
     fn notice(&self, names: &[String; 3], absent: &[String]) -> Option<String> {
         if let Some(name) = absent.first() {
             return Some(format!(
@@ -257,7 +237,6 @@ impl Before {
     }
 }
 
-/// Opens the devices and listens until something changes.
 fn use_devices(
     engine: &Arc<Engine>,
     devices: &Devices,
@@ -272,18 +251,14 @@ fn use_devices(
     let [cable, headset] = &players;
     let to_cable = devices.play_to_cable(cable.clone(), lost.clone());
     let _cable = to_cable.map_err(Stop::Problem)?;
-    // Opened even if both are the same device, for the samples and beeps.
     live.shared.store(devices.shared_output(), Relaxed);
     let to_headset = devices.play_to_headset(headset.clone(), lost.clone());
     let _headset = to_headset.map_err(Stop::Problem)?;
-    // The strip moves as the sound comes in. The main loop is often busy with recognition for several
-    // columns, and the strip would stand still and then jump.
     let (strip, voice) = (live.clone(), cable.clone());
     let hear = move |chunk: Vec<f32>| {
         strip.push(loudest(&chunk), voice.take_peak());
         let _ = chunks.send(chunk);
     };
-    // While the voice is paused, others hear you instead, so that nobody has to change microphones.
     live.passes.store(devices.takes_your_voice(), Relaxed);
     let (paused, state) = (pause.clone(), live.clone());
     let direct = move || paused.on() && state.passing.load(Relaxed);
@@ -314,15 +289,11 @@ fn use_devices(
     ))
 }
 
-/// Why listening ended.
 pub enum End {
-    /// Told to stop, or to change devices.
     Asked,
-    /// A device went away.
     Broken,
 }
 
-/// The main loop.
 pub fn listen(
     engine: Arc<Engine>,
     mic: &Receiver<Vec<f32>>,
@@ -335,7 +306,7 @@ pub fn listen(
     let [cable, headset] = players;
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
     let mut streamer = Streamer::new(engine);
-    let mut paused = pause.on(); // it may have been for a while, if only the devices changed
+    let mut paused = pause.on();
     let mut since = Instant::now();
     live.passing.store(false, Relaxed);
     let mut next = None;
@@ -371,7 +342,6 @@ pub fn listen(
         }
         if paused {
             live.talking.store(false, Relaxed);
-            // Never both at once, which would sound like two people talking.
             let over = !speaker.busy() || since.elapsed() > LAST_WORDS;
             if over && live.passes.load(Relaxed) {
                 live.passing.store(true, Relaxed);
@@ -389,13 +359,11 @@ pub fn listen(
             speaker.end();
         }
     };
-    // Otherwise the voice would wait for the rest of the phrase, which goes on without this microphone.
     speaker.finish(&mut streamer);
     live.talking.store(false, Relaxed);
     end
 }
 
-/// Hands the words to the voice, and plays what it makes.
 struct Speaker {
     cable: Arc<Player>,
     events: Sender<Event>,
@@ -421,7 +389,6 @@ impl Speaker {
     }
 
     fn say(&self, piece: Piece) {
-        // Your own sounds go through the voice too, which may still be saying what came before.
         let sent = match (vox::get(), piece.sound) {
             (Some(vox), Some(sound)) => vox.play_own(sound),
             (Some(vox), None) => vox.say(&piece.text, piece.loudness),
@@ -434,14 +401,12 @@ impl Speaker {
         });
     }
 
-    /// You stopped talking, so the voice can finish the phrase.
     fn end(&self) {
         if let Some(vox) = vox::get() {
             let _ = vox.end();
         }
     }
 
-    /// Says the last words you said, if you were in the middle of something, and ends the phrase.
     fn finish(&self, streamer: &mut Streamer) {
         let was = streamer.talking;
         if let Some(piece) = streamer.flush(self.queued()) {
@@ -452,12 +417,10 @@ impl Speaker {
         }
     }
 
-    /// Whether others still hear the voice, or are about to.
     fn busy(&self) -> bool {
         self.cable.seconds() > 0.0 || vox::get().is_some_and(|vox| vox.speaking())
     }
 
-    /// Seconds of speech not heard yet, including what is still to be made.
     fn queued(&self) -> f64 {
         self.cable.seconds() + vox::get().map_or(0.0, |vox| vox.waiting())
     }

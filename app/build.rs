@@ -1,4 +1,3 @@
-//! Puts the icon and version details into the Windows .exe.
 use std::path::PathBuf;
 use std::{env, fs};
 

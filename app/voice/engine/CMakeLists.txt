@@ -1,13 +1,10 @@
-# Builds the voice engine into ../files, the same way on Windows, Mac and Linux. See README.md.
 cmake_minimum_required(VERSION 3.24)
 project(chvox-engine NONE)
 include(ExternalProject)
 
-# audio.cpp as it was on 2026-12-24, which everything was tested with.
 set(COMMIT f59704f82f28f59137979d20691f28f331485584)
 set(SHA256 9c21e9bbc52b17576e22d3c0149a9c4be0cef10ddd8937b9b4ae57a5cd0e0e72)
 
-# Only VoXtream3, with eSpeak NG and the model specs built in, for any 64-bit processor.
 set(OPTIONS
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=<BINARY_DIR>/out
@@ -32,7 +29,6 @@ else()
     list(APPEND OPTIONS -DENGINE_ENABLE_VULKAN=ON)
     if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
         set(LIBRARY audiocpp.dll)
-        # The C runtime goes inside: some PCs do not have it.
         list(APPEND OPTIONS
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded)
@@ -40,7 +36,6 @@ else()
         set(LIBRARY libaudiocpp.so)
         list(APPEND OPTIONS -DCMAKE_SHARED_LINKER_FLAGS=-s)
     endif()
-    # Where to find the Vulkan headers, library and glslc, if they are somewhere unusual.
     if(VULKAN)
         list(APPEND OPTIONS -DCMAKE_PREFIX_PATH=${VULKAN})
     endif()

@@ -1,24 +1,18 @@
-//! The speech models: too big to ship inside the program, so fetched once on first start.
 use crate::download::{Remote, agent, fetch};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-/// The voice model, which `vox` loads.
 pub const VOICE: &str = "voxtream3-q8_0.gguf";
-/// The speech detector, which `engine` loads along with a recogniser.
 pub const DETECTOR: &str = "silero_vad.onnx";
 
-/// What turns your words into text.
 #[derive(PartialEq, Debug)]
 pub struct Recogniser {
     /// Kept in the settings, so it must not change.
     pub id: &'static str,
     pub name: &'static str,
-    /// What choosing it means.
     pub about: &'static str,
-    /// Its tokens, joiner, decoder and encoder.
     files: [Remote<'static>; 4],
 }
 
@@ -46,7 +40,7 @@ macro_rules! light {
 macro_rules! full {
     ($file:literal, $size:literal, $sha256:literal) => {
         Remote {
-            name: $file, // from when there was only one
+            name: $file,
             url: concat!(
                 "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/",
                 "84b478d541cdbf0c296a7ab5f1e20a6f8f998114/",
@@ -59,8 +53,7 @@ macro_rules! full {
     };
 }
 
-/// NVIDIA Parakeet TDT-CTC 110M (CC-BY-4.0). By NVIDIA's own tests it gets 7.5 words in 100 wrong, and
-/// the full one 6. On an M1 Pro it needs half the processor time, and is no faster to answer.
+/// NVIDIA Parakeet TDT-CTC 110M (CC-BY-4.0).
 pub static LIGHT: Recogniser = Recogniser {
     id: "light",
     name: "Light",
@@ -120,7 +113,6 @@ pub static FULL: Recogniser = Recogniser {
 
 pub static RECOGNISERS: [&Recogniser; 2] = [&LIGHT, &FULL];
 
-/// The Silero speech detector, which always comes along.
 static DETECTOR_FILE: Remote = Remote {
     name: DETECTOR,
     url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
@@ -129,8 +121,7 @@ static DETECTOR_FILE: Remote = Remote {
     sha256: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
 };
 
-/// VoXtream3 by Nikita Torgashov (CC-BY-NC-4.0) as converted for audio.cpp. The checksums are those of
-/// the files the program was tuned with, so a changed or damaged download is refused.
+/// VoXtream3 by Nikita Torgashov (CC-BY-NC-4.0) as converted for audio.cpp.
 static VOICE_FILE: Remote = Remote {
     name: VOICE,
     url: "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/\
@@ -140,11 +131,8 @@ static VOICE_FILE: Remote = Remote {
     sha256: "573e7cbc0d1820256a3ae36313ca15669745500113a6bfcd737bcfcb2aaaaaaf",
 };
 
-/// Logical processors from which a computer has power to spare for the full recogniser. It was tuned
-/// on a PC with 8 cores, which usually count as 16.
 const PLENTY: usize = 16;
 
-/// Held by a download. All of them need the voice, and two at once would write to the same file.
 static DOWNLOADING: Mutex<()> = Mutex::new(());
 
 impl Recogniser {
@@ -153,7 +141,6 @@ impl Recogniser {
         self.files.each_ref().map(|file| file.name)
     }
 
-    /// Everything Chvox needs to run with it, in the order it is fetched.
     fn all(&'static self) -> impl Iterator<Item = &'static Remote<'static>> {
         let last = std::iter::once(&VOICE_FILE);
         std::iter::once(&DETECTOR_FILE)
@@ -177,7 +164,6 @@ impl Recogniser {
         (done.saturating_sub(DETECTOR_FILE.size) * 100 / own).min(100)
     }
 
-    /// What is being fetched once this many bytes are done.
     pub fn fetching(&'static self, done: u64) -> &'static str {
         match done + VOICE_FILE.size < self.total() {
             true => "Speech recognition",
@@ -195,7 +181,6 @@ impl Recogniser {
         self.all().map(file).sum()
     }
 
-    /// Files only get their final name once checked, so being there at full size is enough.
     pub fn ready(&'static self, folder: &Path) -> bool {
         self.all().all(|file| complete(folder, file))
     }
@@ -205,7 +190,7 @@ impl Recogniser {
         fs::create_dir_all(folder)
             .map_err(|e| format!("Could not create {}: {e}", folder.display()))?;
         done.store(0, Relaxed);
-        let _alone = DOWNLOADING.lock(); // even if the one before crashed
+        let _alone = DOWNLOADING.lock();
         let agent = agent();
         for file in self.all() {
             if complete(folder, file) {
@@ -218,7 +203,6 @@ impl Recogniser {
     }
 }
 
-/// The one that suits this computer best.
 pub fn recommended() -> &'static Recogniser {
     suited(std::thread::available_parallelism().map_or(1, usize::from))
 }
@@ -236,7 +220,6 @@ pub fn find(id: Option<&str>, folder: &Path) -> &'static Recogniser {
     known(id).unwrap_or_else(|| usual(recommended(), folder))
 }
 
-/// The recogniser with this id, if there is one.
 pub fn known(id: Option<&str>) -> Option<&'static Recogniser> {
     RECOGNISERS.into_iter().find(|r| Some(r.id) == id)
 }
@@ -259,7 +242,6 @@ fn complete(folder: &Path, file: &Remote) -> bool {
 mod tests {
     use super::*;
 
-    /// A folder with files as big as those of these recognisers, but empty.
     fn folder_with(name: &str, here: &[&Recogniser]) -> PathBuf {
         let folder =
             std::env::temp_dir().join(format!("chvox-models-{name}-{}", std::process::id()));

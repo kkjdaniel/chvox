@@ -1,4 +1,3 @@
-//! The main window, and everything the windows share: what is going on and what can be done.
 use crate::audio::{Devices, Lists};
 use crate::engine::{NORMAL, level};
 use crate::face::face;
@@ -31,22 +30,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const SIZE: (f32, f32) = (560.0, 284.0);
-/// Height of the strip of sound.
 const STRIP: f32 = 164.0;
-/// The same when there is something to read below it.
 const BAND: f32 = 72.0;
-/// Size of the character.
 const FACE: f32 = 128.0;
-/// How long a problem stays on show.
 const PROBLEM: Duration = Duration::from_secs(8);
-/// How often to look for devices that were connected or unplugged.
 pub const LOOK: Duration = Duration::from_secs(2);
 
-/// Whose work is being downloaded, which has to be said.
 const CREDIT: &str = "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), \
                       VCTK (CC BY 4.0), audio.cpp and eSpeak NG.";
 
-/// How long a step may take before saying why.
 const SLOW: Duration = Duration::from_secs(5);
 const STARTING: Step = Step {
     title: "Starting",
@@ -58,7 +50,6 @@ const STARTING: Step = Step {
 #[derive(Default)]
 pub struct Download {
     pub done: AtomicU64,
-    /// Seconds it still needs, about. 0 until that is known.
     pub left: AtomicU64,
     result: Mutex<Option<Result<(), String>>>,
 }
@@ -68,21 +59,16 @@ pub enum Stage {
     Downloading(Arc<Download>),
     Loading(Step),
     Running,
-    /// With the name of the output that was picked, if it is that which is missing.
     NoCable(Option<String>),
     Stopped(String),
-    /// Another copy is running, and two would talk over each other.
     Elsewhere,
 }
 
-/// A newer version of Chvox, and how far along it is.
 pub enum Update {
     None,
     Found(Arc<Release>),
-    /// Being fetched, and how many percent are done.
     Fetching(Arc<Release>, Arc<Download>, u64),
     Failed(Arc<Release>),
-    /// Takes over once this version closes.
     Ready,
 }
 
@@ -92,44 +78,30 @@ pub struct App {
     pub live: Option<Arc<Live>>,
     pub pause: Arc<Pause>,
     pub lists: Lists,
-    /// The chosen voice is still getting ready.
     pub changing: bool,
     pub settings: Settings,
-    /// Only shows things: nothing is started, saved or changed.
     pub idle: bool,
-    /// The voice whose sample is playing, when that began and how long it is.
     pub playing: Option<(&'static str, Instant, Duration)>,
-    /// The recogniser to change to, as soon as it is here and nothing is being loaded.
     pub wanted: Option<&'static Recogniser>,
-    /// A recogniser being fetched while the voice goes on, and how many percent are done.
     pub fetching: Option<(&'static Recogniser, Arc<Download>, u64)>,
     pub models: PathBuf,
     session: Option<Session>,
     news: Option<Receiver<Event>>,
-    /// Something worth knowing, and when it happened.
     problem: Option<(String, Instant)>,
     began: Instant,
-    /// When the present step of the loading began, and how much is lit.
     step_began: Instant,
     loaded: Spring,
-    /// When the download was last looked at, how far it was, and its speed in bytes a second.
     speed: (Instant, u64, f64),
     volume: Entity<Slider>,
-    /// The settings and voices windows, once opened.
     windows: [Option<AnyWindowHandle>; 2],
 
-    /// 0 while the voice is on, 1 while it is paused.
     off: Spring,
-    /// 1 while the mouse is on the disc.
     over: Spring,
-    /// The disc's bounce when pressed.
     press: Spring,
     over_disc: bool,
     clock: Clock,
     active: bool,
-    /// Whether the strip was moving when last looked at.
     moving: bool,
-    /// What the window's title says.
     titled: &'static str,
     _ticker: Task<()>,
 }
@@ -140,7 +112,6 @@ impl App {
         app.idle = false;
         app.pause.watch();
         match app.settings.next {
-            // Everything had arrived when Chvox was last closed, but it was not in use yet.
             Some(next) if next.ready(&app.models) => app.change_to(next),
             _ => app.begin(),
         }
@@ -149,7 +120,6 @@ impl App {
         app
     }
 
-    /// Begins again by itself once there is somewhere for the voice to go.
     fn wait_for_output(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let mut found_before = false;
@@ -159,14 +129,13 @@ impl App {
                     let waiting = matches!(app.stage, Stage::NoCable(_));
                     waiting.then(|| app.settings.devices.clone())
                 });
-                let Ok(choice) = choice else { return }; // the window has closed
+                let Ok(choice) = choice else { return };
                 let Some(choice) = choice else {
                     found_before = false;
                     continue;
                 };
                 let look = async move { Devices::find(&choice).ok().map(|d| d.absent.is_empty()) };
                 let found = cx.background_spawn(look).await;
-                // The microphone of a headset may turn up a moment after the rest of it.
                 if found == Some(true) || found.is_some() && found_before {
                     let _ = this.update(cx, |app, cx| {
                         if matches!(app.stage, Stage::NoCable(_)) {
@@ -181,7 +150,6 @@ impl App {
         .detach();
     }
 
-    /// A window that shows `stage` and starts nothing.
     pub fn showing(stage: Stage, cx: &mut Context<Self>) -> Self {
         let ticker = cx.spawn(async move |this, cx| {
             loop {
@@ -191,7 +159,7 @@ impl App {
                     }
                     app.pace()
                 });
-                let Ok(wait) = ticked else { return }; // the window has closed
+                let Ok(wait) = ticked else { return };
                 cx.background_executor().timer(wait).await;
             }
         });
@@ -240,7 +208,6 @@ impl App {
         }
     }
 
-    /// Goes to whichever step is needed next; with nothing missing, starts listening.
     fn begin(&mut self) {
         if self.idle {
             return;
@@ -292,7 +259,6 @@ impl App {
         self.stage = Stage::Downloading(self.fetch(recogniser));
     }
 
-    /// Fetches whatever is missing to run with a recogniser, without waiting for it.
     fn fetch(&self, recogniser: &'static Recogniser) -> Arc<Download> {
         let download = Arc::new(Download::default());
         let (shared, folder) = (download.clone(), self.models.clone());
@@ -303,8 +269,6 @@ impl App {
         download
     }
 
-    /// Changes to the recogniser that was asked for in the settings, once it can. Until then the voice
-    /// goes on with the old one. Returns whether anything looks any different.
     fn follow_recogniser(&mut self) -> bool {
         if self.idle {
             return false;
@@ -315,7 +279,6 @@ impl App {
                 Some(Ok(())) => self.fetching = None,
                 Some(Err(problem)) => {
                     self.fetching = None;
-                    // Still the next one in the settings, where it can be carried on with.
                     if self.wanted.take().is_some() {
                         self.warn(problem);
                     }
@@ -327,7 +290,6 @@ impl App {
             }
             return true;
         }
-        // Loading twice at once would load the voice twice.
         if matches!(self.stage, Stage::Loading(_) | Stage::Downloading(_)) {
             return false;
         }
@@ -335,7 +297,6 @@ impl App {
             return false;
         };
         if recogniser.ready(&self.models) {
-            // Loading takes a moment, and would cut off what is being said.
             if self.speaking() {
                 return false;
             }
@@ -346,7 +307,6 @@ impl App {
         true
     }
 
-    /// Loads another recogniser, which has to be here.
     fn change_to(&mut self, recogniser: &'static Recogniser) {
         // One that cannot be loaded may take the whole app down. So nothing on disk asks for it until it
         // has loaded, or that would happen at every start.
@@ -372,7 +332,6 @@ impl App {
         .detach();
     }
 
-    /// The next step of an update: fetch it, or else restart into it.
     fn use_update(&mut self, cx: &mut Context<Self>) {
         if self.idle {
             return;
@@ -395,9 +354,6 @@ impl App {
         cx.notify();
     }
 
-    // ---- What happens over time ----
-
-    /// Works out how long the download still needs, once a second.
     fn time_download(&mut self) {
         if self.idle {
             return;
@@ -410,14 +366,12 @@ impl App {
         if seconds < 1.0 {
             return;
         }
-        // What is on the disk, as `done` jumps at a file that was here before, in part or whole.
         let recogniser = self.settings.recogniser;
         let done = recogniser.have(&self.models);
         if done <= before {
             return;
         }
         let now = (done - before) as f64 / seconds;
-        // Eased, so that the time does not jump about.
         let speed = if speed == 0.0 {
             now
         } else {
@@ -428,7 +382,6 @@ impl App {
         self.speed = (Instant::now(), done, speed);
     }
 
-    /// Whether the strip is moving by itself.
     fn lively(&self) -> bool {
         match (&self.stage, &self.live) {
             (Stage::Loading(_) | Stage::Downloading(_), _) => true,
@@ -440,8 +393,6 @@ impl App {
         }
     }
 
-    /// Whether others heard the voice within the last second, or you while it is paused. The room behind you
-    /// is then heard as well, and is never quite silent.
     fn speaking(&self) -> bool {
         let second = (1.0 / COLUMN) as usize;
         let least = if self.pause.on() { 0.05 } else { 0.005 };
@@ -451,13 +402,11 @@ impl App {
         })
     }
 
-    /// Whether others hear you while the voice is paused, as they mostly do.
     fn passing(&self) -> bool {
         let passing = |live: &Arc<Live>| live.passing.load(Relaxed);
         self.live.as_ref().is_none_or(passing)
     }
 
-    /// The taskbar shows this too, so it can be checked from inside a game.
     fn title(&self) -> &'static str {
         match (self.pause.on(), self.passing()) {
             (true, true) => "Paused, your own voice is on - Chvox",
@@ -466,7 +415,6 @@ impl App {
         }
     }
 
-    /// How long to wait before looking again. Slower behind a game, to leave it the graphics card.
     fn pace(&self) -> Duration {
         Duration::from_millis(match (self.lively(), self.active) {
             (true, true) => 16,
@@ -475,7 +423,6 @@ impl App {
         })
     }
 
-    /// Catches up with what has happened. Returns whether anything needs redrawing.
     fn tick(&mut self) -> bool {
         let mut changed =
             self.catch_up() | self.follow_update() | self.follow_recogniser() | self.follow_voice();
@@ -493,7 +440,6 @@ impl App {
             self.problem = None;
             changed = true;
         }
-        // Drawn once more after it stops, to leave it at rest.
         let moving = self.lively();
         let moved = std::mem::replace(&mut self.moving, moving);
         changed || self.titled != self.title() || moving || moved
@@ -515,7 +461,6 @@ impl App {
         changed
     }
 
-    /// Whether an update that is being fetched looks any different.
     fn follow_update(&mut self) -> bool {
         let Update::Fetching(release, download, percent) = &mut self.update else {
             return false;
@@ -569,8 +514,6 @@ impl App {
         }
     }
 
-    // ---- What people do ----
-
     pub fn devices_changed(&mut self) {
         self.save();
         match &self.live {
@@ -616,7 +559,6 @@ impl App {
         cx.notify();
     }
 
-    /// Whether another voice has begun or finished getting ready.
     fn follow_voice(&mut self) -> bool {
         if self.idle {
             return false;
@@ -625,15 +567,13 @@ impl App {
         std::mem::replace(&mut self.changing, now) != now
     }
 
-    /// Changes what recognises your words, which may have to be fetched first.
     pub fn use_recogniser(&mut self, recogniser: &'static Recogniser, cx: &mut Context<Self>) {
         self.wanted = (recogniser != self.settings.recogniser).then_some(recogniser);
-        self.settings.next = self.wanted; // outlives this start, but is then only offered
-        self.save(); // or the next start would pick one itself, and both may be here by then
+        self.settings.next = self.wanted;
+        self.save();
         cx.notify();
     }
 
-    /// Plays a voice's sample in the headset, or stops it if it is playing.
     pub fn preview(&mut self, voice: &'static Voice, cx: &mut Context<Self>) {
         cx.notify();
         let Some(live) = &self.live else { return };
@@ -676,7 +616,6 @@ impl App {
         });
     }
 
-    /// Brings a window forward, or opens it if it is not there.
     fn open_once(
         &mut self,
         which: usize,
@@ -699,8 +638,6 @@ impl App {
         .detach();
     }
 
-    // ---- What it looks like ----
-
     fn picture(&self) -> Picture {
         match (&self.stage, &self.live) {
             (Stage::Downloading(download), _) => {
@@ -712,7 +649,6 @@ impl App {
             }
             (Stage::Running, Some(live)) => {
                 let (columns, part) = live.columns();
-                // Silence stays still, even when something else in the window is redrawn.
                 let part = if self.lively() { part } else { 0.0 };
                 Picture::Sound { columns, part }
             }
@@ -720,7 +656,6 @@ impl App {
         }
     }
 
-    /// How far the sign on the character has appeared.
     fn icon_share(&self) -> f32 {
         self.over.share().max(self.off.share())
     }
@@ -734,7 +669,6 @@ impl App {
         strip(self.picture(), colours)
     }
 
-    /// The strip, with the character in the middle, which pauses the voice when pressed.
     fn stage_strip(&self, cx: &mut Context<Self>) -> Div {
         let off = self.off.share();
         let columns = self.live.as_ref().map(|live| live.columns().0);
@@ -744,7 +678,6 @@ impl App {
         });
         let size = FACE + self.press.now * 3.0;
         let inset = px((FACE - size) / 2.0);
-        // Paused shows whether others hear you instead. Otherwise it shows what pressing would do.
         let sign = match (off > 0.5, self.passing()) {
             (true, true) => icon(MIC, 24.),
             (true, false) => icon(MUTED, 24.),
@@ -785,7 +718,7 @@ impl App {
             }))
             .on_click(cx.listener(|app, _, _, cx| {
                 app.pause.toggle();
-                app.press.speed = -22.0; // pressed in, then springs back
+                app.press.speed = -22.0;
                 cx.notify();
             }));
         let problem = self.problem.as_ref().map(|(problem, _)| {
@@ -871,7 +804,6 @@ impl App {
             .child(controls)
     }
 
-    /// In the title bar when there is a newer version, so that it never gets in the way.
     fn update_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let label = match &self.update {
             Update::None => return None,
@@ -885,7 +817,6 @@ impl App {
         Some(title_button("update", label).on_click(click))
     }
 
-    /// Whatever has to happen before the voice can run.
     fn step(&self, cx: &mut Context<Self>) -> AnyElement {
         let page = |title: &str, body: &str, problem: Option<&str>, row: Vec<AnyElement>| {
             let colour = if problem.is_some() { WARN } else { SOFT };
@@ -956,7 +887,6 @@ impl App {
                         true => "Best for this computer",
                         false => recogniser.about,
                     };
-                    // The one chosen before, if its download was interrupted.
                     let main = recogniser == self.settings.recogniser;
                     let get = button(recogniser.id, label, main)
                         .justify_center()
@@ -988,7 +918,7 @@ impl App {
                             .flex_col()
                             .gap(px(8.))
                             .child(choices)
-                            .children(problem.is_none().then_some(credit)) // no room for both
+                            .children(problem.is_none().then_some(credit))
                             .into_any_element(),
                     ],
                 )
@@ -1100,13 +1030,11 @@ impl Render for App {
     }
 }
 
-/// The smallest print.
 fn small(text: &'static str) -> Div {
     let text = div().child(text).text_color(rgb(SOFT));
     text.text_size(px(11.)).line_height(px(14.))
 }
 
-/// How long is left, in words.
 fn time_left(seconds: u64) -> String {
     match seconds {
         0 => String::new(),
@@ -1117,13 +1045,11 @@ fn time_left(seconds: u64) -> String {
     }
 }
 
-/// What every window of the app belongs to.
 pub fn application() -> Application {
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
     app.with_assets(crate::widgets::Pictures)
 }
 
-/// Opens the main window with whatever `build` makes. Closing it closes everything.
 pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + 'static) {
     load_fonts(cx);
     cx.on_app_quit(|_| {
@@ -1143,7 +1069,6 @@ pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + '
     cx.activate(true);
 }
 
-/// Opens only the settings or the voices, for looking at them.
 pub fn open_part(
     cx: &mut gpui::App,
     voices: bool,

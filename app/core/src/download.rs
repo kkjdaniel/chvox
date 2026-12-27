@@ -1,4 +1,3 @@
-//! Fetches files, and makes sure that they are the right ones.
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -7,7 +6,6 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-/// A file to fetch, and what it has to be like.
 #[derive(PartialEq, Debug)]
 pub struct Remote<'a> {
     pub name: &'a str,
@@ -96,7 +94,6 @@ fn fetch_from(
             .map_err(disk)?;
         file.set_len(have).map_err(disk)?;
         io::Seek::seek(&mut file, io::SeekFrom::End(0)).map_err(disk)?;
-        // One byte over the limit, so a reply that is too long is noticed rather than cut to fit.
         let mut reply = reply
             .into_body()
             .into_with_config()
@@ -127,6 +124,6 @@ fn fetch_from(
             wanted.name
         ));
     }
-    done.store(before + wanted.size, Relaxed); // also if all of it was here already, only not yet checked
+    done.store(before + wanted.size, Relaxed);
     fs::rename(&part, folder.join(wanted.name)).map_err(disk)
 }
