@@ -56,6 +56,19 @@ svg{flex:none}.i{fill:currentColor}
 .btn{transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.btn:hover{transform:scale(1.05)}}.btn:active{transform:scale(.95)}
 .btn.soon{border-style:dashed}.btn.soon:is(:hover,:active){transform:none}
 .note{font-size:.95rem;margin-top:14px}
+.size{font-size:.85rem;font-weight:500;opacity:.7;white-space:nowrap}
+
+.get{position:relative}
+.split{display:flex;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.split:not(:has([aria-expanded=true])):hover{transform:scale(1.03)}.split .btn:hover{background:#38342d}}
+.split .btn:is(:hover,:active){transform:none}
+#get{border-radius:25px 0 0 25px;border-right:0;padding-right:18px}
+#more{border-radius:0 25px 25px 0;border-left:0;padding:0 18px 0 16px;box-shadow:inset 1px 0 #57524a}
+#more svg{transition:transform .2s}#more[aria-expanded=true] svg{transform:rotate(180deg)}
+#all{position:absolute;z-index:2;top:calc(100% + 8px);left:0;width:25rem;margin:0;padding:8px;list-style:none;background:#fff;color:var(--dark);border-radius:20px;box-shadow:0 12px 36px #1c1a1740;animation:appear .15s}
+#all[hidden]{display:none}
+#all a{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 14px;border-radius:12px;line-height:1.35;text-decoration:none}
+#all a:hover{background:#f4f1ea}#all small{display:block;color:#5d584f;font-size:.88rem}
+@media(min-width:641px){.every{display:none}}
 
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:14px max(20px,calc(50vw - 560px))}
 .logo{display:flex;align-items:center;gap:10px;font:700 1.6rem/44px Gabarito,sans-serif;text-decoration:none}
@@ -104,7 +117,8 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .pill select{appearance:none;width:100%;height:44px;padding:0 38px 0 18px;border:0;border-radius:22px;background:var(--mine);color:inherit;font:700 1.1rem Gabarito,sans-serif;cursor:pointer}
 .side{background:light-dark(#2d2b27,#38352f);padding:28px;display:flex;flex-direction:column;justify-content:center;gap:16px}
 .side blockquote{margin:0;font:600 1.25rem/1.35 Gabarito,sans-serif}
-.side .btn{align-self:flex-start;width:64px;height:64px;padding:0;border-radius:50%;background:var(--sun);color:var(--dark);border-color:var(--sun)}
+.line{display:flex;align-items:center;gap:18px}
+.side .btn{flex:none;width:64px;height:64px;padding:0;border-radius:50%;background:var(--sun);color:var(--dark);border-color:var(--sun)}
 .side .note{margin:0;color:#c9c3b7}
 .pick{--n:2;--at:0;--on:#4a463f;--onink:#fff;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);border-radius:22px;background:#1c1a17;padding:3px}
 .pick::before{content:'';position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:20px;background:var(--on);transform:translateX(calc(var(--at)*100%));transition:transform .28s cubic-bezier(.3,.9,.3,1)}
@@ -113,7 +127,7 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .pick button[aria-pressed=true]{color:var(--onink)}
 
 .people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
-.who{border-radius:28px;color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
+.who{border-radius:28px;background:var(--card);color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
 .who canvas{grid-column:1/-1;display:block;width:100%;height:92px;margin-bottom:22px}
 .who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
 .who .btn{width:50px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
@@ -143,20 +157,21 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .builds{list-style:none;margin:36px 0 0;padding:6px 28px;background:#fff;color:var(--dark);border-radius:28px}
 .builds li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:18px 0}
 .builds li+li{border-top:1px solid #e2ddd2}
-.builds .btn{min-width:160px}.builds b{font-size:1.1rem}.builds small{display:block;color:#5d584f;font-size:.95rem}
+.builds .btn{min-width:196px}.builds b{font-size:1.1rem}.builds small{display:block;color:#5d584f;font-size:.95rem}
 .you{background:var(--sun);border-radius:12px;padding:2px 10px;font-size:.85rem;font-weight:700;margin-left:8px;white-space:nowrap}
 details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;line-height:44px}
 
 footer{padding:32px max(20px,calc(50vw - 560px)) 48px;font-size:.92rem;color:var(--soft);display:grid;gap:10px}
 footer p{max-width:52rem}
 
-@media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
+@media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps{grid-template-columns:minmax(0,1fr)}
-.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr)}.who .btn{margin-top:12px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
+.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
-@media(max-width:640px){#star{display:none}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.pick::before,.pick button{transition:none}#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.split,#more svg,.pick::before,.pick button{transition:none}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
@@ -195,10 +210,13 @@ footer p{max-width:52rem}
     <h1>Change your voice as you speak</h1>
     <p class="lead">Chvox is a free AI voice changer for Windows, Mac and Linux. Use it on Discord, in games, for D&amp;D or on stream. It works almost instantly, and your voice is processed on your own computer.</p>
     <div class="row" style="margin-top:28px">
-      <a class="btn main" id="get" href="#download">Download</a>
+      <div class="get" id="getbox">
+        <div class="split"><a class="btn main" id="get" href="#download">Download</a><button class="btn main" id="more" aria-expanded="false" aria-controls="all" aria-label="Choose another platform"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></button></div>
+        <ul id="all" hidden></ul>
+      </div>
       <a class="btn" href="#voices">Listen to samples</a>
     </div>
-    <p class="note" id="getnote"><a href="#download">See every platform</a></p>
+    <p class="note" id="getnote"><a class="every" href="#download">See every platform</a></p>
   </div>
   <div id="star"></div>
 </div>
@@ -216,8 +234,8 @@ footer p{max-width:52rem}
     </div>
   </div></div></div>
   <div class="side">
-    <blockquote>“Yeah, I think we should go left. There’s two of them behind the wall. So wait for me before you push.”</blockquote>
-    <button class="btn" id="play" aria-label="Play"></button>
+    <div class="line"><button class="btn" id="play" aria-label="Play"></button>
+      <blockquote>“Yeah, I think we should go left. There’s two of them behind the wall. So wait for me before you push.”</blockquote></div>
     <div class="pick" role="group" aria-label="What to listen to"><button id="hv" aria-pressed="true">New voice</button><button id="hm" aria-pressed="false">Original</button></div>
     <p class="note" id="say" aria-live="polite"></p>
   </div>
@@ -245,7 +263,7 @@ footer p{max-width:52rem}
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs on your computer</h3><p>Your voice is changed on your own device. No third party processes it, and no recordings are kept.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-receipt"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-chat"/></svg><h3>Works with your apps</h3><p>Use it in Discord, games, streaming software and any other app that lets you choose a microphone.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Your own voice, any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, at a volume that suits you.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-window"/></svg><h3>One small window</h3><p>Pick a voice and start talking. You can switch to another at any time, even mid-conversation.</p></div>
   </div>
@@ -276,7 +294,7 @@ footer p{max-width:52rem}
       <p class="windows">There is nothing to install. The first time, Windows may ask if you trust it, because the app is new and not signed. Choose “More info”, then “Run anyway”.</p>
       <p class="mac">Drag it to your Applications folder and open it. If your Mac blocks it the first time, go to System Settings, then Privacy &amp; Security, and choose “Open Anyway”. Allow the microphone when it asks.</p>
       <p class="linux">There is nothing to install. In the file’s properties, allow it to run as a program, then open it.</p></li>
-    <li><h3>Let it download the AI models</h3><p>Chvox downloads two AI models once, 1 to 1.5 GB in total: VoXtream3, which speaks in your new voice, and NVIDIA’s Parakeet, which recognises what you say and comes in two sizes. It suggests the one that suits your computer. After that it works without the internet.</p></li>
+    <li><h3>Let it download the AI models</h3><p>This happens once and is 1 to 1.5 GB, depending on what suits your computer. After that, Chvox works without the internet.</p></li>
     <li><h3>Pick it as your microphone</h3><p>In your call app’s settings, choose <code class="windows">CABLE Output</code><code class="mac">VB-Cable</code><code class="linux">Chvox-Microphone</code> as the microphone. If your voice sounds chopped to others, turn off noise suppression there. If Chvox picks up people talking behind you, turn down Sensitivity in its settings.</p></li>
   </ol>
 </section>
@@ -344,10 +362,12 @@ $('copy').onclick=async()=>{
 };
 function show(device){
   const arm=device==='arm',mine=BUILDS.find(b=>b.os===(arm?'windows':device)),what=OTHER[device],get=$('get');
-  $('builds').innerHTML=BUILDS.map(b=>`<li>${icon(b.os,32)}<div><b>${b.name}</b>${b===mine?'<span class="you">Your device</span>':''}<small>${
-    arm&&b===mine?'Your PC has an ARM processor, which has not been tested yet':b.about}${b.file&&b.size?`. ${b.size}`:''}</small></div>${
-    `<a class="btn${b===mine?' main':''}" ${b.file?`href="${b.file}" download`:'href="#download" data-wait'} aria-label="Download for ${b.name}">Download</a>`}</li>`).join('');
-  get.innerHTML=mine?`${icon(mine.os,22)}Download for ${mine.name}`:'Get Chvox';
+  const needs=b=>arm&&b===mine?'Your PC has an ARM processor, which has not been tested yet':b.about;
+  const size=b=>b.file&&b.size?` <span class="size">${b.size}</span>`:'';
+  $('builds').innerHTML=BUILDS.map(b=>`<li>${icon(b.os,32)}<div><b>${b.name}</b>${b===mine?'<span class="you">Your device</span>':''}<small>${needs(b)}</small></div>${
+    `<a class="btn${b===mine?' main':''}" ${b.file?`href="${b.file}" download`:'href="#download" data-wait'} aria-label="Download for ${b.name}${b.file&&b.size?`, ${b.size}`:''}">Download${size(b)}</a>`}</li>`).join('');
+  $('all').innerHTML=BUILDS.map(b=>`<li><a ${b.file?`href="${b.file}" download`:'href="#download"'}>${icon(b.os,28)}<span><b>${b.name}</b><small>${needs(b)}</small></span>${size(b)}</a></li>`).join('');
+  get.innerHTML=mine?`${icon(mine.os,22)}Download for ${mine.name}${size(mine)}`:'Get Chvox';
   if(mine&&mine.file){get.href=mine.file;get.download=''}
   $('found').textContent=what?`You seem to be on ${what}. Chvox is for Windows, Mac and Linux computers.`
     :'Pick the version for your device.';
@@ -359,6 +379,12 @@ $('builds').onclick=e=>{
   setTimeout(()=>{b.textContent='Download';$('told').textContent=''},2000);
 };
 show('');detect().then(show);
+const drop=on=>{$('all').hidden=!on;$('more').setAttribute('aria-expanded',on)};
+$('more').onclick=()=>drop($('all').hidden);
+$('all').onclick=()=>drop(false);
+$('getbox').onkeydown=e=>{if(e.key==='Escape'&&!$('all').hidden){drop(false);$('more').focus()}};
+$('getbox').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('getbox').contains(e.relatedTarget))drop(false)});
+addEventListener('pointerdown',e=>{if(!$('getbox').contains(e.target))drop(false)});
 const sums=BUILDS.filter(b=>b.file&&b.hash);$('check').hidden=!sums.length;
 for(const b of sums)$('check').insertAdjacentHTML('beforeend',`<p>${b.name}: run <code>${b.sum} ${b.file.split('/').pop()}</code>. The SHA-256 should be <code>${b.hash}</code>.</p>`);
 if(RELEASE.repo)$('repo').innerHTML=`<a class="btn main" href="${RELEASE.repo}">See the source code</a>`;
@@ -377,7 +403,7 @@ const brand=document.querySelector('.logo');
 brand.onpointerenter=()=>brand.classList.add('hi');
 brand.onanimationend=e=>{if(e.animationName==='rock')brand.classList.remove('hi')};
 
-const RATE=25,calm=matchMedia('(prefers-reduced-motion:reduce)');
+const RATE=25,calm=matchMedia('(prefers-reduced-motion:reduce)'),phone=matchMedia('(max-width:640px)');
 const tall=v=>Math.pow(Math.min(1,Math.max(0,(20*Math.log10(Math.max(v,1e-6))+46)/46)),1.3);
 const at=(list,i)=>(list[i]||0)/1000;
 function fit(canvas){
@@ -409,13 +435,15 @@ const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+
 const lit=[];
 function cards(gone=0){
   document.querySelectorAll('#people canvas').forEach((canvas,k)=>{
-    const[c,w,h]=fit(canvas),all=VOICES[k].levels,from=all.findIndex(v=>v>12),to=all.findLastIndex(v=>v>12)+1,n=Math.floor((w+4)/11),on=(playing||held)&&k===who?1:0;
+    const[c,w,h]=fit(canvas),all=VOICES[k].levels,from=all.findIndex(v=>v>12),to=all.findLastIndex(v=>v>12)+1,n=Math.floor((w+4)/11),on=(playing||held)&&k===who?1:0,left=phone.matches?(w-n*11+4)/2:0;
     const now=lit[k]=calm.matches?on:mix(lit[k]||0,on,Math.min(1,gone*12));
     for(let i=0;i<n;i++){
+      const x=left+i*11;
+      if(phone.matches&&Math.abs(x+3.5-w/2)<32)continue; // the play button sits here
       const a=from+Math.floor(i/n*(to-from)),b=Math.max(a+1,from+Math.floor((i+1)/n*(to-from)));
       const rest=calm.matches?1:.8+.2*Math.sin(clock*2.4-i*.45-k*1.3),said=calm.matches?1:mix(.45,1,spring(time-a/RATE));
       const full=Math.min(1,Math.max(...all.slice(a,b))/300)*h;
-      bar(c,i*11,h/2,7,Math.min(h,Math.max(7,full*mix(rest,said,now))),'#1c1a17',time*RATE<a?1-.7*now:1);
+      bar(c,x,h/2,7,Math.min(h,Math.max(7,full*mix(rest,said,now))),'#1c1a17',time*RATE<a?1-.7*now:1);
     }
   });
 }
@@ -467,7 +495,7 @@ function wake(){if(!frame&&seen&&(playing||swell>0||!calm.matches))frame=request
 const about=()=>VOICES[who].live?'A real recording of Chvox. The original is a test voice.':'Made by the AI in Chvox. The original is a test voice.';
 function label(){
   const sign=(b,on,what)=>{b.innerHTML=icon(on?'pause':'play',24);b.setAttribute('aria-label',(on?'Pause ':'Play ')+what)};
-  sign($('play'),playing&&!paused,'the demo');
+  const on=playing&&!paused;sign($('play'),on,'the demo');$('play').insertAdjacentHTML('beforeend',`<span>${on?'Pause':'Play'}</span>`);
   document.querySelectorAll('#people button').forEach((b,k)=>sign(b,playing&&!paused&&k===who,VOICES[k].name));
 }
 function stop(keep=false){playing=false;held=keep;am.pause();av.pause();label();strip();cards();wake()}
@@ -486,7 +514,7 @@ async function start(){
 $('play').onclick=toggle;
 $('persona').innerHTML=VOICES.map((p,k)=>`<option value="${k}">${p.name}</option>`).join('');
 $('persona').onchange=e=>{const on=playing;if(on)stop();pick(+e.target.value);if(on)start()};
-$('people').innerHTML=VOICES.map(p=>`<div class="who" style="background:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name}</h3><p>${p.about}</p></div><button class="btn"></button></div>`).join('');
+$('people').innerHTML=VOICES.map(p=>`<div class="who" style="--card:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name}</h3><p>${p.about}</p></div><button class="btn"></button></div>`).join('');
 document.querySelectorAll('#people button').forEach((b,k)=>b.onclick=()=>{
   if(playing&&k===who)return toggle();
   if(playing)stop();
