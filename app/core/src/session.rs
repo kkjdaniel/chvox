@@ -304,6 +304,9 @@ pub fn listen(
     broken: &Receiver<String>,
 ) -> End {
     let [cable, headset] = players;
+    if let Some(vox) = vox::get() {
+        vox.wait_before_phrases(engine.wait);
+    }
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
     let mut streamer = Streamer::new(engine);
     let mut paused = pause.on();
@@ -351,7 +354,7 @@ pub fn listen(
         live.passing.store(false, Relaxed);
         streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
         let was = streamer.talking;
-        if let Some(piece) = streamer.feed(&chunk, speaker.queued(), next.is_some()) {
+        if let Some(piece) = streamer.feed(&chunk, next.is_some()) {
             speaker.say(piece);
         }
         live.talking.store(streamer.talking, Relaxed);
@@ -409,7 +412,7 @@ impl Speaker {
 
     fn finish(&self, streamer: &mut Streamer) {
         let was = streamer.talking;
-        if let Some(piece) = streamer.flush(self.queued()) {
+        if let Some(piece) = streamer.flush() {
             self.say(piece);
         }
         if was {
@@ -419,10 +422,6 @@ impl Speaker {
 
     fn busy(&self) -> bool {
         self.cable.seconds() > 0.0 || vox::get().is_some_and(|vox| vox.speaking())
-    }
-
-    fn queued(&self) -> f64 {
-        self.cable.seconds() + vox::get().map_or(0.0, |vox| vox.waiting())
     }
 }
 

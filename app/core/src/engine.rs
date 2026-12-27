@@ -18,6 +18,9 @@ const QUIET: f32 = 0.02;
 pub struct Engine {
     recogniser: OfflineRecognizer,
     detector: VoiceActivityDetector,
+    /// As the recogniser has them.
+    pub every: f64,
+    pub wait: f64,
 }
 
 impl Engine {
@@ -59,6 +62,8 @@ impl Engine {
         let engine = Self {
             recogniser,
             detector,
+            every: which.every,
+            wait: which.wait,
         };
         engine.recognise(&vec![0.0; MIC_RATE]);
         Ok(engine)
@@ -84,15 +89,16 @@ impl Engine {
         let Some(result) = stream.get_result() else {
             return (vec![], vec![]);
         };
-        let words: Vec<String> = result.text.split_whitespace().map(str::to_string).collect();
+        let text = with_prices_apart(&result.text);
+        let words: Vec<String> = text.split_whitespace().map(str::to_string).collect();
         let times = result.timestamps.unwrap_or_default();
         let starts: Vec<f32> = (result.tokens.iter().zip(times).enumerate())
             .filter(|(i, (token, _))| {
+                let blank = |c| c == ' ' || c == '\u{2581}';
                 *i == 0
-                    || token
-                        .chars()
-                        .next()
-                        .is_none_or(|c| c == ' ' || c == '\u{2581}')
+                    || token.is_empty()
+                    || token.starts_with(blank)
+                    || token.starts_with(MONEY) && !result.tokens[i - 1].ends_with(blank)
             })
             .map(|(_, (_, time))| time)
             .collect();
@@ -165,9 +171,31 @@ pub fn between(x: &[f32], at: f64) -> f32 {
     a + (b - a) * at.fract() as f32
 }
 
+const MONEY: [char; 3] = ['$', '£', '€'];
+
+/// The full recogniser writes "costs$5". As one word, the price would be lost once "costs" has been said.
+fn with_prices_apart(text: &str) -> String {
+    MONEY.iter().fold(text.to_string(), |text, sign| {
+        text.replace(*sign, &format!(" {sign}"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_price_is_a_word_of_its_own() {
+        let words = |text: &str| -> Vec<String> {
+            let text = with_prices_apart(text);
+            text.split_whitespace().map(str::to_string).collect()
+        };
+        assert_eq!(
+            words("It costs$20.50, so"),
+            ["It", "costs", "$20.50,", "so"]
+        );
+        assert_eq!(words("£5 or €6"), ["£5", "or", "€6"]);
+    }
 
     #[test]
     fn levelled_speech_is_trimmed_and_even() {

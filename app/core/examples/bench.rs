@@ -47,6 +47,7 @@ fn main() {
         ["download", folder] => download(Path::new(folder)),
         _ => panic!("see the top of bench.rs"),
     }
+    chvox_core::system::leave();
 }
 
 fn test_folder() -> PathBuf {

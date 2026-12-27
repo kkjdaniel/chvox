@@ -15,9 +15,11 @@ const JOINERS: &[&str] = &[
     "could", "would", "should", "can", "will", "not", "very",
 ];
 
-const OPENERS: &[&str] = &[
-    "and", "but", "so", "because", "then", "when", "while", "who", "which", "that", "if", "or",
-    "although", "though", "until", "after", "before",
+/// How these sound depends on the word before, as in "I have read" and "I never use".
+const LEANERS: &[&str] = &[
+    "read", "use", "live", "close", "record", "present", "perfect", "produce", "project",
+    "progress", "object", "refuse", "separate", "contract", "permit", "protest", "suspect",
+    "estimate", "house", "tear", "wind", "wound",
 ];
 
 pub fn plain(word: &str) -> String {
@@ -32,12 +34,12 @@ pub fn is_sound(word: &str) -> bool {
     word.is_empty() || SOUNDS.is_match(&word)
 }
 
-pub fn joins(word: &str) -> bool {
-    JOINERS.contains(&plain(word).as_str())
-}
-
-pub fn opens(word: &str) -> bool {
-    OPENERS.contains(&plain(word).as_str())
+/// Whether the voice needs to have these two words together to say them well. "7:30" alone gets an "am", and
+/// "$5" its "dollars" before the "million".
+pub fn joined(word: &str, next: &str) -> bool {
+    word.contains(|c: char| c.is_ascii_digit())
+        || JOINERS.contains(&plain(word).as_str())
+        || LEANERS.contains(&plain(next).as_str())
 }
 
 #[cfg(test)]

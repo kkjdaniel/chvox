@@ -13,6 +13,8 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Seconds of words that the voice may have ahead of it before it talks faster. Also how long it waits before
+/// a phrase, unless told otherwise.
 const CUSHION: f64 = 0.6;
 const LEAD: f64 = 0.3;
 const LEVEL: f32 = 0.1;
@@ -63,6 +65,7 @@ pub struct Vox {
     jobs: Mutex<Sender<(Job, Instant)>>,
     output: Mutex<Option<Play>>,
     waiting: Mutex<VecDeque<Phrase>>,
+    wait: Mutex<f64>,
     voice: Mutex<&'static Voice>,
     ready: Mutex<&'static Voice>,
     troubles: Mutex<Vec<Event>>,
@@ -105,6 +108,7 @@ pub fn start(
             jobs: Mutex::new(jobs),
             output: Mutex::default(),
             waiting: Mutex::new([Phrase::new()].into()),
+            wait: Mutex::new(CUSHION),
             voice: Mutex::new(voice),
             ready: Mutex::new(voice),
             troubles: Mutex::default(),
@@ -119,6 +123,11 @@ pub fn start(
 impl Vox {
     pub fn play_to(&self, play: impl Fn(&[f32]) + Send + 'static) {
         *self.output.lock().unwrap() = Some(Box::new(play));
+    }
+
+    /// Seconds from the first word of a phrase until it is heard.
+    pub fn wait_before_phrases(&self, seconds: f64) {
+        *self.wait.lock().unwrap() = seconds;
     }
 
     /// Speaks with another voice from the next phrase on. It gets ready at once, if nothing is being said.
@@ -268,8 +277,9 @@ fn run(
             Ok((Job::Change, _)) => continue,
             Err(_) => return,
         };
-        let spent = came.elapsed() + engine.starts.get().usual();
-        std::thread::sleep(Duration::from_secs_f64(CUSHION).saturating_sub(spent));
+        let wait = Duration::from_secs_f64(*vox.wait.lock().unwrap());
+        let spent = came.elapsed() + engine.starts.get().usual(wait);
+        std::thread::sleep(wait.saturating_sub(spent));
         let (mut ended, mut own) = (false, vec![]);
         if let Err(trouble) = phrase(&engine, &first, work, &mut ended, &mut own, |sound| {
             vox.play(sound, &mut level)
@@ -398,9 +408,10 @@ impl Starts {
         self
     }
 
-    fn usual(self) -> Duration {
+    /// How long the card usually takes to begin. At least half of the wait is always left for the next words.
+    fn usual(self, wait: Duration) -> Duration {
         let [a, b] = self.took;
-        a.min(b).min(Duration::from_secs_f64(CUSHION / 2.0))
+        a.min(b).min(wait / 2)
     }
 }
 
@@ -661,7 +672,7 @@ mod tests {
         phrases
             .iter()
             .fold(Starts::default(), one)
-            .usual()
+            .usual(Duration::from_millis(600))
             .as_millis()
     }
 
@@ -674,7 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn most_of_the_cushion_always_stays() {
+    fn half_of_the_wait_always_stays() {
         assert_eq!(usual(&[700, 900]), 300);
     }
 
@@ -689,6 +700,6 @@ mod tests {
         for _ in 0..2 {
             starts = starts.begin(now).wait().wait().sound(later(290));
         }
-        assert_eq!(starts.usual().as_millis(), 200);
+        assert_eq!(starts.usual(Duration::from_millis(600)).as_millis(), 200);
     }
 }
