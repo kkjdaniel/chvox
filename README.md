@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://kkjdaniel.github.io/chvox/"><img src=".github/images/banner.png" alt="Chvox: change your voice as you speak" width="100%"></a>
+  <a href="https://chvox.app/"><img src=".github/images/banner.png" alt="Chvox: change your voice as you speak" width="100%"></a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://kkjdaniel.github.io/chvox/#setup">Set it up in four steps</a> ·
+  <a href="https://chvox.app/#setup">Set it up in four steps</a> ·
   <a href="../../releases">All versions</a>
 </p>
 
@@ -41,7 +41,7 @@ Your new voice starts before you have finished your sentence. It gets quieter or
 
 - Windows, 64-bit Linux, or a Mac with Apple silicon and macOS 13.3 or newer
 - About 2 GB of free graphics memory, and 1 to 1.5 GB of disk space for the AI models
-- On Windows and Mac, a free virtual cable ([how to set it up](https://kkjdaniel.github.io/chvox/#setup))
+- On Windows and Mac, a free virtual cable ([how to set it up](https://chvox.app/#setup))
 
 Found a problem or have an idea? [Tell us](../../issues).
 
