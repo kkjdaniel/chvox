@@ -429,6 +429,18 @@ function strip(){
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
   speak($('star'),paused?0:level);
 }
+let mouse=null;
+const gaze=[0,0];
+addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
+document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
+function look(gone){
+  const face=$('star').firstElementChild,box=face.getBoundingClientRect();
+  const dx=mouse?mouse[0]-box.left-box.width*.5:0,dy=mouse?mouse[1]-box.top-box.height*.36:0,far=Math.max(Math.hypot(dx,dy),box.width*.6,1),ease=1-Math.exp(-gone*12);
+  gaze[0]+=(dx/far-gaze[0])*ease;gaze[1]+=(dy/far-gaze[1])*ease;
+  const[x,y]=gaze,turned=Math.hypot(x,y);
+  face.querySelector('.eye').setAttribute('transform',`translate(${x*9} ${y*6})`);
+  face.querySelectorAll('.eye circle').forEach(c=>c.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`));
+}
 let clock=0;
 const mix=(a,b,p)=>a+(b-a)*p;
 const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+1.7*p*p};
@@ -485,7 +497,7 @@ function step(now){
   const gone=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
   if(!paused&&!held)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
   swell=Math.max(0,swell-gone*24);
-  if(!calm.matches)clock+=gone;
+  if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
   if(!calm.matches){if(visible.has($('smooth')))smooth();for(const el of waves)if(visible.has(el))wave(el)}
