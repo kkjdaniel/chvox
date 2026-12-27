@@ -167,7 +167,7 @@ footer p{max-width:52rem}
 @media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
 @media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps{grid-template-columns:minmax(0,1fr)}
-.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who p{font-size:.95rem}
+.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
@@ -526,7 +526,7 @@ async function start(){
 $('play').onclick=toggle;
 $('persona').innerHTML=VOICES.map((p,k)=>`<option value="${k}">${p.name}</option>`).join('');
 $('persona').onchange=e=>{const on=playing;if(on)stop();pick(+e.target.value);if(on)start()};
-$('people').innerHTML=VOICES.map(p=>`<div class="who" style="--card:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name}</h3><p>${p.about}</p></div><button class="btn"></button></div>`).join('');
+$('people').innerHTML=VOICES.map(p=>`<div class="who" style="--card:${p.colour}"><canvas aria-hidden="true"></canvas><div><h3>${p.name.replace(/ (wo)?man$/,'<span>$&</span>')}</h3><p>${p.about}</p></div><button class="btn"></button></div>`).join('');
 document.querySelectorAll('#people button').forEach((b,k)=>b.onclick=()=>{
   if(playing&&k===who)return toggle();
   if(playing)stop();
