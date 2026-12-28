@@ -14,7 +14,7 @@ fn main() {
             while heard.recv_timeout(Duration::from_millis(300)).is_ok() {}
             let begun = Instant::now();
             vox.use_voice(voice);
-            vox.say("Yes.", 0.1).unwrap();
+            vox.say("Yes.", "", 0.1).unwrap();
             vox.end().unwrap();
             let said = heard.recv_timeout(Duration::from_secs(15)).is_ok();
             let seconds = begun.elapsed().as_secs_f64();

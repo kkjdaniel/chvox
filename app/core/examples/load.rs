@@ -27,7 +27,7 @@ fn main() {
         let begun = Instant::now();
         *made.lock().unwrap() = (0, None);
         for three in words.chunks(3) {
-            vox.say(&three.join(" "), 0.1).unwrap();
+            vox.say(&three.join(" "), "", 0.1).unwrap();
             std::thread::sleep(Duration::from_millis(900));
         }
         vox.end().unwrap();
@@ -36,8 +36,8 @@ fn main() {
         }
         let (count, first) = *made.lock().unwrap();
         println!(
-            "first sound {:.0} ms after the 0.6 s wait, {:.1} s of speech",
-            first.unwrap().duration_since(begun).as_secs_f64() * 1000.0 - 600.0,
+            "first sound {:.0} ms after the first words, {:.1} s of speech",
+            first.unwrap().duration_since(begun).as_secs_f64() * 1000.0,
             count as f64 / 24000.0
         );
     }

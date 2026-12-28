@@ -15,9 +15,6 @@ pub struct Recogniser {
     pub about: &'static str,
     /// Seconds of new sound before it is worth recognising again, on a fast computer.
     pub every: f64,
-    /// Seconds from the first word of a phrase until the voice says it. With less, it often has to stop in the
-    /// middle of a sentence and wait for the next word. The slower the recogniser, the longer that takes.
-    pub wait: f64,
     files: [Remote<'static>; 4],
 }
 
@@ -64,7 +61,6 @@ pub static LIGHT: Recogniser = Recogniser {
     name: "Light",
     about: "Half the work for your computer",
     every: 0.08,
-    wait: 0.4,
     files: [
         light!(
             "tokens.txt",
@@ -95,7 +91,6 @@ pub static FULL: Recogniser = Recogniser {
     name: "Full",
     about: "Hears a bit better, for twice the work",
     every: 0.15,
-    wait: 0.6,
     files: [
         full!(
             "tokens.txt",

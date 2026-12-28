@@ -14,36 +14,71 @@ index b0ed050..068f780 100644
          -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=<BINARY_DIR>/lib
          -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE=<BINARY_DIR>/lib
 diff --git a/include/audiocpp.h b/include/audiocpp.h
-index 307966d..f3588a0 100644
+index 307966d..a013b3f 100644
 --- a/include/audiocpp.h
 +++ b/include/audiocpp.h
-@@ -630,6 +630,15 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -630,6 +630,18 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
                                                    int64_t start_sample,
                                                    audiocpp_event ** out_event);
  
 +/* CHVOX: feeds whole words to a session that takes text as it arrives, such as voxtream3. Start the
-+ * stream without text, then drain audiocpp_stream_next_event after each call. speaking_rate is in
-+ * syllables per second and changes from here on; 0 or less leaves it alone. text may be empty. */
++ * stream without text, then drain audiocpp_stream_next_event after each call. Every word is spoken to
++ * its end. lookahead is words that will probably follow: they shape how the last words sound, are never
++ * spoken, and are forgotten at the next call. speaking_rate is in syllables per second and changes from
++ * here on; 0 or less leaves it alone. text and lookahead may be empty or NULL. */
 +AUDIOCPP_API audiocpp_status audiocpp_stream_push_text(audiocpp_session * session,
 +                                                       const char * text,
 +                                                       const char * language,
++                                                       const char * lookahead,
 +                                                       float speaking_rate,
 +                                                       int is_final);
 +
  /* Drains events the family queued itself. Sets *out_event to NULL when the
   * queue is empty; that is AUDIOCPP_OK, not an error. */
  AUDIOCPP_API audiocpp_status audiocpp_stream_next_event(audiocpp_session * session,
+diff --git a/include/engine/community_models/voxtream3/generation.h b/include/engine/community_models/voxtream3/generation.h
+index 76d3a09..92021bf 100644
+--- a/include/engine/community_models/voxtream3/generation.h
++++ b/include/engine/community_models/voxtream3/generation.h
+@@ -32,8 +32,12 @@ public:
+                      const assets::ResourceBundle & resources, assets::TensorStorageType storage, size_t voice_cache_slots);
+     ~GeneratorRuntime();
+     void begin(const runtime::AudioBuffer & reference, std::string language, GenerationOptions options);
+-    void append_text(const std::string & text, const std::string & language, bool final, const std::string & phonemes);
++    // CHVOX: `lookahead` is words that will probably follow. They shape the sound and are never spoken.
++    void append_text(const std::string & text, const std::string & language, bool final, const std::string & phonemes,
++                     const std::string & lookahead = {});
+     void update_speaking_rate(float rate);
++    // CHVOX: how many phonemes of the words that have come are still to be spoken.
++    int64_t unspoken() const;
+     std::optional<std::vector<float>> next();
+     bool completed() const;
+     void reset();
+diff --git a/include/engine/community_models/voxtream3/phonemes.h b/include/engine/community_models/voxtream3/phonemes.h
+index 82803f3..7e6f2e2 100644
+--- a/include/engine/community_models/voxtream3/phonemes.h
++++ b/include/engine/community_models/voxtream3/phonemes.h
+@@ -39,7 +39,7 @@ public:
+                  const assets::ResourceBundle & resources);
+     ~TextFrontend();
+     TextRows encode(const std::string & text, const std::string & language, bool ipa = false, bool streaming = false,
+-                    const std::string & previous = {});
++                    const std::string & previous = {}, const std::string & following = {});
+     int32_t language_id(const std::string & language) const;
+ 
+ private:
 diff --git a/src/capi/audiocpp.cpp b/src/capi/audiocpp.cpp
-index f0259db..80a42c9 100644
+index f0259db..53140dd 100644
 --- a/src/capi/audiocpp.cpp
 +++ b/src/capi/audiocpp.cpp
-@@ -1600,6 +1600,26 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -1600,6 +1600,28 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
      });
  }
  
 +audiocpp_status audiocpp_stream_push_text(audiocpp_session * session,
 +                                          const char * text,
 +                                          const char * language,
++                                          const char * lookahead,
 +                                          float speaking_rate,
 +                                          int is_final) {
 +    if (session == nullptr) {
@@ -56,6 +91,7 @@ index f0259db..80a42c9 100644
 +        if (language != nullptr) chunk.language = language;
 +        std::unordered_map<std::string, std::string> options;
 +        if (speaking_rate > 0) options.emplace("speaking_rate", std::to_string(speaking_rate));
++        if (lookahead != nullptr && *lookahead != 0) options.emplace("lookahead", lookahead);
 +        session->streaming().process_text_chunk(chunk, options, is_final != 0);
 +        return AUDIOCPP_OK;
 +    });
@@ -65,15 +101,322 @@ index f0259db..80a42c9 100644
      if (session == nullptr || out_event == nullptr) {
          return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "session and out_event must be non-null");
 diff --git a/src/community_models/voxtream3/generation.cpp b/src/community_models/voxtream3/generation.cpp
-index 2282b32..3ca38f7 100644
+index 2282b32..4850f6f 100644
 --- a/src/community_models/voxtream3/generation.cpp
 +++ b/src/community_models/voxtream3/generation.cpp
-@@ -300,7 +300,7 @@ struct GeneratorRuntime::Impl {
+@@ -10,6 +10,9 @@
+ #include "engine/framework/runtime/cache_slots.h"
+ #include "engine/framework/sampling/hf_sampler.h"
+ 
++#include <cctype>
++#include <sstream>
++#include <string_view>
+ #include <algorithm>
+ #include <cmath>
+ #include <deque>
+@@ -61,6 +64,9 @@ struct GeneratorRuntime::Impl {
+     int64_t eos_frame = -1, onset_frame = -1, pointer = 0, stall_anchor = -1;
+     int32_t previous_semantic = 0;
+     int forced_steps = 0;
++    // CHVOX: where the words end and the look-ahead begins, and a step that waits for more words.
++    int64_t committed = 0;
++    int held_shift = -1, held_count = 0;
+     bool active = false, final_text = false, done = false, prefilled = false, restart_pending = false;
+     std::map<std::pair<int64_t, int64_t>, int> repeats;
+     std::set<int64_t> restarted;
+@@ -87,6 +93,7 @@ struct GeneratorRuntime::Impl {
+         active = false; done = false; final_text = false; prefilled = false; restart_pending = false;
+         prompt_frames = last_step_phones = local_end = generated = 0;
+         eos_frame = onset_frame = stall_anchor = -1; forced_steps = 0;
++        committed = 0; held_shift = -1; held_count = 0;
+         previous_word.clear(); previous_language = 0;
+         phones.clear(); languages.clear(); phone_embeddings.clear(); prompt_inputs.clear(); recent_inputs.clear();
+         repeats.clear(); restarted.clear(); rate_history.clear(); current_counts.fill(1);
+@@ -206,9 +213,11 @@ struct GeneratorRuntime::Impl {
+         debug::trace_log_scalar("voxtream3.temporal.rebuild_frames", static_cast<int64_t>(inputs.size()));
+     }
+ 
+-    void prefill() {
+-        prompt_inputs.clear();
+-        for (int64_t frame = 0; frame < prompt_frames; ++frame) {
++    // CHVOX: the voice prompt is taken in ahead of the words, as far as the words cannot change it: a
++    // phoneme is shaped by up to kMutablePhones after it. The rest follows with the first frame.
++    void prefill(int64_t end) {
++        const auto begin = static_cast<int64_t>(prompt_inputs.size());
++        for (int64_t frame = begin; frame < end; ++frame) {
+             std::vector<int32_t> codes(8, 2049);
+             std::vector<float> tail(512, 0);
+             std::array<int32_t, 2> special{1, 1};
+@@ -231,12 +240,12 @@ struct GeneratorRuntime::Impl {
+             for (size_t i = 0; i < input.size(); ++i) input[i] += text[i];
+             prompt_inputs.push_back(std::move(input));
+         }
+-        for (size_t start = 0; start < prompt_inputs.size(); start += 32) {
+-            const auto count = std::min<size_t>(32, prompt_inputs.size() - start);
++        for (auto start = begin; start < end; start += 32) {
++            const auto count = std::min<int64_t>(32, end - start);
+             hidden = run_temporal_block(std::vector<std::vector<float>>(prompt_inputs.begin() + start, prompt_inputs.begin() + start + count),
+-                                        static_cast<int64_t>(start), static_cast<int64_t>(count), 0);
++                                        start, count, 0);
+         }
+-        prefilled = true;
++        prefilled = end == prompt_frames;
+     }
+ 
+     int32_t draw(const std::vector<float> & scores, sampling::HfSamplingOptions params,
+@@ -273,6 +282,9 @@ struct GeneratorRuntime::Impl {
+             if (rate_weight) states[state] += rate_weight * (std::log(target_counts[state] / target_total) -
+                                                                            std::log(current_counts[state] / current_total));
+         }
++        // CHVOX: no frame leaves a phoneme out. With the two states that do, the model now and then ran
++        // through the last words of a phrase in two frames and never said them.
++        states[4] = states[5] = kMasked;
+         sampling::HfSamplingOptions state_options;
+         state_options.temperature = options.temperature;
+         state_options.do_sample = options.temperature > 0;
+@@ -291,6 +303,32 @@ struct GeneratorRuntime::Impl {
+         return {token, state};
+     }
+ 
++    // CHVOX: moves on to the phonemes of the next frame, as the frame numbered `frame` chose. Taken out of
++    // next(), so that it can wait for words. Without the last of the text it stays inside the words.
++    void step(int shift, int count, int64_t frame) {
++        const auto total = static_cast<int64_t>(phones.size());
++        const auto last = final_text ? total - 1 : committed - 1;
++        auto start = pointer + shift;
++        auto key = std::make_pair(start, start + count);
++        const auto found = repeats.find(key);
++        bool kicked = false;
++        if (found != repeats.end()) {
++            if (final_text && start >= total - 2 && found->second >= 4 && onset_frame >= 0 && frame - onset_frame >= 4) ++start;
++            else if (found->second > 25) { ++start; kicked = true; }
++            key = {start, start + count};
++        }
++        if (kicked) { if (forced_steps++ == 0) stall_anchor = pointer; }
++        else if (shift > 0) { forced_steps = 0; stall_anchor = -1; }
++        if (final_text && start >= total - 1) { selected_phones = {total - 1, total - 1}; eos_frame = frame; }
++        else selected_phones = {std::min(start, last), std::min(start + count - 1, last)};
++        pointer = selected_phones[1]; ++repeats[key];
++        if (forced_steps >= 2 && !restarted.count(stall_anchor) && eos_frame < 0) {
++            restarted.insert(stall_anchor); selected_phones = {stall_anchor, stall_anchor}; pointer = stall_anchor;
++            repeats.clear(); forced_steps = 0; restart_pending = true; recent_inputs.clear();
++            debug::log_message(debug::LogLevel::Warning, "VoXtream3 restarted stalled acoustic context");
++        }
++    }
++
+     std::optional<std::vector<float>> next() {
+         if (!active) throw std::runtime_error("VoXtream3 generation has not started");
+         while (!done) {
+@@ -298,12 +336,19 @@ struct GeneratorRuntime::Impl {
+             // Upstream polls the text iterator before each frame. In the push API,
+             // yield to the producer while appends can still change the current row.
              // Stable rows and final text can drain without waiting for more input.
++            // CHVOX: like the original, carry on with three phonemes ahead rather than waiting for about
++            // 30. With fewer it makes sounds up. Those of the look-ahead count, so with one the words
++            // that have come are spoken to their end, and without one all but their last three phonemes.
++            if (held_shift >= 0) {
++                if (!final_text && pointer + held_shift + held_count > committed) return std::nullopt;
++                step(held_shift, held_count, generated - 1);
++                held_shift = -1;
++            }
              if (!final_text) {
                  if (total - pointer < 3) return std::nullopt;
 -                if (total == last_step_phones && total - pointer <= kMutablePhones) return std::nullopt;
-+                // CHVOX: like the original, carry on with three phonemes ahead rather than waiting for more.
                  last_step_phones = total;
              }
-             if (!prefilled) prefill();
+-            if (!prefilled) prefill();
++            if (!prefilled) prefill(prompt_frames);
+             else {
+                 auto input = phone_pair(selected_phones[0], selected_phones[1]);
+                 for (size_t i = 0; i < input.size(); ++i) input[i] += previous_audio_input[i];
+@@ -369,25 +414,9 @@ struct GeneratorRuntime::Impl {
+             if (eos_frame >= 0 && generated >= eos_frame) done = true;
+             else {
+                 const auto shift = state / 2, count = state % 2 + 1;
+-                auto start = pointer + shift;
+-                auto key = std::make_pair(start, start + count);
+-                const auto found = repeats.find(key);
+-                bool kicked = false;
+-                if (found != repeats.end()) {
+-                    if (final_text && start >= total - 2 && found->second >= 4 && onset_frame >= 0 && generated - onset_frame >= 4) ++start;
+-                    else if (found->second > 25) { ++start; kicked = true; }
+-                    key = {start, start + count};
+-                }
+-                if (kicked) { if (forced_steps++ == 0) stall_anchor = pointer; }
+-                else if (shift > 0) { forced_steps = 0; stall_anchor = -1; }
+-                if (final_text && start >= total - 1) { selected_phones = {total - 1, total - 1}; eos_frame = generated; }
+-                else selected_phones = {std::min(start, total - 1), std::min(start + count - 1, total - 1)};
+-                pointer = selected_phones[1]; ++repeats[key];
+-                if (forced_steps >= 2 && !restarted.count(stall_anchor) && eos_frame < 0) {
+-                    restarted.insert(stall_anchor); selected_phones = {stall_anchor, stall_anchor}; pointer = stall_anchor;
+-                    repeats.clear(); forced_steps = 0; restart_pending = true; recent_inputs.clear();
+-                    debug::log_message(debug::LogLevel::Warning, "VoXtream3 restarted stalled acoustic context");
+-                }
++                // CHVOX: the next frame would take in a phoneme of a word that has not come yet.
++                if (!final_text && pointer + shift + count > committed) { held_shift = shift; held_count = count; }
++                else step(shift, count, generated);
+             }
+             ++generated;
+             if (generated >= static_cast<int64_t>(options.duration_sec * 12.5) + 1) {
+@@ -408,6 +437,7 @@ GeneratorRuntime::~GeneratorRuntime() = default;
+ void GeneratorRuntime::reset() { impl_->reset(); }
+ bool GeneratorRuntime::completed() const { return impl_->done; }
+ void GeneratorRuntime::update_speaking_rate(float rate) { impl_->set_rate(rate); }
++int64_t GeneratorRuntime::unspoken() const { return std::max<int64_t>(0, impl_->committed - 1 - impl_->pointer); }
+ 
+ void GeneratorRuntime::begin(const runtime::AudioBuffer & reference, std::string language, GenerationOptions options) {
+     auto & p = *impl_; p.reset(); p.options = options; p.language = std::move(language); p.rng.seed(options.seed);
+@@ -432,40 +462,70 @@ void GeneratorRuntime::begin(const runtime::AudioBuffer & reference, std::string
+     p.phones.assign(static_cast<size_t>(p.prompt_frames), PhoneRow{4, 0, 0, 0, 0, 0, 0});
+     p.phones.front()[0] = 1;
+     p.languages.assign(static_cast<size_t>(p.prompt_frames), p.language_id);
++    p.committed = p.prompt_frames;
+     p.encode_phones(0);
++    p.prefill(std::max<int64_t>(0, p.prompt_frames - kMutablePhones));
+     p.selected_phones = {p.prompt_frames - 1, p.prompt_frames - 1}; p.pointer = p.prompt_frames - 1;
+     p.speaker_projection = p.heads.project_speaker(p.voice.embedding);
+     p.set_rate(options.speaking_rate); p.active = true;
+ }
+ 
+ void GeneratorRuntime::append_text(const std::string & text, const std::string & language, bool final,
+-                                   const std::string & phonemes) {
++                                   const std::string & phonemes, const std::string & lookahead) {
+     auto & p = *impl_;
+     if (!p.active || p.final_text || p.done) throw std::runtime_error("VoXtream3 cannot append text outside an active text stream");
+-    auto changed = static_cast<int64_t>(p.phones.size());
+-    bool updated = false;
++    // CHVOX: the words take the place of what was only a look-ahead: words that will probably follow,
++    // which shape how the last ones here sound and are never spoken themselves.
++    const auto before = static_cast<int64_t>(p.phones.size());
++    auto changed = p.committed;
++    bool updated = before > p.committed;
++    p.phones.resize(static_cast<size_t>(p.committed));
++    p.languages.resize(static_cast<size_t>(p.committed));
++    const auto & selected = language.empty() ? p.language : language;
+     if (!text.empty() || !phonemes.empty()) {
+-        const auto & selected = language.empty() ? p.language : language;
+         const auto id = p.frontend.language_id(selected);
++        // The first word of the look-ahead, when it is nothing but a word.
++        std::string following;
++        if (!final) std::istringstream(lookahead) >> following;
++        while (!following.empty() && std::string_view(".,?!;:").find(following.back()) != std::string_view::npos) following.pop_back();
++        const auto letter = [](unsigned char c) { return std::isalpha(c) || c == '\''; };
++        if (!std::all_of(following.begin(), following.end(), letter)) following.clear();
+         const auto rows = p.frontend.encode(phonemes.empty() ? text : phonemes, selected, !phonemes.empty(),
+                                            !final || changed > p.prompt_frames,
+-                                           id == p.previous_language ? p.previous_word : std::string{});
++                                           id == p.previous_language ? p.previous_word : std::string{}, following);
+         if (!final) {
+             p.previous_language = id;
+             p.previous_word = rows.last_word;
+         }
+         p.phones.insert(p.phones.end(), rows.phones.begin(), rows.phones.end());
+         p.languages.insert(p.languages.end(), rows.languages.begin(), rows.languages.end());
+-        updated = !rows.phones.empty();
++        updated = updated || !rows.phones.empty();
+         if (rows.carry_punctuation && p.phones.back()[0] >= 5) {
+             p.phones.back()[3] = rows.carry_punctuation;
+             p.phones.back()[4] = 1;
+-            changed = static_cast<int64_t>(p.phones.size()) - 1;
++            changed = std::min(changed, static_cast<int64_t>(p.phones.size()) - 1);
+             updated = true;
+         }
+     }
++    p.committed = static_cast<int64_t>(p.phones.size());
++    if (!final && !lookahead.empty()) {
++        try {
++            const auto rows = p.frontend.encode(lookahead, selected, false, true, std::string{});
++            p.phones.insert(p.phones.end(), rows.phones.begin(), rows.phones.end());
++            p.languages.insert(p.languages.end(), rows.languages.begin(), rows.languages.end());
++            updated = updated || !rows.phones.empty();
++        } catch (const std::exception &) {
++            // Nothing to pronounce in it, so there is no look-ahead this time.
++        }
++    }
+     if (p.phones.size() > 6000 + static_cast<size_t>(p.prompt_frames)) throw std::runtime_error("VoXtream3 text exceeds 6000 phoneme rows");
+-    if (final) { p.phones.push_back({2, 0, 0, 0, 0, 0, 0}); p.languages.push_back(p.language_id); p.final_text = true; }
++    if (final) {
++        p.phones.push_back({2, 0, 0, 0, 0, 0, 0}); p.languages.push_back(p.language_id); p.final_text = true;
++        p.committed = static_cast<int64_t>(p.phones.size());
++    }
++    // A shorter look-ahead leaves rows behind that must not be attended to any more.
++    for (auto row = static_cast<int64_t>(p.phones.size()); row < before; ++row)
++        p.phone_slots[static_cast<size_t>(row % kPhoneCache)] = -1;
+     if (!updated && !final) return;
+     p.encode_phones(changed);
+ }
+diff --git a/src/community_models/voxtream3/phonemes.cpp b/src/community_models/voxtream3/phonemes.cpp
+index 4094db3..8c29b05 100644
+--- a/src/community_models/voxtream3/phonemes.cpp
++++ b/src/community_models/voxtream3/phonemes.cpp
+@@ -690,7 +690,7 @@ int32_t TextFrontend::language_id(const std::string & language) const {
+ }
+ 
+ TextRows TextFrontend::encode(const std::string & input, const std::string & language, bool ipa, bool streaming,
+-                              const std::string & previous) {
++                              const std::string & previous, const std::string & following) {
+     const auto id = language_id(language);
+     const auto & code = impl_->languages.at(id - 1);
+     static const std::unordered_map<std::string, std::string> voices{
+@@ -739,12 +739,25 @@ TextRows TextFrontend::encode(const std::string & input, const std::string & lan
+         audio::EspeakOptions options{".,?!"};
+         options.phone_separator = "|";
+         options.spacing = audio::EspeakSpacing::SeparateFollowing;
+-        value = reader->phonemize(streaming ? value + " context" : value, options);
++        // CHVOX: read with the word that will probably follow, as "the" is another before "apple" than
++        // before "pear". Only when that leaves as many words as with the word that stands in for it.
++        const auto read = [&](const std::string & context) {
++            auto phones = reader->phonemize(value + " " + context, options);
++            const auto boundary = phones.find_last_of(' ');
++            phones.resize(boundary == std::string::npos ? 0 : boundary);
++            return phones;
++        };
+         if (streaming) {
+-            const auto boundary = value.find_last_of(' ');
+-            if (boundary == std::string::npos)
+-                throw std::runtime_error("VoXtream3 eSpeak streaming context was not separated");
+-            value.resize(boundary);
++            auto phones = read("context");
++            if (phones.empty()) throw std::runtime_error("VoXtream3 eSpeak streaming context was not separated");
++            if (!following.empty()) {
++                auto shaped = read(following);
++                if (std::count(shaped.begin(), shaped.end(), ' ') == std::count(phones.begin(), phones.end(), ' ') && !shaped.empty())
++                    phones = std::move(shaped);
++            }
++            value = std::move(phones);
++        } else {
++            value = reader->phonemize(value, options);
+         }
+     }
+     const auto punctuation = [](const std::string & symbols) {
+diff --git a/src/community_models/voxtream3/session.cpp b/src/community_models/voxtream3/session.cpp
+index fd54720..c6b2611 100644
+--- a/src/community_models/voxtream3/session.cpp
++++ b/src/community_models/voxtream3/session.cpp
+@@ -122,12 +122,14 @@ public:
+         const std::unordered_map<std::string, std::string> & options, bool final) override {
+         if (!text_stream_active_ || text_stream_final_) throw std::runtime_error("VoXtream3 text stream is not accepting input");
+         for (const auto & [key, value] : options) {
+-            if (key == "phonemes") continue;
++            if (key == "phonemes" || key == "lookahead") continue;  // CHVOX: the look-ahead
+             if (key != "speaking_rate") throw runtime::InvalidRequestError("VoXtream3 live controls support speaking_rate and phonemes only");
+             generator_->update_speaking_rate(runtime::parse_finite_float_option(options, {key}).value());
+             (void)value;
+         }
+-        generator_->append_text(chunk.text, chunk.language, final, supplied_phonemes(options));
++        const auto ahead = options.find("lookahead");
++        generator_->append_text(chunk.text, chunk.language, final, supplied_phonemes(options),
++                                ahead == options.end() ? std::string{} : ahead->second);
+         text_stream_final_ = final;
+     }
+ 
+@@ -138,6 +140,9 @@ public:
+         text_stream_audio_.samples.insert(text_stream_audio_.samples.end(), frame->begin(), frame->end());
+         runtime::StreamEvent event;
+         event.audio_output = runtime::AudioBuffer{24000, 1, std::move(*frame)};
++        // CHVOX: with the sound, how many phonemes of the words so far are still to be spoken, as a
++        // number in the text. The voice is paced by it.
++        event.partial_text = runtime::Transcript{std::to_string(generator_->unspoken()), {}};
+         return event;
+     }
+ 

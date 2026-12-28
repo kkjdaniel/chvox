@@ -10,14 +10,45 @@ const CONTEXT: usize = 6;
 const FADE: f64 = 0.3;
 
 const LEAD: f64 = 0.2;
+const WORD_UNCHANGED_SECS: f64 = 0.25;
+const LAST_WORD_UNCHANGED_SECS: f64 = 0.35;
+const QUIET_SECS: f64 = 0.16;
+const QUIET_LOUDNESS_RATIO: f32 = 0.2;
+const FIRST_PIECE_MIN_WORDS: usize = 2;
+const LOOK_AHEAD_WORDS: usize = 3;
+const MARKS: [char; 6] = ['.', ',', '?', '!', ';', ':'];
 
 #[derive(Clone, Debug, Default)]
 pub struct Piece {
     pub text: String,
     pub ended: bool,
     pub loudness: f32,
+    /// What will probably follow. The voice does not say it, but shapes the words as if it were coming.
+    /// Without any text, this is all that has changed.
+    pub next: String,
     /// Your own laugh or murmur, played instead of the text.
     pub sound: Option<Vec<f32>>,
+}
+
+impl Piece {
+    fn phrase_end() -> Self {
+        Self {
+            ended: true,
+            ..Default::default()
+        }
+    }
+
+    fn look_ahead_only(next: String) -> Self {
+        Self {
+            next,
+            ..Default::default()
+        }
+    }
+}
+
+struct Candidate {
+    word: String,
+    unchanged_secs: f64,
 }
 
 #[derive(Default)]
@@ -58,8 +89,10 @@ pub struct Streamer {
     fresh: usize,
     unspoken: usize,
     loudness: Option<f32>,
-    last: Vec<String>,
+    candidates: Vec<Candidate>,
     said: Vec<String>,
+    told_look_ahead: String,
+    voice_mid_phrase: bool,
 }
 
 fn seconds(samples: usize) -> f64 {
@@ -69,7 +102,7 @@ fn seconds(samples: usize) -> f64 {
 impl Streamer {
     pub fn new(engine: Arc<Engine>) -> Self {
         Self {
-            every: engine.every,
+            every: engine.recognise_every_secs,
             engine,
             gate: Gate::default(),
             before: vec![],
@@ -79,8 +112,10 @@ impl Streamer {
             fresh: 0,
             unspoken: 0,
             loudness: None,
-            last: vec![],
+            candidates: vec![],
             said: vec![],
+            told_look_ahead: String::new(),
+            voice_mid_phrase: false,
         }
     }
 
@@ -98,9 +133,12 @@ impl Streamer {
                 .len()
                 .saturating_sub((most * MIC_RATE as f64) as usize);
             self.audio = self.before[skip..].to_vec();
-            (self.fresh, self.unspoken) = (0, 0);
-            self.last.clear();
+            self.unspoken = 0;
+            self.candidates.clear();
             self.said.clear();
+            self.told_look_ahead.clear();
+            self.voice_mid_phrase = false;
+            self.make_recognition_due();
         }
         self.before.extend_from_slice(chunk);
         self.before
@@ -135,22 +173,34 @@ impl Streamer {
         }
     }
 
+    fn make_recognition_due(&mut self) {
+        self.fresh = (self.every * MIC_RATE as f64) as usize;
+    }
+
     fn next_piece(&mut self, ended: bool) -> Option<Piece> {
-        self.fresh = 0;
+        let fresh = seconds(std::mem::take(&mut self.fresh));
         let start = Instant::now();
         let (now, starts) = self.engine.recognise(&self.audio);
         // Leaves a slow computer time for other things.
-        self.every = (1.5 * start.elapsed().as_secs_f64()).clamp(self.engine.every, EVERY);
+        self.every =
+            (1.5 * start.elapsed().as_secs_f64()).clamp(self.engine.recognise_every_secs, EVERY);
         let resume = resume_point(&now, &self.said);
         let mut ready = now[resume..].to_vec();
+        let mut phrase_ends = ended;
         if !ended {
-            let count = settled(&now, resume, &self.last);
-            self.last = now.clone();
+            self.candidates = candidates(&ready, &self.candidates, fresh);
+            let count = settled(&self.candidates, quiet(&self.audio));
+            phrase_ends = count > 0 && count == ready.len();
             ready.truncate(count);
+            let words = ready.iter().filter(|w| !is_sound(w)).count();
+            if !self.voice_mid_phrase && !phrase_ends && words < FIRST_PIECE_MIN_WORDS {
+                ready.clear();
+            }
             if ready.is_empty() {
-                return None;
+                return self.changed_look_ahead();
             }
         }
+
         if self.said.iter().chain(&ready).all(|w| is_sound(w)) {
             if !ended {
                 return None;
@@ -170,6 +220,7 @@ impl Streamer {
         }
         self.said.extend_from_slice(&ready);
         if !ended {
+            self.candidates.drain(..ready.len());
             self.forget(&starts, resume + ready.len());
         }
         let spoken: Vec<&str> = ready
@@ -178,14 +229,30 @@ impl Streamer {
             .map(String::as_str)
             .collect();
         if spoken.is_empty() {
-            return None;
+            let voice_stops = phrase_ends && !ended && std::mem::take(&mut self.voice_mid_phrase);
+            return voice_stops.then(Piece::phrase_end);
         }
+        self.voice_mid_phrase = !phrase_ends;
+        self.told_look_ahead = match phrase_ends {
+            true => String::new(),
+            false => look_ahead(&self.candidates),
+        };
         Some(Piece {
             text: spoken.join(" "),
-            ended,
+            ended: phrase_ends,
             loudness: self.listen_to_loudness(),
+            next: self.told_look_ahead.clone(),
             sound: None,
         })
+    }
+
+    fn changed_look_ahead(&mut self) -> Option<Piece> {
+        let ahead = look_ahead(&self.candidates);
+        if !self.voice_mid_phrase || ahead == self.told_look_ahead {
+            return None;
+        }
+        self.told_look_ahead = ahead;
+        Some(Piece::look_ahead_only(self.told_look_ahead.clone()))
     }
 
     fn listen_to_loudness(&mut self) -> f32 {
@@ -206,23 +273,71 @@ impl Streamer {
         let from = ((f64::from(starts[cut]) - 0.1) * MIC_RATE as f64).max(0.0) as usize;
         self.audio.drain(..from.min(self.audio.len()));
         self.said.drain(..self.said.len().saturating_sub(CONTEXT));
-        self.last.drain(..cut.min(self.last.len()));
     }
 }
 
-/// How many words after `resume` are certain, so that the voice can have them: those that two goes agree on.
-/// Not the last one, which may be half a word, and none that belong with the word after them.
-fn settled(now: &[String], resume: usize, last: &[String]) -> usize {
-    let agreed = now
-        .iter()
-        .zip(last)
-        .take_while(|(a, b)| plain(a) == plain(b))
+fn candidates(now: &[String], before: &[Candidate], fresh_secs: f64) -> Vec<Candidate> {
+    let same = (now.iter().zip(before))
+        .take_while(|(word, was)| plain(word) == plain(&was.word))
         .count();
-    let certain = agreed.min(now.len().saturating_sub(1)).max(resume);
-    let ends = (resume..certain).rev();
-    ends.map(|i| (i, joined(&now[i], &now[i + 1])))
-        .find(|(_, joined)| !joined)
-        .map_or(0, |(i, _)| i + 1 - resume)
+    let unchanged_secs = |i: usize| match i < same {
+        true => before[i].unchanged_secs + fresh_secs,
+        false => 0.0,
+    };
+    let aged = now.iter().enumerate().map(|(i, word)| Candidate {
+        word: word.clone(),
+        unchanged_secs: unchanged_secs(i),
+    });
+    aged.collect()
+}
+
+fn look_ahead(candidates: &[Candidate]) -> String {
+    let words = candidates.iter().map(|candidate| candidate.word.as_str());
+    let all = words.filter(|word| !is_sound(word));
+    let words: Vec<&str> = all.clone().take(LOOK_AHEAD_WORDS).collect();
+    let text = words.join(" ");
+    // The recogniser ends whatever it has heard with a full stop, so the mark after the last word heard says
+    // nothing yet. The voice would get ready to end the sentence there.
+    match words.len() == all.count() {
+        true => text.trim_end_matches(MARKS).to_string(),
+        false => text,
+    }
+}
+
+fn quiet(audio: &[f32]) -> bool {
+    let from = audio
+        .len()
+        .saturating_sub((QUIET_SECS * MIC_RATE as f64) as usize);
+    let power =
+        audio[from..].iter().map(|v| v * v).sum::<f32>() / (audio.len() - from).max(1) as f32;
+    power.sqrt() < QUIET_LOUDNESS_RATIO * loudness(audio)
+}
+
+/// The recogniser changes its mind about the last words it heard as more of them comes in, so a word has to
+/// stay for a while. The last one may be half a word, so it waits for the next, or until you have gone quiet.
+fn settled(candidates: &[Candidate], speaker_quiet: bool) -> usize {
+    let unchanged = unchanged_long_enough(candidates, speaker_quiet);
+    without_a_word_cut_off_from_the_next(candidates, unchanged)
+}
+
+fn unchanged_long_enough(candidates: &[Candidate], speaker_quiet: bool) -> usize {
+    let Some((last, earlier)) = candidates.split_last() else {
+        return 0;
+    };
+    let long_enough = |word: &&Candidate| word.unchanged_secs >= WORD_UNCHANGED_SECS;
+    let count = earlier.iter().take_while(long_enough).count();
+    let last_too =
+        count == earlier.len() && speaker_quiet && last.unchanged_secs >= LAST_WORD_UNCHANGED_SECS;
+    count + usize::from(last_too)
+}
+
+fn without_a_word_cut_off_from_the_next(candidates: &[Candidate], count: usize) -> usize {
+    let belongs_with_next = |i: usize| {
+        let next = candidates.get(i + 1).map_or("", |next| next.word.as_str());
+        joined(&candidates[i].word, next)
+    };
+    let last_whole = (0..count).rev().find(|&i| !belongs_with_next(i));
+    last_whole.map_or(0, |i| i + 1)
 }
 
 /// How many of the words there are now have been said. The recogniser changes its mind about earlier words, and
@@ -297,10 +412,32 @@ mod tests {
             .collect()
     }
 
-    fn ready(now: &str, last: &str, resume: usize) -> String {
-        let now = words(now);
-        let count = settled(&now, resume, &words(last));
-        now[resume..resume + count].join(" ")
+    fn heard(text: &str, unchanged_secs: &[f64]) -> Vec<Candidate> {
+        let secs = unchanged_secs.iter().copied().chain(std::iter::repeat(0.0));
+        let both = words(text).into_iter().zip(secs);
+        both.map(|(word, unchanged_secs)| Candidate {
+            word,
+            unchanged_secs,
+        })
+        .collect()
+    }
+
+    fn ready(now: &str, unchanged_secs: &[f64], quiet: bool) -> String {
+        let now = heard(now, unchanged_secs);
+        let settled: Vec<&str> = now[..settled(&now, quiet)]
+            .iter()
+            .map(|candidate| candidate.word.as_str())
+            .collect();
+        settled.join(" ")
+    }
+
+    #[test]
+    fn a_word_that_changes_starts_waiting_again_and_so_do_those_after_it() {
+        let before = heard("I think we shut", &[0.4, 0.3, 0.2, 0.1]);
+        let now = candidates(&words("I Think, he should go"), &before, 0.1);
+        let secs: Vec<f64> = now.iter().map(|word| word.unchanged_secs).collect();
+        assert_eq!(secs, [0.5, 0.4, 0.0, 0.0, 0.0]);
+        assert_eq!(now[1].word, "Think,");
     }
 
     #[test]
@@ -326,26 +463,69 @@ mod tests {
     }
 
     #[test]
-    fn only_words_two_passes_agree_on() {
-        assert_eq!(ready("I think we should", "I think we", 0), "I think");
-        assert_eq!(ready("Wait there now", "Wait here now", 0), "Wait");
-        assert_eq!(ready("I think we should", "", 0), "");
-        assert_eq!(ready("I think we", "I think", 3), "", "all said already");
+    fn only_words_that_have_stayed_for_a_while() {
+        let now = "I think we should";
+        assert_eq!(ready(now, &[0.5, 0.3, 0.2, 0.0], false), "I think");
+        assert_eq!(
+            ready(now, &[0.2, 0.3, 0.3, 0.3], false),
+            "",
+            "the first has not"
+        );
+        assert_eq!(ready(now, &[0.0; 4], false), "");
+        assert_eq!(ready("", &[], true), "");
+    }
+
+    #[test]
+    fn the_last_word_waits_for_the_next_or_until_you_go_quiet() {
+        let now = "go left now";
+        assert_eq!(ready(now, &[0.5; 3], false), "go left");
+        assert_eq!(ready(now, &[0.5; 3], true), now);
+        assert_eq!(
+            ready(now, &[0.5, 0.5, 0.3], true),
+            "go left",
+            "half a word, perhaps"
+        );
     }
 
     #[test]
     fn a_word_waits_for_the_one_it_belongs_with() {
-        let now = "on the way home and by";
-        assert_eq!(ready(now, now, 0), "on the way home");
-        assert_eq!(ready("on the way", "on the way", 0), "");
-        assert_eq!(ready(now, now, 3), "home");
-        assert_eq!(ready("come at 7:30 p.m.", "come at 7:30 p.m.", 0), "come");
-        let now = "come at 7:30 p.m. today";
-        assert_eq!(ready(now, now, 0), "come at 7:30 p.m.");
-        let now = "it made $5 million last";
-        assert_eq!(ready(now, now, 0), "it made $5 million");
-        assert_eq!(ready("I have read", "I have read", 0), "");
-        assert_eq!(ready("I never use it now", "I never use", 0), "I never use");
+        let old = [1.0; 5];
+        assert_eq!(ready("come at 7:30 p.m.", &old[..4], false), "come at");
+        assert_eq!(
+            ready("come at 7:30 p.m. today", &old, false),
+            "come at 7:30 p.m."
+        );
+        assert_eq!(
+            ready("come at 7:30", &old[..3], true),
+            "come at",
+            "more may follow a number"
+        );
+        assert_eq!(
+            ready("it made $5 million last", &old, false),
+            "it made $5 million"
+        );
+        assert_eq!(ready("I have read", &old[..3], false), "I");
+        assert_eq!(ready("I have read", &old[..3], true), "I have read");
+        assert_eq!(ready("I never use it now", &old, false), "I never use it");
+    }
+
+    #[test]
+    fn quiet_is_much_fainter_than_your_words() {
+        let mut sound = vec![0.1; MIC_RATE];
+        assert!(!quiet(&sound));
+        sound.extend(vec![0.001; MIC_RATE / 5]);
+        assert!(quiet(&sound));
+        sound.extend(vec![0.1; MIC_RATE / 10]);
+        assert!(!quiet(&sound), "talking again");
+        assert!(!quiet(&[]));
+    }
+
+    #[test]
+    fn the_voice_is_told_what_follows_without_the_mark_that_says_nothing() {
+        assert_eq!(look_ahead(&heard("so wait for me.", &[])), "so wait for");
+        assert_eq!(look_ahead(&heard("wall, so wait.", &[])), "wall, so wait");
+        assert_eq!(look_ahead(&heard("um, wait.", &[])), "wait");
+        assert_eq!(look_ahead(&[]), "");
     }
 
     #[test]

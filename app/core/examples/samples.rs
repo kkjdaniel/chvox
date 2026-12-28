@@ -31,7 +31,7 @@ fn main() {
         *made.lock().unwrap() = (vec![], None);
         let begun = Instant::now();
         vox.use_voice(voice);
-        vox.say(LINE, 0.1).unwrap();
+        vox.say(LINE, "", 0.1).unwrap();
         vox.end().unwrap();
         let mut length = 0;
         loop {

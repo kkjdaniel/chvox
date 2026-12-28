@@ -18,9 +18,7 @@ const QUIET: f32 = 0.02;
 pub struct Engine {
     recogniser: OfflineRecognizer,
     detector: VoiceActivityDetector,
-    /// As the recogniser has them.
-    pub every: f64,
-    pub wait: f64,
+    pub recognise_every_secs: f64,
 }
 
 impl Engine {
@@ -62,8 +60,7 @@ impl Engine {
         let engine = Self {
             recogniser,
             detector,
-            every: which.every,
-            wait: which.wait,
+            recognise_every_secs: which.every,
         };
         engine.recognise(&vec![0.0; MIC_RATE]);
         Ok(engine)

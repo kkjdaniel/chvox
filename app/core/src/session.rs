@@ -304,9 +304,6 @@ pub fn listen(
     broken: &Receiver<String>,
 ) -> End {
     let [cable, headset] = players;
-    if let Some(vox) = vox::get() {
-        vox.wait_before_phrases(engine.wait);
-    }
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
     let mut streamer = Streamer::new(engine);
     let mut paused = pause.on();
@@ -354,12 +351,17 @@ pub fn listen(
         live.passing.store(false, Relaxed);
         streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
         let was = streamer.talking;
-        if let Some(piece) = streamer.feed(&chunk, next.is_some()) {
+        let piece = streamer.feed(&chunk, next.is_some());
+        let phrase_break = streamer.talking && piece.as_ref().is_some_and(|piece| piece.ended);
+        if let Some(piece) = piece {
             speaker.say(piece);
         }
         live.talking.store(streamer.talking, Relaxed);
-        if was && !streamer.talking {
+        if was && (phrase_break || !streamer.talking) {
             speaker.end();
+        }
+        if streamer.talking && (phrase_break || !was) {
+            speaker.begin();
         }
     };
     speaker.finish(&mut streamer);
@@ -392,9 +394,15 @@ impl Speaker {
     }
 
     fn say(&self, piece: Piece) {
+        if piece.text.is_empty() {
+            if let Some(vox) = vox::get() {
+                vox.expect(&piece.next);
+            }
+            return;
+        }
         let sent = match (vox::get(), piece.sound) {
             (Some(vox), Some(sound)) => vox.play_own(sound),
-            (Some(vox), None) => vox.say(&piece.text, piece.loudness),
+            (Some(vox), None) => vox.say(&piece.text, &piece.next, piece.loudness),
             (None, _) => Err("the voice is not running".into()),
         };
         let _ = self.events.send(Event::Said {
@@ -402,6 +410,12 @@ impl Speaker {
             ended: piece.ended,
             trouble: sent.err(),
         });
+    }
+
+    fn begin(&self) {
+        if let Some(vox) = vox::get() {
+            vox.begin();
+        }
     }
 
     fn end(&self) {

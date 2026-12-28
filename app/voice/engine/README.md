@@ -20,9 +20,18 @@ and puts it in `../files`, which Git ignores.
 
 Our changes are marked `CHVOX`:
 
-- `audiocpp.h` and `audiocpp.cpp`: `audiocpp_stream_push_text`, to send words as they arrive.
+- `audiocpp.h` and `audiocpp.cpp`: `audiocpp_stream_push_text`, to send words as they arrive, along with the words that
+  will probably follow.
 - `voxtream3/generation.cpp`: speaks with three phonemes ahead, like the original VoXtream3. It used to wait for about
-  30, which added a long delay.
+  30, which added a long delay. The words that will probably follow count as those three, so a word is spoken to its
+  end at once, or all but its last sound, which then waits for the next words. They shape how it sounds and are not
+  meant to be spoken themselves, though now and then the first sound of one is. Most of the voice prompt is taken in
+  when a phrase begins, not with its first words, which made those 0.1 s late. With each bit of sound it says how many
+  phonemes are still to be spoken, which paces the voice. It never leaves a phoneme out: when it could, it now and
+  then ran through the last words of a phrase without saying them.
+- `voxtream3/phonemes.cpp`: reads words together with the one that will probably follow, as "the" sounds different
+  before "apple".
+- `voxtream3/session.cpp`: passes those two things on.
 - `espeak_static.cmake`: builds eSpeak NG with the same C runtime as the rest, and fit for a shared library.
 
 The eSpeak NG version must match the pronunciation data inside the voice model.

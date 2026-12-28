@@ -1,9 +1,8 @@
-use crate::engine::{RATE, loudness};
+use crate::engine::{RATE, loudest, loudness};
 use crate::session::{Event, Step};
 use crate::voices::{VOICES, Voice};
 use crate::{models, settings, system};
 use libloading::Library;
-use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
 use std::ops::RangeInclusive;
@@ -13,10 +12,31 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Seconds of words that the voice may have ahead of it before it talks faster. Also how long it waits before
-/// a phrase, unless told otherwise.
-const CUSHION: f64 = 0.6;
-const LEAD: f64 = 0.3;
+/// Syllables a second at which the voice talks. Asked for more, it is hardly any faster.
+const CLEAR: f64 = 5.2;
+const CUSHION_SECS: f64 = 0.3;
+const SLOWDOWN_PER_SEC_SHORT: f64 = 0.6;
+/// A phrase of a word or two, like "No." or "Sure.", is said at this speed when it ends before the voice
+/// has begun it. At the usual one the voice cuts every twentieth of them short, and more are hard to make out.
+const CALM: f32 = 3.4;
+const CALM_PHRASE_MAX_WORDS: usize = 2;
+const SECS_PER_PHONEME: f64 = 0.08;
+const SOUND_AHEAD_SECS: RangeInclusive<f64> = 0.1..=0.3;
+const SLOWEST_FRAMES_AHEAD: f64 = 5.0;
+/// A frame of sound with nothing louder than this in it is silence, at the usual level. The engine makes
+/// many after the last word of a phrase, which would keep the next phrase waiting. The faintest sounds of
+/// speech, like the end of "off", are twice as loud.
+const SILENT: f32 = 0.005;
+/// The engine begins every phrase with a click that is this loud at most, and often with a frame of
+/// nothing else. A first frame with a sound of the first word in it is louder.
+const START: f32 = 0.015;
+/// Every word is louder than this in places. Now and then the voice makes nothing but silence of a short
+/// phrase like "No.", and then it has another go at it: up to so many times, as the engine does itself when
+/// it is given a whole text at once.
+const VOICED: f32 = 0.03;
+const GOES: usize = 3;
+const BACKLOG_SECS_TO_SKIP_SILENCE: f64 = 0.2;
+
 const LEVEL: f32 = 0.1;
 const USUAL: RangeInclusive<f32> = 0.04..=0.25;
 
@@ -58,17 +78,18 @@ type Play = Box<dyn Fn(&[f32]) + Send>;
 type Phrase = VecDeque<(f64, Option<f32>)>;
 
 enum Job {
-    Say(String),
+    PreparePhrase,
+    Say { text: String, look_ahead: String },
+    LookAhead(String),
     Sound(Vec<f32>),
     End,
     Change,
 }
 
 pub struct Vox {
-    jobs: Mutex<Sender<(Job, Instant)>>,
+    jobs: Mutex<Sender<Job>>,
     output: Mutex<Option<Play>>,
     waiting: Mutex<VecDeque<Phrase>>,
-    wait: Mutex<f64>,
     voice: Mutex<&'static Voice>,
     ready: Mutex<&'static Voice>,
     troubles: Mutex<Vec<Event>>,
@@ -111,7 +132,6 @@ pub fn start(
             jobs: Mutex::new(jobs),
             output: Mutex::default(),
             waiting: Mutex::new([Phrase::new()].into()),
-            wait: Mutex::new(CUSHION),
             voice: Mutex::new(voice),
             ready: Mutex::new(voice),
             troubles: Mutex::default(),
@@ -128,11 +148,6 @@ impl Vox {
         *self.output.lock().unwrap() = Some(Box::new(play));
     }
 
-    /// Seconds from the first word of a phrase until it is heard.
-    pub fn wait_before_phrases(&self, seconds: f64) {
-        *self.wait.lock().unwrap() = seconds;
-    }
-
     /// Speaks with another voice from the next phrase on. It gets ready at once, if nothing is being said.
     pub fn use_voice(&self, voice: &'static Voice) {
         *self.voice.lock().unwrap() = voice;
@@ -144,11 +159,25 @@ impl Vox {
         chosen != self.ready.lock().unwrap().id
     }
 
-    pub fn say(&self, text: &str, loudness: f32) -> Result<(), String> {
+    /// Gets ready for a phrase, so that its first words are not kept waiting.
+    pub fn begin(&self) {
+        let _ = self.send(Job::PreparePhrase);
+    }
+
+    /// `next` is what will probably follow: it is not said, but the words sound as if it were coming.
+    pub fn say(&self, text: &str, next: &str, loudness: f32) -> Result<(), String> {
         if let Some(last) = self.waiting.lock().unwrap().back_mut() {
             last.push_back((seconds(text), Some(loudness)));
         }
-        self.send(Job::Say(text.to_string()))
+        self.send(Job::Say {
+            text: text.to_string(),
+            look_ahead: next.to_string(),
+        })
+    }
+
+    /// Tells the voice what will probably follow the words it has, when that changes.
+    pub fn expect(&self, next: &str) {
+        let _ = self.send(Job::LookAhead(next.to_string()));
     }
 
     /// Plays your own sound once everything before it has been said.
@@ -186,7 +215,7 @@ impl Vox {
     }
 
     fn send(&self, job: Job) -> Result<(), String> {
-        let sent = self.jobs.lock().unwrap().send((job, Instant::now()));
+        let sent = self.jobs.lock().unwrap().send(job);
         sent.map_err(|_| "the voice stopped".into())
     }
 
@@ -234,24 +263,25 @@ fn seconds(text: &str) -> f64 {
     (text.chars().count() + 1) as f64 / 18.0
 }
 
-fn run(
-    mut engine: Engine,
-    gain: f32,
-    mut voice: &'static Voice,
-    work: &Receiver<(Job, Instant)>,
-    vox: &Vox,
-) {
+fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver<Job>, vox: &Vox) {
     let mut level = Level {
         gain,
         wanted: 1.0,
         now: 1.0,
     };
+    let mut state = AcrossPhrases {
+        phrase_prepared: false,
+        heard_until: Instant::now(),
+        slowest_frame_secs: 0.0,
+        gain_to_usual_level: gain,
+    };
     loop {
         let chosen = *vox.voice.lock().unwrap();
         if chosen.id != voice.id {
+            state.phrase_prepared = false;
             match engine.use_voice(chosen, 1, |_| ()) {
                 Ok(gain) => {
-                    (voice, level.gain) = (chosen, gain);
+                    (voice, level.gain, state.gain_to_usual_level) = (chosen, gain, gain);
                     *vox.ready.lock().unwrap() = chosen;
                 }
                 Err(trouble) => {
@@ -267,26 +297,35 @@ fn run(
                 }
             }
         }
-        let (first, came) = match work.recv() {
-            Ok((Job::Say(first), came)) => (first, came),
-            Ok((Job::Sound(sound), _)) => {
+        let (first, look_ahead) = match work.recv() {
+            Ok(Job::Say { text, look_ahead }) => (text, look_ahead),
+            Ok(Job::PreparePhrase) => {
+                state.phrase_prepared = state.phrase_prepared || engine.begin().is_ok();
+                continue;
+            }
+            Ok(Job::Sound(sound)) => {
                 vox.hand_over(&sound);
                 continue;
             }
-            Ok((Job::End, _)) => {
+            Ok(Job::End) => {
                 vox.finished();
                 continue;
             }
-            Ok((Job::Change, _)) => continue,
+            Ok(Job::Change | Job::LookAhead(_)) => continue,
             Err(_) => return,
         };
-        let wait = Duration::from_secs_f64(*vox.wait.lock().unwrap());
-        let spent = came.elapsed() + engine.starts.get().usual(wait);
-        std::thread::sleep(wait.saturating_sub(spent));
         let (mut ended, mut own) = (false, vec![]);
-        if let Err(trouble) = phrase(&engine, &first, work, &mut ended, &mut own, |sound| {
-            vox.play(sound, &mut level)
-        }) {
+        let play = |sound: &mut [f32]| vox.play(sound, &mut level);
+        let said = phrase(
+            &engine,
+            (&first, look_ahead),
+            work,
+            &mut ended,
+            &mut own,
+            &mut state,
+            play,
+        );
+        if let Err(trouble) = said {
             vox.report(Event::Said {
                 text: first,
                 ended: true,
@@ -295,9 +334,9 @@ fn run(
         }
         while !ended {
             match work.recv() {
-                Ok((Job::Say(_) | Job::Change, _)) => {}
-                Ok((Job::Sound(sound), _)) => own.extend(sound),
-                Ok((Job::End, _)) | Err(_) => ended = true,
+                Ok(Job::Say { .. } | Job::LookAhead(_) | Job::Change | Job::PreparePhrase) => {}
+                Ok(Job::Sound(sound)) => own.extend(sound),
+                Ok(Job::End) | Err(_) => ended = true,
             }
         }
         if !own.is_empty() {
@@ -307,56 +346,139 @@ fn run(
     }
 }
 
+struct AcrossPhrases {
+    phrase_prepared: bool,
+    heard_until: Instant,
+    slowest_frame_secs: f64,
+    gain_to_usual_level: f32,
+}
+
+impl AcrossPhrases {
+    fn enough_sound_ahead(&self) -> bool {
+        let ahead = self.heard_until.saturating_duration_since(Instant::now());
+        let wanted = (SLOWEST_FRAMES_AHEAD * self.slowest_frame_secs)
+            .clamp(*SOUND_AHEAD_SECS.start(), *SOUND_AHEAD_SECS.end());
+        ahead.as_secs_f64() > wanted
+    }
+}
+
+fn syllables_per_sec(unsaid_phonemes: f64) -> f32 {
+    let secs_short = (CUSHION_SECS - unsaid_phonemes * SECS_PER_PHONEME).max(0.0);
+    let eased = CLEAR * (1.0 - SLOWDOWN_PER_SEC_SHORT * secs_short);
+    ((eased * 5.0).round() / 5.0) as f32
+}
+
+fn syllables_per_sec_for_unbegun_phrase(words: &str) -> f32 {
+    match words.split_whitespace().count() <= CALM_PHRASE_MAX_WORDS {
+        true => CALM,
+        false => syllables_per_sec(estimated_phonemes(words)),
+    }
+}
+
+fn estimated_phonemes(text: &str) -> f64 {
+    text.chars().filter(|c| c.is_alphanumeric()).count() as f64 * 0.8
+}
+
 fn phrase(
     engine: &Engine,
-    first: &str,
-    work: &Receiver<(Job, Instant)>,
+    (first, mut look_ahead): (&str, String),
+    work: &Receiver<Job>,
     ended: &mut bool,
     own: &mut Vec<f32>,
+    state: &mut AcrossPhrases,
     mut play: impl FnMut(&mut [f32]),
 ) -> Result<(), String> {
-    engine.begin()?;
-    engine.push(first, false)?;
-    let (mut due, mut made, mut rate) = (seconds(first), 0.0, 0.0);
-    let mut started: Option<Instant> = None;
+    if !std::mem::take(&mut state.phrase_prepared) {
+        engine.begin()?;
+    }
+    engine.push(first, &look_ahead, false)?;
+    let (mut unsaid_phonemes, mut told_rate) = (estimated_phonemes(first), 0.0);
+    let mut unvoiced_words = Some(first.to_string());
+    let (mut spoke, mut goes) = (false, GOES);
+    let mut trailing_silence: Vec<Vec<f32>> = vec![];
     loop {
         while !*ended {
             match work.try_recv() {
-                Ok((Job::Say(text), _)) => {
-                    due += seconds(&text);
-                    engine.push(&text, false)?;
+                Ok(Job::Say {
+                    text,
+                    look_ahead: after,
+                }) => {
+                    unsaid_phonemes += estimated_phonemes(&text);
+                    look_ahead = after;
+                    engine.push(&text, &look_ahead, false)?;
+                    unvoiced_words = unvoiced_words.map(|words| format!("{words} {text}"));
                 }
-                Ok((Job::End, _)) | Err(TryRecvError::Disconnected) => {
+                Ok(Job::LookAhead(after)) => {
+                    look_ahead = after;
+                    engine.push("", &look_ahead, false)?;
+                }
+                Ok(Job::End) | Err(TryRecvError::Disconnected) => {
                     *ended = true;
-                    engine.push("", true)?;
+                    engine.end(match (spoke, &unvoiced_words) {
+                        (false, Some(words)) => syllables_per_sec_for_unbegun_phrase(words),
+                        _ => syllables_per_sec(unsaid_phonemes),
+                    })?;
                 }
-                Ok((Job::Sound(sound), _)) => own.extend(sound),
-                Ok((Job::Change, _)) => {}
+                Ok(Job::Sound(sound)) => own.extend(sound),
+                Ok(Job::Change | Job::PreparePhrase) => {}
                 Err(TryRecvError::Empty) => break,
             }
         }
-        if started.is_some_and(|t| made - t.elapsed().as_secs_f64() > LEAD) {
+        let finish_now_to_free_the_engine = *ended;
+        if !finish_now_to_free_the_engine && state.enough_sound_ahead() {
             std::thread::sleep(Duration::from_millis(5));
             continue;
         }
-        let behind = due - made - CUSHION;
-        let wanted = match behind {
-            _ if behind < 0.3 => 4.6,
-            _ if behind < 0.8 => 5.1,
-            _ => 5.6,
-        };
-        if wanted != rate && !*ended {
-            rate = wanted;
-            engine.set_rate(rate)?;
+        let wanted = syllables_per_sec(unsaid_phonemes);
+        if wanted != told_rate && !*ended {
+            told_rate = wanted;
+            engine.set_rate(&look_ahead, told_rate)?;
         }
-        match engine.next()? {
-            Some(mut sound) => {
-                started.get_or_insert_with(Instant::now);
-                made += sound.len() as f64 / RATE as f64;
-                play(&mut sound);
+        let asked = Instant::now();
+        match engine.make()? {
+            Made::Frame {
+                sound,
+                unsaid_phonemes: left,
+            } => {
+                let took = asked.elapsed().as_secs_f64();
+                state.slowest_frame_secs = took.max(state.slowest_frame_secs * 0.98);
+                unsaid_phonemes = left as f64;
+                let backlog_secs = unsaid_phonemes * SECS_PER_PHONEME;
+                let loudest = loudest(&sound) * state.gain_to_usual_level;
+                if loudest > VOICED {
+                    unvoiced_words = None;
+                }
+                let silent = loudest < SILENT;
+                if !spoke && loudest < START
+                    || silent && backlog_secs > BACKLOG_SECS_TO_SKIP_SILENCE
+                {
+                    continue;
+                }
+                if silent && *ended {
+                    trailing_silence.push(sound);
+                    continue;
+                }
+                spoke = true;
+                for mut sound in trailing_silence.drain(..).chain([sound]) {
+                    let length = Duration::from_secs_f64(sound.len() as f64 / RATE as f64);
+                    state.heard_until = state.heard_until.max(Instant::now()) + length;
+                    play(&mut sound);
+                }
             }
-            None if *ended => return Ok(()),
-            None => std::thread::sleep(Duration::from_millis(5)),
+            Made::AllSaid if *ended => {
+                let Some(words) = unvoiced_words.as_ref().filter(|_| goes > 0) else {
+                    return Ok(());
+                };
+                goes -= 1;
+                trailing_silence.clear();
+                engine.begin()?;
+                engine.push(words, "", false)?;
+                engine.end(syllables_per_sec_for_unbegun_phrase(words))?;
+            }
+            Made::AllSaid => {
+                unsaid_phonemes = 0.0;
+                std::thread::sleep(Duration::from_millis(5));
+            }
         }
     }
 }
@@ -368,11 +490,18 @@ struct Calls {
     request_voice: unsafe extern "C" fn(*mut c_void, *const c_float, usize, c_int, c_int) -> c_int,
     request_option: unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int,
     start: unsafe extern "C" fn(*mut c_void, *const c_void) -> c_int,
-    push_text:
-        unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char, c_float, c_int) -> c_int,
+    push_text: unsafe extern "C" fn(
+        *mut c_void,
+        *const c_char,
+        *const c_char,
+        *const c_char,
+        c_float,
+        c_int,
+    ) -> c_int,
     next_event: unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int,
     event_free: unsafe extern "C" fn(*mut c_void),
     event_result: unsafe extern "C" fn(*const c_void) -> *const c_void,
+    text: unsafe extern "C" fn(*const c_void, *mut *const c_char, *mut *const c_char) -> c_int,
     audio: unsafe extern "C" fn(
         *const c_void,
         *mut *const c_float,
@@ -387,42 +516,18 @@ struct ModelConfig([*const c_char; 4]);
 #[repr(C)]
 struct BackendConfig(*const c_char, c_int, c_int);
 
-#[derive(Clone, Copy, Default)]
-struct Starts {
-    begun: Option<Instant>,
-    took: [Duration; 2],
-}
-
-impl Starts {
-    fn begin(mut self, now: Instant) -> Self {
-        self.begun = Some(now);
-        self
-    }
-
-    fn wait(mut self) -> Self {
-        self.begun = None;
-        self
-    }
-
-    fn sound(mut self, now: Instant) -> Self {
-        if let Some(begun) = self.begun.take() {
-            self.took = [self.took[1], now - begun];
-        }
-        self
-    }
-
-    /// How long the card usually takes to begin. At least half of the wait is always left for the next words.
-    fn usual(self, wait: Duration) -> Duration {
-        let [a, b] = self.took;
-        a.min(b).min(wait / 2)
-    }
+enum Made {
+    Frame {
+        sound: Vec<f32>,
+        unsaid_phonemes: usize,
+    },
+    AllSaid,
 }
 
 struct Engine {
     calls: Calls,
     session: *mut c_void,
     request: *mut c_void,
-    starts: Cell<Starts>,
     gains: HashMap<&'static str, f32>,
 }
 
@@ -463,6 +568,7 @@ impl Engine {
             next_event: call!("audiocpp_stream_next_event"),
             event_free: call!("audiocpp_event_free"),
             event_result: call!("audiocpp_event_as_result"),
+            text: call!("audiocpp_result_text"),
             audio: call!("audiocpp_result_audio"),
         };
         let registry_create: unsafe extern "C" fn(*const c_char, *mut *mut c_void) -> c_int =
@@ -492,7 +598,6 @@ impl Engine {
             calls,
             session: null_mut(),
             request: null_mut(),
-            starts: Cell::default(),
             gains: HashMap::new(),
         };
         let (mut registry, mut model, mut session) = (null_mut(), null_mut(), null_mut());
@@ -583,9 +688,9 @@ impl Engine {
                 break;
             }
             self.begin()?;
-            self.push("I was going to call you yesterday.", true)?;
+            self.push("I was going to call you yesterday.", "", true)?;
             let mut all = vec![];
-            while let Some(sound) = self.next()? {
+            while let Made::Frame { sound, .. } = self.make()? {
                 all.extend(sound);
                 made += 1;
                 tell(made);
@@ -597,53 +702,69 @@ impl Engine {
     }
 
     fn begin(&self) -> Result<(), String> {
-        self.starts.set(self.starts.get().begin(Instant::now()));
         self.check(unsafe { (self.calls.start)(self.session, self.request) })
     }
 
-    fn push(&self, text: &str, last: bool) -> Result<(), String> {
-        self.push_text(text, 0.0, last)
+    fn push(&self, text: &str, look_ahead: &str, last: bool) -> Result<(), String> {
+        self.push_text(text, look_ahead, 0.0, last)
     }
 
-    fn set_rate(&self, rate: f32) -> Result<(), String> {
-        self.push_text("", rate, false)
+    fn end(&self, syllables_per_sec_for_the_rest: f32) -> Result<(), String> {
+        self.push_text("", "", syllables_per_sec_for_the_rest, true)
     }
 
-    fn push_text(&self, text: &str, rate: f32, last: bool) -> Result<(), String> {
+    fn set_rate(&self, look_ahead: &str, syllables_per_sec: f32) -> Result<(), String> {
+        self.push_text("", look_ahead, syllables_per_sec, false)
+    }
+
+    fn push_text(
+        &self,
+        text: &str,
+        look_ahead: &str,
+        syllables_per_sec: f32,
+        last: bool,
+    ) -> Result<(), String> {
         let text = CString::new(text).map_err(|e| e.to_string())?;
+        let look_ahead = CString::new(look_ahead).map_err(|e| e.to_string())?;
         let push = self.calls.push_text;
         self.check(unsafe {
             push(
                 self.session,
                 text.as_ptr(),
                 c"en".as_ptr(),
-                rate,
+                look_ahead.as_ptr(),
+                syllables_per_sec,
                 last.into(),
             )
         })
     }
 
-    fn next(&self) -> Result<Option<Vec<f32>>, String> {
+    fn make(&self) -> Result<Made, String> {
         let mut event = null_mut();
         self.check(unsafe { (self.calls.next_event)(self.session, &mut event) })?;
-        let starts = self.starts.get();
         if event.is_null() {
-            self.starts.set(starts.wait());
-            return Ok(None);
+            return Ok(Made::AllSaid);
         }
-        self.starts.set(starts.sound(Instant::now()));
         let (mut samples, mut count) = (null(), 0);
-        let sound = unsafe {
+        let (mut text, mut language) = (null(), null());
+        unsafe {
             let result = (self.calls.event_result)(event);
             let status =
                 (self.calls.audio)(result, &mut samples, &mut count, null_mut(), null_mut());
             let sound = self
                 .check(status)
                 .map(|()| std::slice::from_raw_parts(samples, count).to_vec());
+            let unsaid = match (self.calls.text)(result, &mut text, &mut language) {
+                0 if !text.is_null() => CStr::from_ptr(text).to_str().ok(),
+                _ => None,
+            };
+            let unsaid_phonemes = unsaid.and_then(|count| count.parse().ok()).unwrap_or(0);
             (self.calls.event_free)(event);
-            sound
-        };
-        sound.map(Some)
+            sound.map(|sound| Made::Frame {
+                sound,
+                unsaid_phonemes,
+            })
+        }
     }
 }
 
@@ -663,46 +784,34 @@ fn unpack(folder: &Path, name: &str, data: &[u8], tell: impl Fn()) -> Result<(),
 mod tests {
     use super::*;
 
-    fn usual(phrases: &[u64]) -> u128 {
-        let now = Instant::now();
-        let one = |starts: Starts, ms: &u64| {
-            let sound = now + Duration::from_millis(*ms);
-            starts
-                .begin(now)
-                .sound(sound)
-                .sound(sound + Duration::from_secs(1))
-        };
-        phrases
-            .iter()
-            .fold(Starts::default(), one)
-            .usual(Duration::from_millis(600))
-            .as_millis()
+    #[test]
+    fn talks_at_the_clear_speed_with_a_cushion_of_words() {
+        let cushion = CUSHION_SECS / SECS_PER_PHONEME;
+        assert_eq!(syllables_per_sec(cushion), CLEAR as f32);
+        assert_eq!(syllables_per_sec(cushion * 10.0), CLEAR as f32);
     }
 
     #[test]
-    fn one_slow_start_changes_nothing() {
-        assert_eq!(usual(&[]), 0);
-        assert_eq!(usual(&[200, 210]), 200);
-        assert_eq!(usual(&[200, 210, 700]), 210);
-        assert_eq!(usual(&[200, 700, 220]), 220);
+    fn only_a_phrase_of_a_word_or_two_is_said_calmly_when_it_ends_before_it_is_begun() {
+        let rates = ["No.", "Okay, good."].map(syllables_per_sec_for_unbegun_phrase);
+        assert_eq!(rates, [CALM; 2]);
+        let whole = "I was going to call you yesterday, but my phone died.";
+        assert_eq!(syllables_per_sec_for_unbegun_phrase(whole), CLEAR as f32);
+        assert!(syllables_per_sec_for_unbegun_phrase("Give me one") > CALM + 1.0);
     }
 
     #[test]
-    fn half_of_the_wait_always_stays() {
-        assert_eq!(usual(&[700, 900]), 300);
+    fn talks_slower_when_the_words_are_about_to_run_out() {
+        let rates = [3.0, 2.0, 1.0, 0.0].map(syllables_per_sec);
+        assert!(rates.is_sorted_by(|a, b| a >= b), "{rates:?}");
+        assert!(rates[3] < CLEAR as f32 - 0.5 && rates[3] > 4.0, "{rates:?}");
     }
 
     #[test]
-    fn waiting_for_words_does_not_count() {
-        let now = Instant::now();
-        let later = |ms| now + Duration::from_millis(ms);
-        let mut starts = Starts {
-            took: [Duration::from_millis(200); 2],
-            ..Default::default()
-        };
-        for _ in 0..2 {
-            starts = starts.begin(now).wait().wait().sound(later(290));
+    fn the_speed_changes_in_steps() {
+        for unsaid in 0..40 {
+            let fifths = syllables_per_sec(f64::from(unsaid)) * 5.0;
+            assert!((fifths - fifths.round()).abs() < 1e-3, "{unsaid}");
         }
-        assert_eq!(starts.usual(Duration::from_millis(600)).as_millis(), 200);
     }
 }

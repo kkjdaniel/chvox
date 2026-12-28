@@ -1,6 +1,7 @@
 //! bench run LABEL      play every clip in real time, save the recordings, compare with the baseline
 //! bench run LABEL light   the same with the light recogniser. The full one still does the measuring.
 //! bench show LABEL     measure saved recordings again
+//! bench words [light]  how long after you start a word the voice gets it, without waiting for the voice
 //! bench session        start for real, but listening to the cable, and change devices on the way
 //! bench devices        find the sound devices and open the outputs, silently
 //! bench download DIR   fetch the models, showing progress
@@ -9,6 +10,7 @@ use chvox_core::engine::{CHUNK, Engine, MIC_RATE, RATE, between, loudest, loudne
 use chvox_core::keys::Pause;
 use chvox_core::models::Recogniser;
 use chvox_core::session::{Event, Live, Session, Setup, listen};
+use chvox_core::streamer::Streamer;
 use chvox_core::voices::VOICES;
 use chvox_core::{models, vox, words::plain};
 use std::path::{Path, PathBuf};
@@ -21,13 +23,15 @@ use std::time::{Duration, Instant};
 const QUIET: f64 = 2.0;
 const LIMIT: f64 = 15.0;
 const PAUSE: f64 = 0.15;
+const WORDS_EITHER_SIDE: usize = 1;
 
-const MEASURES: [&str; 7] = [
+const MEASURES: [&str; 8] = [
     "first word delay, s",
     "typical word delay, s",
     "last word delay, s",
     "longest pause, s",
     "pauses over 0.25 s added up, s",
+    "pauses the speaker did not make, s",
     "words wrong, missing or extra",
     "loudness off from speaker, dB",
 ];
@@ -42,6 +46,8 @@ fn main() {
         ["run", label] => run(label, &models::FULL),
         ["run", label, "light"] => run(label, &models::LIGHT),
         ["show", label] => show(&engine(&models::FULL), label),
+        ["words"] => words(&models::FULL),
+        ["words", "light"] => words(&models::LIGHT),
         ["devices"] => devices(),
         ["session"] => session(),
         ["download", folder] => download(Path::new(folder)),
@@ -113,8 +119,13 @@ fn run(label: &str, which: &Recogniser) {
     vox::start(&models::folder(), &VOICES[0], |_| ()).expect("the voice starts");
     std::fs::create_dir_all(results(label)).unwrap();
     for clip in clips() {
-        let sound = play(&ears, read(&clip, MIC_RATE));
+        let (sound, given) = play(&ears, read(&clip, MIC_RATE));
         write(&results(label).join(clip.file_name().unwrap()), &sound);
+        std::fs::write(
+            results(label).join(clip.with_extension("txt").file_name().unwrap()),
+            given,
+        )
+        .unwrap();
     }
     show(&engine(&models::FULL), label);
 }
@@ -123,7 +134,7 @@ fn until(start: Instant, seconds: f64) {
     sleep((start + Duration::from_secs_f64(seconds)).saturating_duration_since(Instant::now()));
 }
 
-fn play(engine: &Arc<Engine>, clip: Vec<f32>) -> Vec<f32> {
+fn play(engine: &Arc<Engine>, clip: Vec<f32>) -> (Vec<f32>, String) {
     engine.reset();
     let players: [Arc<Player>; 2] = Default::default();
     let live = Arc::new(Live::default());
@@ -168,17 +179,16 @@ fn play(engine: &Arc<Engine>, clip: Vec<f32>) -> Vec<f32> {
         &events,
         &broken,
     );
+    let mut given = vec![];
     for event in news.try_iter() {
-        if let Event::Said {
-            text,
-            trouble: Some(reason),
-            ..
-        } = event
-        {
-            panic!("this run does not count, because \"{text}\" failed: {reason}");
+        if let Event::Said { text, trouble, .. } = event {
+            if let Some(reason) = trouble {
+                panic!("this run does not count, because \"{text}\" failed: {reason}");
+            }
+            given.push(text);
         }
     }
-    output.join().unwrap()
+    (output.join().unwrap(), given.join(" "))
 }
 
 fn show(engine: &Engine, label: &str) {
@@ -187,7 +197,7 @@ fn show(engine: &Engine, label: &str) {
     } else {
         vec![label, "baseline"]
     };
-    let mut measured: Vec<Vec<[f64; 7]>> = vec![vec![]; labels.len()];
+    let mut measured: Vec<Vec<[f64; 8]>> = vec![vec![]; labels.len()];
     for clip in clips() {
         let said = read(&clip, MIC_RATE);
         let name = clip.file_name().unwrap();
@@ -208,6 +218,11 @@ fn show(engine: &Engine, label: &str) {
                 "  {label} paused {}\n    \"{words}\"",
                 pauses(engine, &small)
             );
+            if let Ok(given) =
+                std::fs::read_to_string(results(label).join(name).with_extension("txt"))
+            {
+                println!("    given \"{given}\"");
+            }
             all.push(measure(engine, &said, &played));
         }
     }
@@ -228,7 +243,7 @@ fn show(engine: &Engine, label: &str) {
         }
     );
     for (i, name) in MEASURES.iter().enumerate() {
-        let average = |all: &[[f64; 7]]| all.iter().map(|m| m[i]).sum::<f64>() / count as f64;
+        let average = |all: &[[f64; 8]]| all.iter().map(|m| m[i]).sum::<f64>() / count as f64;
         print!("{name:32}{:>12.2}", average(&measured[0]));
         if let [now, before] = &measured[..] {
             print!(
@@ -250,6 +265,61 @@ fn show(engine: &Engine, label: &str) {
         "\nDelays vary by up to about 0.03 s from run to run. Listen as well as reading this:"
     );
     println!("{}", results(label).display());
+}
+
+fn words(which: &'static Recogniser) {
+    let (ears, judge) = (engine(which), engine(&models::FULL));
+    let (mut every, mut wrong, mut lost) = (vec![], 0, 0);
+    let (mut stops, mut splits) = (0, 0);
+    for clip in clips() {
+        let mut sound = read(&clip, MIC_RATE);
+        sound.resize(sound.len() + MIC_RATE, 0.0);
+        ears.reset();
+        let mut streamer = Streamer::new(ears.clone());
+        let (mut given, mut given_at) = (vec![], vec![]);
+        let mut stopped = false;
+        for (i, chunk) in sound.as_chunks::<CHUNK>().0.iter().enumerate() {
+            let piece = streamer.feed(chunk, false).unwrap_or_default();
+            if !piece.text.is_empty() {
+                splits += usize::from(stopped);
+                stopped = piece.ended && streamer.talking;
+                stops += usize::from(stopped);
+            }
+            for word in piece.text.split_whitespace() {
+                if plain(word).is_empty() {
+                    continue;
+                }
+                given.push(word.to_string());
+                given_at.push((i + 1) as f64 * CHUNK as f64 / MIC_RATE as f64);
+            }
+            stopped &= streamer.talking;
+        }
+        let (said, said_at) = judge.recognise(&sound);
+        let same = matches(&said, &given);
+        let mut delays: Vec<f64> = same
+            .iter()
+            .filter_map(|&(a, b)| Some(given_at[b] - f64::from(*said_at.get(a)?)))
+            .collect();
+        let missed = said.len().max(given.len()) - same.len();
+        wrong += missed;
+        let whole = ears.recognise(&sound).0;
+        lost += whole.len().max(given.len()) - matches(&whole, &given).len();
+        every.extend(delays.iter().copied());
+        let longest = delays.iter().copied().fold(0.0, f64::max);
+        println!(
+            "\n{}: typical {:.2} s, longest {longest:.2} s, {missed} wrong\n  \"{}\"",
+            clip.file_name().unwrap().display(),
+            median(&mut delays),
+            given.join(" ")
+        );
+    }
+    let mean = every.iter().sum::<f64>() / every.len().max(1) as f64;
+    let typical = median(&mut every);
+    let slow = every[every.len() * 9 / 10];
+    println!(
+        "\nall words: average {mean:.2} s, typical {typical:.2} s, nine in ten within {slow:.2} s, {wrong} wrong, {lost} unlike hearing it all at once"
+    );
+    println!("stopped early {stops} times, and {splits} of them you went on");
 }
 
 fn shrink(sound: &[f32]) -> Vec<f32> {
@@ -295,7 +365,7 @@ fn pauses(engine: &Engine, sound: &[f32]) -> String {
     }
 }
 
-fn measure(engine: &Engine, sound: &[f32], played: &[f32]) -> [f64; 7] {
+fn measure(engine: &Engine, sound: &[f32], played: &[f32]) -> [f64; 8] {
     let (said, said_at) = engine.recognise(sound);
     let (heard, heard_at) = engine.recognise(&shrink(played));
     let same = matches(&said, &heard);
@@ -325,9 +395,39 @@ fn measure(engine: &Engine, sound: &[f32], played: &[f32]) -> [f64; 7] {
         last,
         gaps.iter().copied().fold(0.0, f64::max),
         gaps.iter().filter(|gap| **gap > 0.25).sum(),
+        pause_secs_the_speaker_did_not_make(
+            &same,
+            &said_at,
+            &heard_at,
+            &silences(sound, MIC_RATE),
+            &silences(played, RATE),
+        ),
         (said.len().max(heard.len()) - same.len()) as f64,
         median(&mut off),
     ]
+}
+
+fn pause_secs_the_speaker_did_not_make(
+    same: &[(usize, usize)],
+    said_at: &[f32],
+    heard_at: &[f32],
+    said: &[(f64, f64)],
+    played: &[(f64, f64)],
+) -> f64 {
+    let before = |starts: &[f32], at: f64| starts.iter().filter(|s| f64::from(**s) <= at).count();
+    let mut all = 0.0;
+    for &(at, length) in played.iter().filter(|(_, length)| *length > PAUSE) {
+        let heard = before(heard_at, at);
+        let Some(&(last_said, _)) = same.iter().rev().find(|(_, b)| *b < heard) else {
+            continue;
+        };
+        let words_said = last_said + 1;
+        let near =
+            |&&(at, _): &&(f64, f64)| before(said_at, at).abs_diff(words_said) <= WORDS_EITHER_SIDE;
+        let theirs = said.iter().filter(near).map(|(_, length)| *length);
+        all += (length - theirs.fold(0.0, f64::max)).max(0.0);
+    }
+    all
 }
 
 fn matches(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
