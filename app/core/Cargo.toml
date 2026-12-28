@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Everything in Chvox except the windows"
 
+[features]
+# Keeps a logbook of everything said, for finding out what went wrong. Never for a build that is given to others.
+logbook = []
+
 [dependencies]
 chvox-voice = { path = "../voice" }
 sherpa-onnx = "=1.13.8"

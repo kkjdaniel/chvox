@@ -13,6 +13,9 @@ edition.workspace = true
 license.workspace = true
 description = "Live voice changer: talk, and another voice says your words a moment later"
 
+[features]
+logbook = ["chvox-core/logbook"]
+
 [dependencies]
 chvox-core = { path = "core" }
 gpui = "=0.3.0"

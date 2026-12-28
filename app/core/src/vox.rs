@@ -1,7 +1,7 @@
 use crate::engine::{RATE, loudest, loudness};
 use crate::session::{Event, Step};
 use crate::voices::{VOICES, Voice};
-use crate::{models, settings, system};
+use crate::{logbook, models, settings, system};
 use libloading::Library;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
@@ -240,6 +240,7 @@ impl Vox {
     }
 
     fn hand_over(&self, sound: &[f32]) {
+        logbook::played(sound);
         if let Some(play) = &*self.output.lock().unwrap() {
             play(sound);
         }
@@ -264,6 +265,7 @@ fn seconds(text: &str) -> f64 {
 }
 
 fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver<Job>, vox: &Vox) {
+    logbook::about("Voice", voice.name);
     let mut level = Level {
         gain,
         wanted: 1.0,
@@ -282,6 +284,7 @@ fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver
             match engine.use_voice(chosen, 1, |_| ()) {
                 Ok(gain) => {
                     (voice, level.gain, state.gain_to_usual_level) = (chosen, gain, gain);
+                    logbook::about("Voice", voice.name);
                     *vox.ready.lock().unwrap() = chosen;
                 }
                 Err(trouble) => {
@@ -392,6 +395,7 @@ fn phrase(
         engine.begin()?;
     }
     engine.push(first, &look_ahead, false)?;
+    logbook::note("voice", || format!("begins a phrase with \"{first}\""));
     let (mut unsaid_phonemes, mut told_rate) = (estimated_phonemes(first), 0.0);
     let mut unvoiced_words = Some(first.to_string());
     let (mut spoke, mut goes) = (false, GOES);
@@ -414,10 +418,14 @@ fn phrase(
                 }
                 Ok(Job::End) | Err(TryRecvError::Disconnected) => {
                     *ended = true;
-                    engine.end(match (spoke, &unvoiced_words) {
+                    let rate = match (spoke, &unvoiced_words) {
                         (false, Some(words)) => syllables_per_sec_for_unbegun_phrase(words),
                         _ => syllables_per_sec(unsaid_phonemes),
-                    })?;
+                    };
+                    engine.end(rate)?;
+                    logbook::note("voice", || {
+                        format!("is told the end, and says the rest at {rate} syllables a second")
+                    });
                 }
                 Ok(Job::Sound(sound)) => own.extend(sound),
                 Ok(Job::Change | Job::PreparePhrase) => {}
@@ -440,6 +448,7 @@ fn phrase(
                 sound,
                 unsaid_phonemes: left,
             } => {
+                logbook::voice_goes_on();
                 let took = asked.elapsed().as_secs_f64();
                 state.slowest_frame_secs = took.max(state.slowest_frame_secs * 0.98);
                 unsaid_phonemes = left as f64;
@@ -458,6 +467,9 @@ fn phrase(
                     trailing_silence.push(sound);
                     continue;
                 }
+                if !spoke {
+                    logbook::note("voice", || "makes its first sound".into());
+                }
                 spoke = true;
                 for mut sound in trailing_silence.drain(..).chain([sound]) {
                     let length = Duration::from_secs_f64(sound.len() as f64 / RATE as f64);
@@ -467,8 +479,12 @@ fn phrase(
             }
             Made::AllSaid if *ended => {
                 let Some(words) = unvoiced_words.as_ref().filter(|_| goes > 0) else {
+                    logbook::note("voice", || "has said the phrase".into());
                     return Ok(());
                 };
+                logbook::note("voice", || {
+                    format!("made nothing but silence, so it says \"{words}\" again")
+                });
                 goes -= 1;
                 trailing_silence.clear();
                 engine.begin()?;
@@ -476,6 +492,7 @@ fn phrase(
                 engine.end(syllables_per_sec_for_unbegun_phrase(words))?;
             }
             Made::AllSaid => {
+                logbook::voice_waits(unsaid_phonemes);
                 unsaid_phonemes = 0.0;
                 std::thread::sleep(Duration::from_millis(5));
             }

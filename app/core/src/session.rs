@@ -5,7 +5,7 @@ use crate::models::Recogniser;
 use crate::recording::{Recording, Tap};
 use crate::streamer::{Piece, Streamer, least};
 use crate::voices::Voice;
-use crate::vox;
+use crate::{logbook, vox};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -226,6 +226,7 @@ fn run(
     vox::start(&setup.models, setup.voice, tell).map_err(Stop::Problem)?;
     let _ = events.send(Event::Loading(RECOGNITION));
     let engine = Arc::new(Engine::new(&setup.models, setup.recogniser).map_err(Stop::Problem)?);
+    logbook::about("Recognition", setup.recogniser.name);
 
     let mut before = Before::default();
     while !live.stop.load(Relaxed) {
@@ -306,7 +307,8 @@ fn use_devices(
         &devices.headset_name,
     ]
     .map(String::clone);
-    if let Some(notice) = before.notice(&names, &devices.absent) {
+    let about_devices = before.notice(&names, &devices.absent);
+    if let Some(notice) = about_devices.or_else(logbook::notice) {
         let _ = events.send(Event::Notice(notice));
     }
     *before = Before {
@@ -371,6 +373,7 @@ pub fn listen(
         if paused != before {
             if paused {
                 speaker.finish(&mut streamer);
+                logbook::end_entry();
                 since = Instant::now();
             }
             headset.beep(if paused { 330.0 } else { 660.0 });
@@ -386,6 +389,7 @@ pub fn listen(
         live.passing.store(false, Relaxed);
         streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
         let was = streamer.talking;
+        logbook::heard(&chunk, || streamer.talking || speaker.busy());
         let piece = streamer.feed(&chunk, next.is_some());
         let phrase_break = streamer.talking && piece.as_ref().is_some_and(|piece| piece.ended);
         if let Some(piece) = piece {
@@ -400,6 +404,7 @@ pub fn listen(
         }
     };
     speaker.finish(&mut streamer);
+    logbook::finish();
     live.talking.store(false, Relaxed);
     end
 }
@@ -429,6 +434,7 @@ impl Speaker {
     }
 
     fn say(&self, piece: Piece) {
+        logbook::given(&piece);
         if piece.text.is_empty() {
             if let Some(vox) = vox::get() {
                 vox.expect(&piece.next);
@@ -454,6 +460,7 @@ impl Speaker {
     }
 
     fn end(&self) {
+        logbook::note("given", || "the end of the phrase".into());
         if let Some(vox) = vox::get() {
             let _ = vox.end();
         }

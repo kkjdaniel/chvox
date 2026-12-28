@@ -2,6 +2,8 @@
 //! bench run LABEL light   the same with the light recogniser. The full one still does the measuring.
 //! bench show LABEL     measure saved recordings again
 //! bench words [light]  how long after you start a word the voice gets it, without waiting for the voice
+//! bench logbook [DIR]  what you said, what the voice got and what it said, for each entry of the logbook that a
+//!                      development build kept: the newest one, or the one in DIR
 //! bench session        start for real, but listening to the cable, and change devices on the way
 //! bench devices        find the sound devices and open the outputs, silently
 //! bench download DIR   fetch the models, showing progress
@@ -48,6 +50,8 @@ fn main() {
         ["show", label] => show(&engine(&models::FULL), label),
         ["words"] => words(&models::FULL),
         ["words", "light"] => words(&models::LIGHT),
+        ["logbook"] => logbook(None),
+        ["logbook", folder] => logbook(Some(Path::new(folder))),
         ["devices"] => devices(),
         ["session"] => session(),
         ["download", folder] => download(Path::new(folder)),
@@ -320,6 +324,79 @@ fn words(which: &'static Recogniser) {
         "\nall words: average {mean:.2} s, typical {typical:.2} s, nine in ten within {slow:.2} s, {wrong} wrong, {lost} unlike hearing it all at once"
     );
     println!("stopped early {stops} times, and {splits} of them you went on");
+}
+
+fn logbook(folder: Option<&Path>) {
+    const INDEX: &str = "logbook.txt";
+    let newest = || {
+        let root = chvox_core::logbook::root();
+        let kept = std::fs::read_dir(&root).unwrap_or_else(|e| panic!("{root:?}: {e}"));
+        let mut all: Vec<PathBuf> = kept.flatten().map(|folder| folder.path()).collect();
+        all.retain(|folder| folder.join(INDEX).is_file());
+        all.sort();
+        all.pop().expect("a development build has kept a logbook")
+    };
+    let folder = folder.map_or_else(newest, Path::to_path_buf);
+    let index = std::fs::read_to_string(folder.join(INDEX)).expect("the list of entries");
+    let judge = engine(&models::FULL);
+    println!("{}", folder.display());
+    for line in index.lines() {
+        let Some((entry, given)) = line.split_once(" s  ") else {
+            continue;
+        };
+        let number = entry.split_whitespace().next().unwrap_or_default();
+        let you = read(&folder.join(format!("{number} you.wav")), MIC_RATE);
+        let voice = shrink(&read(&folder.join(format!("{number} voice.wav")), RATE));
+        let (said, said_at) = judge.recognise(&you);
+        let (heard, heard_at) = judge.recognise(&voice);
+        let given: Vec<String> = given.split_whitespace().map(str::to_string).collect();
+        println!("\n{entry} s");
+        println!("  you said        \"{}\"", said.join(" "));
+        println!("  the voice got   \"{}\"", given.join(" "));
+        println!("  the voice said  \"{}\"", heard.join(" "));
+        let (unheard, made_up) = only_in_one(&said, &given);
+        let (left_out, added) = only_in_one(&given, &heard);
+        let differences = [
+            ("the voice never got", unheard),
+            ("the voice got, but you did not say", made_up),
+            ("the voice left out", left_out),
+            ("the voice added", added),
+        ];
+        for (what, words) in differences {
+            if !words.is_empty() {
+                println!("  ! {what}: {}", words.join(" "));
+            }
+        }
+        let notes =
+            std::fs::read_to_string(folder.join(format!("{number}.txt"))).unwrap_or_default();
+        for said_again in notes
+            .lines()
+            .filter(|line| line.contains("  voice  made nothing"))
+        {
+            println!("  ! at {}", said_again.trim());
+        }
+        let delay = |&(a, b): &(usize, usize)| f64::from(heard_at[b] - said_at[a]);
+        let mut delays: Vec<f64> = matches(&said, &heard).iter().map(delay).collect();
+        if let (Some(first), Some(last)) = (delays.first().copied(), delays.last().copied()) {
+            let typical = median(&mut delays);
+            println!(
+                "  behind you: first word {first:.2} s, typical {typical:.2} s, last {last:.2} s"
+            );
+        }
+    }
+}
+
+fn only_in_one(a: &[String], b: &[String]) -> (Vec<String>, Vec<String>) {
+    let same = matches(a, b);
+    let rest = |all: &[String], matched: Vec<usize>| -> Vec<String> {
+        let words = all.iter().enumerate();
+        let unmatched = words.filter(|(i, word)| !matched.contains(i) && !plain(word).is_empty());
+        unmatched.map(|(_, word)| word.clone()).collect()
+    };
+    (
+        rest(a, same.iter().map(|pair| pair.0).collect()),
+        rest(b, same.iter().map(|pair| pair.1).collect()),
+    )
 }
 
 fn shrink(sound: &[f32]) -> Vec<f32> {

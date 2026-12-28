@@ -3,6 +3,7 @@ pub mod clip;
 pub mod download;
 pub mod engine;
 pub mod keys;
+pub mod logbook;
 pub mod models;
 pub mod recording;
 pub mod session;

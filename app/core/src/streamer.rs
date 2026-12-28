@@ -1,4 +1,5 @@
 use crate::engine::{Engine, LOUDNESS, MIC_RATE, loudness};
+use crate::logbook;
 use crate::words::{is_sound, joined, plain};
 use std::sync::Arc;
 use std::time::Instant;
@@ -139,6 +140,7 @@ impl Streamer {
             self.told_look_ahead.clear();
             self.voice_mid_phrase = false;
             self.make_recognition_due();
+            logbook::talking_begins();
         }
         self.before.extend_from_slice(chunk);
         self.before
@@ -181,6 +183,7 @@ impl Streamer {
         let fresh = seconds(std::mem::take(&mut self.fresh));
         let start = Instant::now();
         let (now, starts) = self.engine.recognise(&self.audio);
+        logbook::recognised(&now);
         // Leaves a slow computer time for other things.
         self.every =
             (1.5 * start.elapsed().as_secs_f64()).clamp(self.engine.recognise_every_secs, EVERY);

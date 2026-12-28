@@ -1272,6 +1272,7 @@ pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + '
     load_fonts(cx);
     // Not before everything else that happens at the end, as this may end the program right here.
     cx.on_app_quit(|_| async {
+        chvox_core::logbook::finish();
         update::swap();
         system::leave();
     })
