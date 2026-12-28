@@ -2,6 +2,7 @@ use crate::audio::{Choice, Devices, Missing, Player};
 use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
 use crate::keys::Pause;
 use crate::models::Recogniser;
+use crate::recording::{Recording, Tap};
 use crate::streamer::{Piece, Streamer, least};
 use crate::voices::Voice;
 use crate::vox;
@@ -53,7 +54,7 @@ pub enum Stop {
 pub const COLUMN: f32 = CHUNK as f32 / MIC_RATE as f32;
 const COLUMNS: usize = 80;
 
-const LAST_WORDS: Duration = Duration::from_secs(4);
+pub const LAST_WORDS: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 struct Columns {
@@ -72,6 +73,7 @@ pub struct Live {
     shared: AtomicBool,
     voice: Arc<Player>,
     headset: Arc<Player>,
+    original: Arc<Tap>,
     choice: Mutex<Choice>,
     reopen: AtomicBool,
     stop: AtomicBool,
@@ -113,6 +115,17 @@ impl Live {
 
     pub fn hush(&self) {
         self.headset.lay_over(&[]);
+    }
+
+    /// Records what others hear from now on, and your original voice too if wanted.
+    pub fn record(self: &Arc<Self>, folder: PathBuf, original: bool) -> Recording {
+        let (live, own) = (self.clone(), original.then(|| self.original.clone()));
+        Recording::start(folder, self.voice.tap.clone(), own, move || live.busy())
+    }
+
+    /// Whether something you said is still on its way to the others.
+    fn busy(&self) -> bool {
+        self.talking.load(Relaxed) || unsaid(&self.voice)
     }
 
     pub fn use_devices(&self, choice: Choice) {
@@ -262,7 +275,8 @@ fn use_devices(
     live.passes.store(devices.takes_your_voice(), Relaxed);
     let (paused, state) = (pause.clone(), live.clone());
     let direct = move || paused.on() && state.passing.load(Relaxed);
-    let mic_opened = devices.listen(cable.clone(), direct, hear, lost);
+    let original = live.original.clone();
+    let mic_opened = devices.listen(cable.clone(), direct, original, hear, lost);
     let _mic = mic_opened.map_err(Stop::Problem)?;
     let _ = events.send(Event::Ready);
     let names = [
@@ -435,8 +449,12 @@ impl Speaker {
     }
 
     fn busy(&self) -> bool {
-        self.cable.seconds() > 0.0 || vox::get().is_some_and(|vox| vox.speaking())
+        unsaid(&self.cable)
     }
+}
+
+fn unsaid(cable: &Player) -> bool {
+    cable.seconds() > 0.0 || vox::get().is_some_and(|vox| vox.speaking())
 }
 
 #[cfg(test)]

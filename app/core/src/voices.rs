@@ -6,6 +6,7 @@
 use crate::clip::LENGTH;
 use crate::engine::RATE;
 use crate::settings;
+use crate::wav::{self, HEADER, header};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -71,7 +72,6 @@ pub static VOICES: &[Voice] = &[
 /// How the ids begin of voices that people added themselves.
 const OWN: &str = "own-";
 const COLOURS: [u32; 6] = [0xff9b7a, 0xc6e36b, 0x9fb4ff, 0xf0a6e4, 0x86dcc0, 0xe6bf8b];
-const HEADER: usize = 44;
 
 /// They are never given back to the system, as the rest of the app holds on to voices for good. Each is half
 /// a megabyte.
@@ -151,7 +151,7 @@ fn load_one(path: &Path) -> Option<&'static Voice> {
     let name = about["name"].as_str()?.to_string();
     let colour = about["colour"].as_u64().and_then(|c| c.try_into().ok());
     let wav = fs::read(path.with_extension("wav")).ok()?;
-    let fits = wav.len() == HEADER + LENGTH * 2 && wav[..HEADER] == header(LENGTH);
+    let fits = wav.len() == HEADER + LENGTH * 2 && wav[..HEADER] == header(LENGTH, RATE);
     fits.then(|| Voice::own(id.into(), name, colour.unwrap_or(COLOURS[0]), wav))
 }
 
@@ -172,10 +172,8 @@ fn save(
     let next = COLOURS[others.len() % COLOURS.len()];
     let colour = COLOURS.iter().find(unused).copied().unwrap_or(next);
 
-    let mut wav = header(sound.len()).to_vec();
-    for v in sound {
-        wav.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
-    }
+    let mut wav = header(sound.len(), RATE).to_vec();
+    wav.extend(wav::samples(sound));
     fs::create_dir_all(folder)?;
     // The name comes last, as a recording without one is left alone.
     fs::write(folder.join(format!("{id}.wav")), &wav)?;
@@ -192,29 +190,6 @@ fn delete(folder: &Path, voice: &Voice) -> std::io::Result<()> {
         }
     }
     Ok(())
-}
-
-/// The start of a WAV file with this many samples, in the format of all the recordings.
-fn header(samples: usize) -> [u8; HEADER] {
-    let (rate, size) = (RATE as u32, samples as u32 * 2);
-    let mut header = [0; HEADER];
-    let parts: [&[u8]; 9] = [
-        b"RIFF",
-        &(size + 36).to_le_bytes(),
-        b"WAVEfmt \x10\0\0\0",
-        b"\x01\0\x01\0", // PCM, mono
-        &rate.to_le_bytes(),
-        &(rate * 2).to_le_bytes(),
-        b"\x02\0\x10\0", // bytes and bits of a sample
-        b"data",
-        &size.to_le_bytes(),
-    ];
-    let all = parts.into_iter().flatten();
-    header
-        .iter_mut()
-        .zip(all)
-        .for_each(|(to, from)| *to = *from);
-    header
 }
 
 fn read(wav: &[u8]) -> Vec<f32> {

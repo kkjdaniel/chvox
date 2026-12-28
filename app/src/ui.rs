@@ -4,19 +4,22 @@ use crate::face::face;
 use crate::keys::Pause;
 use crate::models::{self, RECOGNISERS, Recogniser};
 use crate::motion::{Clock, Spring, faint, mix};
+use crate::recording::Recording;
 use crate::session::{COLUMN, Event, Live, Session, Setup, Step, Stop};
 use crate::settings::Settings;
 use crate::settings_view::{self, SettingsView};
 use crate::strip::{Colours, Picture, height, strip};
 use crate::system::{self, NO_CABLE};
-use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb};
+use crate::theme::{
+    BACK, DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb,
+};
 use crate::update::{self, Release};
 use crate::voices::{self, VOICES, Voice};
 use crate::voices_view::{self, VoicesView};
 use crate::vox::{self, Vox};
 use crate::widgets::{
-    DOWN, GEAR, MIC, MUTED, PAUSE, SPEAKER, Slid, Slider, button, frame, icon, link, open_window,
-    percent, pressable, spinner, tab_key, title_button, volume_slider,
+    DOWN, GEAR, MIC, MUTED, PAUSE, RECORD, SPEAKER, STOP, Slid, Slider, button, frame, icon, link,
+    open_window, percent, pressable, spinner, tab_key, title_button, volume_slider,
 };
 use gpui::{
     AnyElement, AnyWindowHandle, AppContext, Application, ClipboardItem, Context, Div, Entity,
@@ -29,11 +32,12 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const SIZE: (f32, f32) = (560.0, 284.0);
+const SIZE: (f32, f32) = (600.0, 284.0);
 const STRIP: f32 = 164.0;
 const BAND: f32 = 72.0;
 const FACE: f32 = 128.0;
-const PROBLEM: Duration = Duration::from_secs(8);
+/// How long a problem is shown, or that a recording was saved.
+const NEWS: Duration = Duration::from_secs(8);
 pub const LOOK: Duration = Duration::from_secs(2);
 
 const CREDIT: &str = "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), \
@@ -72,6 +76,14 @@ pub enum Update {
     Ready,
 }
 
+/// What became of a recording.
+pub struct Ended {
+    pub text: String,
+    pub file: Option<PathBuf>,
+    /// If it was cut short, it is shown until someone has seen it.
+    pub until: Option<Instant>,
+}
+
 pub struct App {
     pub stage: Stage,
     pub update: Update,
@@ -88,6 +100,10 @@ pub struct App {
     session: Option<Session>,
     news: Option<Receiver<Event>>,
     problem: Option<(String, Instant)>,
+    pub recording: Option<Recording>,
+    /// The seconds of it that are shown.
+    recorded: u64,
+    pub ended: Option<Ended>,
     began: Instant,
     step_began: Instant,
     loaded: Spring,
@@ -163,6 +179,12 @@ impl App {
                 cx.background_executor().timer(wait).await;
             }
         });
+        // Saves it before the program ends.
+        cx.on_app_quit(|app, _| {
+            app.recording = None;
+            async {}
+        })
+        .detach();
         let settings = Settings::load();
         let volume = cx.new(|_| volume_slider(settings.volume));
         cx.subscribe(&volume, |app, _, slid, cx| match slid {
@@ -190,6 +212,9 @@ impl App {
             session: None,
             news: None,
             problem: None,
+            recording: None,
+            recorded: 0,
+            ended: None,
             began: Instant::now(),
             step_began: Instant::now(),
             loaded: Spring::at(0.0),
@@ -238,6 +263,17 @@ impl App {
     }
 
     fn end(&mut self) {
+        if let Some(result) = self.recording.take().and_then(Recording::finish) {
+            let (text, file) = match result {
+                Ok(path) => ("Recording ended early and was saved.".into(), Some(path)),
+                Err(problem) => (problem, None),
+            };
+            self.ended = Some(Ended {
+                text,
+                file,
+                until: None,
+            });
+        }
         (self.session, self.live, self.news) = (None, None, None);
         (self.playing, self.problem) = (None, None);
     }
@@ -297,7 +333,7 @@ impl App {
             return false;
         };
         if recogniser.ready(&self.models) {
-            if self.speaking() {
+            if self.speaking() || self.recording.is_some() {
                 return false;
             }
             self.change_to(recogniser);
@@ -424,8 +460,11 @@ impl App {
     }
 
     fn tick(&mut self) -> bool {
-        let mut changed =
-            self.catch_up() | self.follow_update() | self.follow_recogniser() | self.follow_voice();
+        let mut changed = self.catch_up()
+            | self.follow_update()
+            | self.follow_recogniser()
+            | self.follow_voice()
+            | self.follow_recording();
         self.time_download();
         if let Stage::Downloading(download) = &self.stage {
             let result = download.result.lock().unwrap().take();
@@ -435,9 +474,14 @@ impl App {
                 None => {}
             }
         }
-        let old = |(_, when): &(String, Instant)| when.elapsed() > PROBLEM;
+        let old = |(_, when): &(String, Instant)| when.elapsed() > NEWS;
         if self.problem.as_ref().is_some_and(old) {
             self.problem = None;
+            changed = true;
+        }
+        let until = self.ended.as_ref().and_then(|ended| ended.until);
+        if until.is_some_and(|until| Instant::now() > until) {
+            self.ended = None;
             changed = true;
         }
         let moving = self.lively();
@@ -476,6 +520,40 @@ impl App {
                 let now = download.done.load(Relaxed) * 100 / release.size.max(1);
                 return std::mem::replace(percent, now) != now;
             }
+        }
+        true
+    }
+
+    /// Starts a recording, or ends the one under way.
+    fn record(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        if let Some(recording) = &self.recording {
+            return recording.stop();
+        }
+        let Some(live) = &self.live else { return };
+        let folder = self.settings.recordings_folder();
+        self.recording = Some(live.record(folder, self.settings.original));
+        (self.recorded, self.ended, self.problem) = (0, None, None);
+    }
+
+    fn follow_recording(&mut self) -> bool {
+        let Some(recording) = &mut self.recording else {
+            return false;
+        };
+        let Some(result) = recording.result() else {
+            let now = recording.length().as_secs();
+            return std::mem::replace(&mut self.recorded, now) != now;
+        };
+        self.recording = None;
+        match result {
+            Ok(path) => {
+                self.ended = Some(Ended {
+                    text: "Recording saved.".into(),
+                    file: Some(path),
+                    until: Some(Instant::now() + NEWS),
+                });
+            }
+            Err(problem) => self.warn(problem),
         }
         true
     }
@@ -760,6 +838,24 @@ impl App {
                 .text_color(rgb(WARN))
                 .child(problem.clone())
         });
+        let ended = self.ended_recording(cx).filter(|_| problem.is_none());
+        let recorded = self.recording.as_ref().map(|recording| {
+            let text = match recording.stopping() {
+                true => "Saving".into(),
+                false => clock(self.recorded),
+            };
+            div()
+                .absolute()
+                .left(px(16.))
+                .top(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(7.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(div().size(px(8.)).rounded_full().bg(rgb(RED)))
+                .child(text)
+        });
         div()
             .relative()
             .flex_none()
@@ -768,6 +864,34 @@ impl App {
             .child(self.sound())
             .child(disc)
             .children(problem)
+            .children(ended.map(|ended| {
+                let row = div().absolute().left(px(16.)).right(px(16.));
+                row.bottom(px(4.)).flex().child(ended)
+            }))
+            .children(recorded)
+    }
+
+    fn ended_recording(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let ended = self.ended.as_ref()?;
+        let show = ended.file.clone().map(|file| {
+            link("show", system::SHOW_FILE).on_click(cx.listener(move |app, _, _, cx| {
+                cx.reveal_path(&file);
+                app.ended = None;
+                cx.notify();
+            }))
+        });
+        let colour = if show.is_some() { TEXT } else { WARN };
+        let text = div().min_w_0().truncate().text_color(rgb(colour));
+        Some(
+            div()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .text_size(px(13.))
+                .child(text.child(ended.text.clone()))
+                .children(show),
+        )
     }
 
     fn running(&self, cx: &mut Context<Self>) -> Div {
@@ -805,14 +929,29 @@ impl App {
                 false => icon(DOWN, 16.).into_any_element(),
             })
             .on_click(cx.listener(|app, _, _, cx| app.open_voices(cx)));
-        let gear = pressable("settings")
-            .flex_none()
-            .size(px(44.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(rgb(PANEL))
+        let round = |id: &'static str| {
+            pressable(id)
+                .flex_none()
+                .size(px(44.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(rgb(PANEL))
+        };
+        let stopping = self.recording.as_ref().map(Recording::stopping);
+        let record = match stopping {
+            None => round("record")
+                .hover(|s| s.bg(rgb(HOVER)))
+                .child(icon(RECORD, 24.).text_color(rgb(RED))),
+            Some(false) => round("record")
+                .bg(rgb(RED))
+                .hover(|s| s.opacity(0.8))
+                .child(icon(STOP, 20.).text_color(rgb(WHITE))),
+            Some(true) => round("record").child(spinner("saving", 20.)),
+        };
+        let record = record.on_click(cx.listener(|app, _, _, cx| app.record(cx)));
+        let gear = round("settings")
             .hover(|s| s.bg(rgb(HOVER)))
             .child(icon(GEAR, 24.))
             .on_click(cx.listener(|app, _, _, cx| app.open_settings(cx)));
@@ -822,7 +961,14 @@ impl App {
             .gap(px(16.))
             .p(px(16.))
             .child(volume)
-            .child(div().flex().gap(px(10.)).child(voice).child(gear));
+            .child(
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .child(voice)
+                    .child(record)
+                    .child(gear),
+            );
         div()
             .flex_1()
             .flex()
@@ -993,7 +1139,7 @@ impl App {
                 let about = NO_CABLE.about;
                 page(
                     NO_CABLE.title,
-                    &format!("{about} Or choose another output in Settings."),
+                    &format!("{about} To use another output or only record, open Settings."),
                     news,
                     vec![
                         get.into_any_element(),
@@ -1048,7 +1194,21 @@ impl Render for App {
         }
         let body = match self.stage {
             Stage::Running => self.running(cx).into_any_element(),
-            _ => self.step(cx),
+            _ => div()
+                .relative()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .child(self.step(cx))
+                .children(self.ended_recording(cx).map(|ended| {
+                    let row = div().absolute().left(px(16.)).right(px(16.));
+                    let pill = ended.h(px(32.)).px(px(16.)).rounded(px(16.)).bg(rgb(BACK));
+                    row.top(px((BAND - 32.0) / 2.0))
+                        .flex()
+                        .justify_center()
+                        .child(pill)
+                }))
+                .into_any_element(),
         };
         frame("Chvox")
             .on_key_down(tab_key)
@@ -1072,6 +1232,14 @@ fn time_left(seconds: u64) -> String {
     }
 }
 
+fn clock(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    match hours {
+        0 => format!("{minutes}:{seconds:02}"),
+        _ => format!("{hours}:{minutes:02}:{seconds:02}"),
+    }
+}
+
 pub fn application() -> Application {
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
     app.with_assets(crate::widgets::Pictures)
@@ -1079,10 +1247,10 @@ pub fn application() -> Application {
 
 pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + 'static) {
     load_fonts(cx);
-    cx.on_app_quit(|_| {
+    // Not before everything else that happens at the end, as this may end the program right here.
+    cx.on_app_quit(|_| async {
         update::swap();
         system::leave();
-        async {}
     })
     .detach();
     open_window(cx, "Chvox", SIZE, |window, cx| {
@@ -1119,7 +1287,7 @@ pub fn open_part(
 
 #[cfg(test)]
 mod tests {
-    use super::time_left;
+    use super::{clock, time_left};
 
     #[test]
     fn time_left_reads_naturally() {
@@ -1128,5 +1296,11 @@ mod tests {
         assert_eq!(time_left(60), ", about a minute left");
         assert_eq!(time_left(91), ", about 2 minutes left");
         assert_eq!(time_left(600), ", about 10 minutes left");
+    }
+
+    #[test]
+    fn the_length_of_a_recording_reads_like_a_clock() {
+        let read = [0, 9, 724, 3600, 36_610].map(clock);
+        assert_eq!(read, ["0:00", "0:09", "12:04", "1:00:00", "10:10:10"]);
     }
 }

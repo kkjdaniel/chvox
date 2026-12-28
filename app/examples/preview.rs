@@ -1,10 +1,10 @@
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
-//! interrupted changing unplugged
+//! interrupted changing unplugged recording saved
 use chvox::audio::{Lists, Picked};
 use chvox::models::{FULL, LIGHT};
 use chvox::session::{Event, Live, Step};
-use chvox::ui::{App, Download, Stage, Update, application, open, open_part};
+use chvox::ui::{App, Download, Ended, Stage, Update, application, open, open_part};
 use chvox::update::Release;
 use chvox::voices::VOICES;
 use std::sync::Arc;
@@ -87,6 +87,18 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
     }
     let live = Arc::new(Live::default());
     app.live = Some(live.clone());
+    let folder = std::env::temp_dir().join("chvox-preview");
+    if screen == "recording" {
+        app.recording = Some(live.record(folder.clone(), true));
+    }
+    if screen == "saved" {
+        app.ended = Some(Ended {
+            text: "Recording saved.".into(),
+            file: Some(folder.join("Chvox.wav")),
+            until: None,
+        });
+    }
+    app.settings.recordings = Some(folder);
     let quiet = screen == "quiet";
     std::thread::spawn(move || talk(&live, quiet));
     if screen == "playing" {

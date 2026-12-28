@@ -20,7 +20,7 @@ Most voice changers alter the voice you have. Chvox speaks your words in a compl
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/images/window-dark.png">
-    <img src=".github/images/window-light.png" alt="The Chvox window: your voice flows in from the left, and the new one flows out to the right" width="560">
+    <img src=".github/images/window-light.png" alt="The Chvox window: your voice flows in from the left, and the new one flows out to the right" width="600">
   </picture>
 </p>
 
@@ -28,13 +28,14 @@ Most voice changers alter the voice you have. Chvox speaks your words in a compl
 
 Chvox is speech to speech: you talk, and the AI says your words in your new voice, a moment behind you. It starts before you have finished your sentence and gets quieter or louder as you do. When you laugh, people hear your own laugh.
 
-- Your voice is changed on your own computer. No third party processes it, and no recordings are kept
+- Your voice is changed on your own computer. No third party processes it, and nothing is recorded unless you press record
 - Works offline once the AI models have downloaded
 - Free to use, with no subscription, no paid upgrades and no account
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
 - Custom voices: add your own from a clear recording of at least 5 seconds, which stays on your computer
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
 - Press pause and people hear your normal voice
+- Record your new voice, and your original one beside it if you like, to a folder you choose
 - Adjustable microphone sensitivity, to keep out people talking in the background
 - Updates install in one click
 
@@ -43,7 +44,7 @@ Chvox is speech to speech: you talk, and the AI says your words in your new voic
 - Windows, 64-bit Linux, or a Mac with Apple silicon and macOS 13.3 or newer
 - About 2 GB of free graphics memory, and 1 to 1.5 GB of disk space for the AI models
 - English speech, as that is the only language it understands
-- On Windows and Mac, a free virtual cable ([how to set it up](https://chvox.app/#setup))
+- On Windows and Mac, a free virtual cable ([how to set it up](https://chvox.app/#setup)), unless you only want to record
 
 Found a problem or have an idea? [Tell us](../../issues).
 

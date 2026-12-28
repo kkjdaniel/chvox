@@ -1,4 +1,5 @@
 use crate::engine::{CHUNK, MIC_RATE, RATE};
+use crate::recording::{self, Tap};
 use crate::system;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, DeviceType, ErrorKind, FromSample, Host, SampleFormat, SizedSample, Stream};
@@ -6,8 +7,9 @@ use cpal::{InterfaceType, StreamConfig};
 use sherpa_onnx::LinearResampler;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub struct Player {
     waiting: Mutex<VecDeque<f32>>,
@@ -16,6 +18,8 @@ pub struct Player {
     volume: AtomicU32,
     gain: AtomicU32,
     direct: Mutex<Direct>,
+    /// Where everything it plays can be recorded.
+    pub tap: Arc<Tap>,
 }
 
 impl Default for Player {
@@ -28,6 +32,7 @@ impl Default for Player {
             volume: full(),
             gain: full(),
             direct: Mutex::default(),
+            tap: Arc::default(),
         }
     }
 }
@@ -193,6 +198,22 @@ pub struct Picked {
     pub name: String,
 }
 
+const NOBODY: &str = "none";
+
+impl Picked {
+    /// An output that nobody hears, for people who only want to record.
+    pub fn nobody() -> Self {
+        Self {
+            id: NOBODY.into(),
+            name: "None (recording only)".into(),
+        }
+    }
+
+    pub fn is_nobody(&self) -> bool {
+        self.id == NOBODY
+    }
+}
+
 /// The devices to use; None means whatever suits best.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Choice {
@@ -275,7 +296,8 @@ fn sounds_loud(name: &str) -> bool {
 
 pub struct Devices {
     mic: Device,
-    cable: Device,
+    /// None if nobody is to hear the voice.
+    cable: Option<Device>,
     headset: Device,
     pub mic_name: String,
     pub cable_name: String,
@@ -325,15 +347,21 @@ impl Devices {
                 .ok_or_else(|| Missing::Other(format!("No {kind} was found.")))
         };
 
-        let cable = wanted(&choice.cable, &outputs)
-            .or_else(|| {
-                let called = |start: &&str| outputs.iter().find(|d| name(d).starts_with(*start));
-                system::CABLES.iter().find_map(called).cloned()
-            })
-            .ok_or_else(|| {
-                let device = choice.cable.as_ref().filter(|pick| !is_cable(&pick.name));
-                Missing::Cable(device.map(|pick| pick.name.clone()))
-            })?;
+        let cable = match &choice.cable {
+            Some(pick) if pick.is_nobody() => None,
+            pick => Some(
+                wanted(pick, &outputs)
+                    .or_else(|| {
+                        let called =
+                            |start: &&str| outputs.iter().find(|d| name(d).starts_with(*start));
+                        system::CABLES.iter().find_map(called).cloned()
+                    })
+                    .ok_or_else(|| {
+                        let device = pick.as_ref().filter(|pick| !is_cable(&pick.name));
+                        Missing::Cable(device.map(|pick| pick.name.clone()))
+                    })?,
+            ),
+        };
         let mic = match wanted(&choice.mic, &mics) {
             Some(mic) => mic,
             None => suitable(usual_mic, &mics, "microphone")?,
@@ -344,7 +372,7 @@ impl Devices {
         };
         Ok(Self {
             mic_name: name(&mic),
-            cable_name: name(&cable),
+            cable_name: cable.as_ref().map(name).unwrap_or_default(),
             headset_name: name(&headset),
             mic,
             cable,
@@ -354,19 +382,27 @@ impl Devices {
     }
 
     pub fn shared_output(&self) -> bool {
-        matches!((self.cable.id(), self.headset.id()), (Ok(a), Ok(b)) if a == b)
+        let cable = self.cable.as_ref().map(Device::id);
+        matches!((cable, self.headset.id()), (Some(Ok(a)), Ok(b)) if a == b)
     }
 
     pub fn takes_your_voice(&self) -> bool {
-        !is_loudspeaker(&self.cable)
+        self.cable
+            .as_ref()
+            .is_some_and(|cable| !is_loudspeaker(cable))
     }
 
     pub fn play_to_cable(
         &self,
         player: Arc<Player>,
         lost: Sender<String>,
-    ) -> Result<Stream, String> {
-        play(&self.cable, player, lost)
+    ) -> Result<Playing, String> {
+        let Some(cable) = &self.cable else {
+            let playing = play_to_nobody(player).ok_or("The voice could not be converted.")?;
+            return Ok(Playing::ToNobody(playing));
+        };
+        play(cable, player, lost)
+            .map(Playing::ToDevice)
             .map_err(|e| format!("{} could not be opened: {e}", self.cable_name))
     }
 
@@ -380,11 +416,13 @@ impl Devices {
     }
 
     /// Hands over the microphone as chunks of the size and rate the speech detector wants, as they come.
-    /// While `direct` says so, it also goes straight to `output`, which has to be open already.
+    /// While `direct` says so, it also goes straight to `output`, which has to be open already. `tap` gets it
+    /// just as the microphone gives it.
     pub fn listen(
         &self,
         output: Arc<Player>,
         direct: impl Fn() -> bool + Send + 'static,
+        tap: Arc<Tap>,
         hear: impl FnMut(Vec<f32>) + Send + 'static,
         lost: Sender<String>,
     ) -> Result<Stream, String> {
@@ -396,9 +434,9 @@ impl Devices {
         let config = supported.config();
         let shortcut = Shortcut::new(output, config.sample_rate as usize, direct);
         let stream = match supported.sample_format() {
-            SampleFormat::F32 => record::<f32>(&self.mic, config, shortcut, hear, lost),
-            SampleFormat::I16 => record::<i16>(&self.mic, config, shortcut, hear, lost),
-            SampleFormat::I32 => record::<i32>(&self.mic, config, shortcut, hear, lost),
+            SampleFormat::F32 => record::<f32>(&self.mic, config, shortcut, tap, hear, lost),
+            SampleFormat::I16 => record::<i16>(&self.mic, config, shortcut, tap, hear, lost),
+            SampleFormat::I32 => record::<i32>(&self.mic, config, shortcut, tap, hear, lost),
             other => {
                 return Err(format!(
                     "{} uses an unsupported format ({other}).",
@@ -440,10 +478,39 @@ fn play(device: &Device, player: Arc<Player>, lost: Sender<String>) -> Result<St
     Ok(stream)
 }
 
+/// Goes on until it is dropped.
+pub enum Playing {
+    ToDevice(Stream),
+    ToNobody(Sender<()>),
+}
+
+/// Takes the voice as fast as a device would, but only for whoever records it.
+fn play_to_nobody(player: Arc<Player>) -> Option<Sender<()>> {
+    const PART: Duration = Duration::from_millis(10);
+    let mut feed = Feed::new(player, recording::RATE)?;
+    let (playing, dropped) = channel();
+    std::thread::spawn(move || {
+        let mut part = [0.0; recording::RATE / 100];
+        let mut next = Instant::now() + PART;
+        let wait =
+            |next: Instant| dropped.recv_timeout(next.saturating_duration_since(Instant::now()));
+        while wait(next) == Err(RecvTimeoutError::Timeout) {
+            feed.fill(&mut part, 1);
+            next += PART;
+            // The computer was asleep, or too busy. There is no use in hurrying after that.
+            if next.elapsed() > PART * 10 {
+                next = Instant::now();
+            }
+        }
+    });
+    Some(playing)
+}
+
 fn record<T>(
     device: &Device,
     config: StreamConfig,
     mut shortcut: Shortcut<impl Fn() -> bool + Send + 'static>,
+    tap: Arc<Tap>,
     mut hear: impl FnMut(Vec<f32>) + Send + 'static,
     lost: Sender<String>,
 ) -> Result<Stream, cpal::Error>
@@ -456,6 +523,7 @@ where
     let slice = move |data: &[T], _: &_| {
         let sound = mixer.mix(data.iter().map(|v| f32::from_sample_(*v)));
         shortcut.pass(&sound);
+        tap.pass(config.sample_rate as usize, sound.iter().copied());
         slicer.add(&sound, &mut hear);
     };
     let stream = device.build_input_stream(config, slice, report(lost), None)?;
@@ -465,6 +533,7 @@ where
 
 struct Feed {
     player: Arc<Player>,
+    rate: usize,
     resampler: Option<LinearResampler>,
     ready: VecDeque<f32>,
 }
@@ -482,6 +551,7 @@ impl Feed {
         };
         Some(Self {
             player,
+            rate,
             resampler,
             ready: VecDeque::new(),
         })
@@ -490,6 +560,8 @@ impl Feed {
     fn fill(&mut self, out: &mut [f32], channels: usize) {
         self.fill_voice(out, channels);
         self.player.fill_direct(out, channels);
+        let heard = out.iter().step_by(channels).copied();
+        self.player.tap.pass(self.rate, heard);
     }
 
     fn fill_voice(&mut self, out: &mut [f32], channels: usize) {
@@ -571,6 +643,7 @@ impl Slicer {
 mod tests {
     use super::*;
     use crate::engine::loudest;
+    use crate::recording::Recording;
 
     #[test]
     fn player_plays_in_order_then_silence() {
@@ -642,6 +715,38 @@ mod tests {
                 assert!((v - tone).abs() < 0.01, "{rate}: {v} and not {tone} at {i}");
             }
         }
+    }
+
+    #[test]
+    fn a_voice_that_nobody_hears_still_takes_its_time() {
+        let player = Arc::new(Player::default());
+        player.add(&[0.5; RATE * 5]);
+        let playing = play_to_nobody(player.clone()).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        let left = player.seconds();
+        assert!(left > 3.0 && left < 4.95, "{left}");
+        assert!(player.take_peak() > 0.4);
+        drop(playing);
+        std::thread::sleep(Duration::from_millis(100));
+        let left = player.seconds();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(player.seconds(), left, "it went on");
+    }
+
+    #[test]
+    fn recording_changes_nothing_that_is_heard() {
+        let folder = std::env::temp_dir().join(format!("chvox-heard-{}", std::process::id()));
+        let play = |recorded: bool| {
+            let player = Arc::new(Player::default());
+            player.add(&[0.5; RATE]);
+            let start = || Recording::start(folder.clone(), player.tap.clone(), None, || false);
+            let recording = recorded.then(start);
+            let heard = passed(&player, 44100, 50, |block| block > 20);
+            drop(recording);
+            heard
+        };
+        assert_eq!(play(false), play(true));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     fn passed(

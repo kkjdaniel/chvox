@@ -37,6 +37,10 @@ pub struct Settings {
     /// How quiet a sound still counts as you talking, from 0 to 1. At 1 any does.
     pub sensitivity: f32,
     pub devices: Choice,
+    /// Where recordings go, if not the usual folder.
+    pub recordings: Option<PathBuf>,
+    /// Whether your original voice is recorded too.
+    pub original: bool,
     pub voice: &'static Voice,
     pub recogniser: &'static Recogniser,
     pub next: Option<&'static Recogniser>,
@@ -46,6 +50,23 @@ impl Settings {
     pub fn load() -> Self {
         let text = fs::read_to_string(folder().join("settings.json")).unwrap_or_default();
         Self::from_json(&serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    pub fn recordings_folder(&self) -> PathBuf {
+        let usual = || {
+            let music = dirs::audio_dir().or_else(dirs::home_dir);
+            music.unwrap_or_else(std::env::temp_dir).join("Chvox")
+        };
+        self.recordings.clone().unwrap_or_else(usual)
+    }
+
+    /// The folder of recordings as people know it, which leaves out where their own files begin.
+    pub fn recordings_name(&self) -> String {
+        let folder = self.recordings_folder();
+        let home = dirs::home_dir().unwrap_or_default();
+        let inside = folder.strip_prefix(home).ok();
+        let shown = inside.filter(|path| !path.as_os_str().is_empty());
+        shown.unwrap_or(&folder).display().to_string()
     }
 
     pub fn save(&self) {
@@ -61,21 +82,23 @@ impl Settings {
                 name: text("name")?,
             })
         };
-        let number = |which: &str, most: f64| {
+        let number = |which: &str, usual: f32, most: f64| {
             saved[which]
                 .as_f64()
-                .map_or(1.0, |v| v.clamp(0.0, most) as f32)
+                .map_or(usual, |v| v.clamp(0.0, most) as f32)
         };
         Self {
             hear: saved["hear"].as_bool().unwrap_or(true),
-            volume: number("volume", 2.0),
-            feedback: number("feedback", 2.0),
-            sensitivity: number("sensitivity", 1.0),
+            volume: number("volume", 1.0, 2.0),
+            feedback: number("feedback", 1.0, 2.0),
+            sensitivity: number("sensitivity", 0.8, 1.0),
             devices: Choice {
                 mic: device("mic"),
                 cable: device("cable"),
                 headset: device("headset"),
             },
+            recordings: saved["recordings"].as_str().map(PathBuf::from),
+            original: saved["original"].as_bool().unwrap_or(false),
             voice: voices::find(saved["voice"].as_str().unwrap_or_default()),
             recogniser: models::find(saved["recogniser"].as_str(), &models::folder()),
             next: models::known(saved["next"].as_str()),
@@ -95,6 +118,8 @@ impl Settings {
             "mic": device(&self.devices.mic),
             "cable": device(&self.devices.cable),
             "headset": device(&self.devices.headset),
+            "recordings": self.recordings.as_ref().map(|folder| folder.to_string_lossy()),
+            "original": self.original,
             "voice": self.voice.id,
             "recogniser": self.recogniser.id,
             "next": self.next.map(|next| next.id),
@@ -118,7 +143,13 @@ mod tests {
     fn settings_survive_being_saved() {
         let mut settings = Settings::from_json(&Value::Null);
         assert!(settings.hear && settings.voice.id == voices::VOICES[0].id);
-        assert_eq!((settings.sensitivity, settings.next), (1.0, None));
+        assert_eq!((settings.sensitivity, settings.next), (0.8, None));
+        assert!(!settings.original && settings.recordings_folder().ends_with("Chvox"));
+        let home = dirs::home_dir().unwrap();
+        settings.recordings = Some(home.join("Game night"));
+        assert_eq!(settings.recordings_name(), "Game night");
+        settings.recordings = Some(home.clone());
+        assert_eq!(settings.recordings_name(), home.display().to_string());
         settings.hear = false;
         (settings.volume, settings.sensitivity) = (0.5, 0.25);
         for recogniser in models::RECOGNISERS {
@@ -126,6 +157,7 @@ mod tests {
             assert_eq!(Settings::from_json(&settings.to_json()), settings);
         }
         let name = "Desk microphone".to_string();
+        (settings.recordings, settings.original) = (Some("/Volumes/Zoë 🎲/D&D".into()), true);
         settings.devices.mic = Some(Picked {
             id: "wasapi:{1}".into(),
             name,

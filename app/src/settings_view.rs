@@ -1,19 +1,21 @@
 use crate::audio::{Lists, Picked, is_cable};
 use crate::models::{RECOGNISERS, Recogniser, recommended};
 use crate::system;
-use crate::theme::{PANEL, SOFT, rgb};
+use crate::theme::{HOVER, PANEL, SOFT, TEXT, WARN, rgb};
 use crate::ui::{App, LOOK};
 use crate::widgets::{
-    Chosen, Dropdown, Slid, Slider, Toggle, Toggled, button, frame, percent, tab_key, volume_slider,
+    Chosen, Dropdown, Scrollbar, Slid, Slider, Toggle, Toggled, button, frame, link, percent,
+    pressable, tab_key, volume_slider,
 };
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    PathPromptOptions, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, px,
 };
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
-pub const SIZE: (f32, f32) = (600.0, 501.0);
+pub const SIZE: (f32, f32) = (600.0, 629.0);
 const LISTEN: Duration = Duration::from_millis(100);
 
 pub struct SettingsView {
@@ -25,8 +27,14 @@ pub struct SettingsView {
     headset: Entity<Dropdown>,
     feedback: Entity<Toggle>,
     level: Entity<Slider>,
+    original: Entity<Toggle>,
+    choosing: bool,
+    /// Why no folder could be chosen.
+    problem: Option<String>,
     recogniser: Entity<Dropdown>,
     unfinished: Option<(&'static Recogniser, u64)>,
+    scroll: ScrollHandle,
+    bar: Entity<Scrollbar>,
     shown: Option<Shown>,
 }
 
@@ -99,6 +107,15 @@ impl SettingsView {
         })
         .detach();
 
+        let original = cx.new(|_| Toggle::new(settings.original));
+        cx.subscribe(&original, |view, _, Toggled(on), cx| {
+            view.app.update(cx, |app, _| {
+                app.settings.original = *on;
+                app.save();
+            });
+        })
+        .detach();
+
         let recogniser = cx.new(|_| Dropdown::new("", None));
         cx.subscribe(&recogniser, |view, _, Chosen(other), cx| {
             let named = |r: &&Recogniser| other.as_ref().is_some_and(|o| o.id == r.id);
@@ -111,6 +128,8 @@ impl SettingsView {
         cx.observe(&app, |view, _, cx| view.show_recogniser(cx))
             .detach();
 
+        let scroll = ScrollHandle::new();
+        let bar = cx.new(|_| Scrollbar::new(scroll.clone()));
         let mut view = Self {
             app,
             mic,
@@ -120,8 +139,13 @@ impl SettingsView {
             headset,
             feedback,
             level,
+            original,
+            choosing: false,
+            problem: None,
             recogniser,
             unfinished: None,
+            scroll,
+            bar,
             shown: None,
         };
         view.show_lists(lists, cx);
@@ -157,8 +181,9 @@ impl SettingsView {
         };
         let (mics, headsets) = (real(&lists.mics), real(&lists.outputs));
         self.mic.update(cx, |list, _| list.set_choices(mics));
-        self.output
-            .update(cx, |list, _| list.set_choices(lists.outputs));
+        let mut outputs = vec![Picked::nobody()];
+        outputs.extend(lists.outputs);
+        self.output.update(cx, |list, _| list.set_choices(outputs));
         self.headset
             .update(cx, |list, _| list.set_choices(headsets));
         cx.notify();
@@ -222,6 +247,84 @@ impl SettingsView {
             app.devices_changed();
             cx.notify();
         });
+    }
+
+    fn choose_folder(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.choosing, true) {
+            return;
+        }
+        let asked = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        cx.spawn(async move |view, cx| {
+            let answer = asked.await;
+            let _ = view.update(cx, |view, cx| {
+                (view.choosing, view.problem) = (false, None);
+                match answer {
+                    Ok(Ok(Some(paths))) => view.app.update(cx, |app, _| {
+                        app.settings.recordings = paths.into_iter().next();
+                        app.save();
+                    }),
+                    Ok(Err(e)) => view.problem = Some(format!("No folder could be chosen: {e}")),
+                    Ok(Ok(None)) | Err(_) => {}
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn folder(&self, cx: &mut Context<Self>) -> Div {
+        let settings = &self.app.read(cx).settings;
+        let folder = settings.recordings_folder();
+        let (colour, text) = match &self.problem {
+            Some(problem) => (WARN, problem.clone()),
+            None => (TEXT, settings.recordings_name()),
+        };
+        let choose = pressable("folder")
+            .flex_1()
+            .min_w_0()
+            .h(px(42.))
+            .px(px(18.))
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .rounded(px(21.))
+            .bg(rgb(PANEL))
+            .font_weight(FontWeight::SEMIBOLD)
+            .hover(|s| s.bg(rgb(HOVER)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis_start()
+                    .text_color(rgb(colour))
+                    .child(text),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .font_weight(FontWeight::NORMAL)
+                    .text_size(px(13.))
+                    .text_color(rgb(SOFT))
+                    .child("Change"),
+            )
+            .on_click(cx.listener(|view, _, _, cx| view.choose_folder(cx)));
+        let open = link("open", "Open").on_click(move |_, _, cx| {
+            let _ = std::fs::create_dir_all(&folder);
+            cx.open_with_system(&folder);
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(18.))
+            .child(choose)
+            .child(open)
     }
 }
 
@@ -298,10 +401,18 @@ impl Render for SettingsView {
             true => remark("It hears something now.").child(light),
             false => remark("Turn this down if it picks up background noise."),
         };
+        let output = &app.settings.devices.cable;
+        let heard = match output.as_ref().is_some_and(Picked::is_nobody) {
+            true => "The voice is not sent to other apps. You can still record it.",
+            false => system::CALL_MIC,
+        };
         let used = app.settings.recogniser;
         let about = match &app.fetching {
             Some((.., percent)) if app.wanted.is_some() => {
                 format!("Downloading, {percent}%. {} is used until then.", used.name)
+            }
+            _ if app.wanted.is_some() && app.recording.is_some() => {
+                format!("{} is used until your recording ends.", used.name)
             }
             _ => format!("{}.", app.wanted.unwrap_or(used).about),
         };
@@ -309,24 +420,49 @@ impl Render for SettingsView {
             Some((recogniser, missing)) => unfinished(recogniser, missing, cx),
             None => remark(about),
         };
+        let about_original = div()
+            .text_size(px(13.))
+            .text_color(rgb(SOFT))
+            .child("Also saves your own voice, in a second file.");
+        let original = div()
+            .flex()
+            .items_center()
+            .gap(px(18.))
+            .child(self.original.clone())
+            .child(about_original);
+        let all = div()
+            .flex()
+            .flex_col()
+            .px(px(24.))
+            .py(px(18.))
+            .gap(px(14.))
+            .child(row("Microphone", self.mic.clone()))
+            .child(row("Sensitivity", sensitivity))
+            .child(hears.flex().items_center().gap(px(8.)).mt(px(-8.)))
+            .child(row("Output", self.output.clone()))
+            .child(remark(heard).mt(px(-8.)))
+            .child(row("Headphones", self.headset.clone()))
+            .child(rule())
+            .child(row("Recognition", self.recogniser.clone()))
+            .child(about.mt(px(-8.)))
+            .child(row("Feedback", feedback))
+            .child(rule())
+            .child(row("Recordings", self.folder(cx)))
+            .child(row("Original voice", original));
+        // Only a small screen has no room for all of it.
+        let list = div()
+            .id("all")
+            .track_scroll(&self.scroll)
+            .size_full()
+            .overflow_y_scroll()
+            .child(all);
         frame("Settings").on_key_down(tab_key).child(
             div()
+                .relative()
                 .flex_1()
-                .flex()
-                .flex_col()
-                .px(px(24.))
-                .pt(px(18.))
-                .gap(px(14.))
-                .child(row("Microphone", self.mic.clone()))
-                .child(row("Sensitivity", sensitivity))
-                .child(hears.flex().items_center().gap(px(8.)).mt(px(-8.)))
-                .child(row("Output", self.output.clone()))
-                .child(remark(system::CALL_MIC).mt(px(-8.)))
-                .child(row("Headphones", self.headset.clone()))
-                .child(rule())
-                .child(row("Recognition", self.recogniser.clone()))
-                .child(about.mt(px(-8.)))
-                .child(row("Feedback", feedback)),
+                .min_h_0()
+                .child(list)
+                .child(self.bar.clone()),
         )
     }
 }

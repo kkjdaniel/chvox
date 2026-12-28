@@ -28,6 +28,7 @@ pub const MUTED: &str = "microphone-slash-bold";
 pub const PAUSE: &str = "pause-fill";
 pub const PLAY: &str = "play-fill";
 pub const STOP: &str = "stop-fill";
+pub const RECORD: &str = "record-fill";
 pub const DOWN: &str = "caret-down-bold";
 pub const TICK: &str = "check-bold";
 pub const BIN: &str = "trash-bold";
@@ -60,6 +61,7 @@ impl gpui::AssetSource for Pictures {
             PAUSE => Some(include_bytes!("../icons/pause-fill.svg")),
             PLAY => Some(include_bytes!("../icons/play-fill.svg")),
             STOP => Some(include_bytes!("../icons/stop-fill.svg")),
+            RECORD => Some(include_bytes!("../icons/record-fill.svg")),
             DOWN => Some(include_bytes!("../icons/caret-down-bold.svg")),
             NOTCH => Some(include_bytes!("../icons/circle-notch-bold.svg")),
             TICK => Some(include_bytes!("../icons/check-bold.svg")),

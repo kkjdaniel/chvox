@@ -19,6 +19,7 @@ mod here {
     pub const CABLES: &[&str] = &["CABLE Input"];
     /// Found in the names of all parts of a virtual cable, in small letters.
     pub const CABLE_PARTS: &[&str] = &["vb-audio"];
+    pub const SHOW_FILE: &str = "Show in folder";
     pub const CALL_MIC: &str = "In your call app, choose CABLE Output as the microphone.";
     pub const MIC_BLOCKED: &str = "Windows is blocking the microphone. Allow desktop apps under Settings > \
          Privacy & security > Microphone.";
@@ -71,6 +72,7 @@ mod here {
     pub const DEFAULT: &str = "Mac default";
     pub const CABLES: &[&str] = &["VB-Cable", "BlackHole"];
     pub const CABLE_PARTS: &[&str] = &["vb-cable", "blackhole"];
+    pub const SHOW_FILE: &str = "Show in Finder";
     pub const CALL_MIC: &str = "In your call app, choose VB-Cable as the microphone.";
     pub const MIC_BLOCKED: &str = "Your Mac is blocking the microphone. Allow Chvox under System Settings > \
          Privacy & Security > Microphone.";
@@ -164,6 +166,7 @@ mod here {
     pub const DEFAULT: &str = "System default";
     pub const CABLES: &[&str] = &["Chvox"];
     pub const CABLE_PARTS: &[&str] = &["chvox"];
+    pub const SHOW_FILE: &str = "Show in folder";
     pub const CALL_MIC: &str = "In your call app, choose Chvox-Microphone as the microphone.";
     pub const MIC_BLOCKED: &str = "The microphone may not be used. Check your sound settings.";
     pub const NO_CABLE: super::NoCable = super::NoCable {

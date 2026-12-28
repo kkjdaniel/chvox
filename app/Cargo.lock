@@ -838,7 +838,9 @@ version = "0.8.0"
 dependencies = [
  "chvox-voice",
  "cpal",
+ "dirs",
  "hound",
+ "jiff",
  "libloading",
  "regex-lite",
  "serde_json",
