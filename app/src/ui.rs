@@ -8,7 +8,7 @@ use crate::recording::Recording;
 use crate::session::{COLUMN, Event, Live, Session, Setup, Step, Stop};
 use crate::settings::Settings;
 use crate::settings_view::{self, SettingsView};
-use crate::strip::{Colours, Picture, height, strip};
+use crate::strip::{Colours, Picture, passing, strip};
 use crate::system::{self, NO_CABLE};
 use crate::theme::{
     BACK, DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb,
@@ -116,7 +116,9 @@ pub struct App {
     press: Spring,
     over_disc: bool,
     clock: Clock,
-    active: bool,
+    main: Option<AnyWindowHandle>,
+    /// Nothing moves while people use another program, such as a game.
+    in_front: bool,
     moving: bool,
     titled: &'static str,
     _ticker: Task<()>,
@@ -170,7 +172,7 @@ impl App {
         let ticker = cx.spawn(async move |this, cx| {
             loop {
                 let ticked = this.update(cx, |app: &mut Self, cx| {
-                    if app.tick() {
+                    if app.look_in_front(cx) | app.tick() {
                         cx.notify();
                     }
                     app.pace()
@@ -226,7 +228,8 @@ impl App {
             press: Spring::at(0.0),
             over_disc: false,
             clock: Clock::default(),
-            active: true,
+            main: None,
+            in_front: true,
             moving: false,
             titled: "",
             _ticker: ticker,
@@ -390,22 +393,22 @@ impl App {
         cx.notify();
     }
 
-    fn time_download(&mut self) {
+    fn time_download(&mut self) -> bool {
         if self.idle {
-            return;
+            return false;
         }
         let Stage::Downloading(download) = &self.stage else {
-            return;
+            return false;
         };
         let (last, before, speed) = self.speed;
         let seconds = last.elapsed().as_secs_f64();
         if seconds < 1.0 {
-            return;
+            return false;
         }
         let recogniser = self.settings.recogniser;
         let done = recogniser.have(&self.models);
         if done <= before {
-            return;
+            return false;
         }
         let now = (done - before) as f64 / seconds;
         let speed = if speed == 0.0 {
@@ -416,9 +419,26 @@ impl App {
         let left = recogniser.total().saturating_sub(done) as f64 / speed;
         download.left.store(left.ceil() as u64, Relaxed);
         self.speed = (Instant::now(), done, speed);
+        true
+    }
+
+    fn look_in_front(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut windows = [self.main, self.windows[0], self.windows[1]]
+            .into_iter()
+            .flatten()
+            .peekable();
+        let in_front = windows.peek().is_none()
+            || windows.any(|window| {
+                let active = window.update(cx, |_, window, _| window.is_window_active());
+                active.unwrap_or(false)
+            });
+        std::mem::replace(&mut self.in_front, in_front) != in_front
     }
 
     fn lively(&self) -> bool {
+        if !self.in_front {
+            return false;
+        }
         match (&self.stage, &self.live) {
             (Stage::Loading(_) | Stage::Downloading(_), _) => true,
             (Stage::Running, Some(live)) => {
@@ -452,11 +472,7 @@ impl App {
     }
 
     fn pace(&self) -> Duration {
-        Duration::from_millis(match (self.lively(), self.active) {
-            (true, true) => 16,
-            (true, false) => 100,
-            _ => 50,
-        })
+        Duration::from_millis(if self.in_front { 50 } else { 100 })
     }
 
     fn tick(&mut self) -> bool {
@@ -464,8 +480,8 @@ impl App {
             | self.follow_update()
             | self.follow_recogniser()
             | self.follow_voice()
-            | self.follow_recording();
-        self.time_download();
+            | self.follow_recording()
+            | self.time_download();
         if let Stage::Downloading(download) = &self.stage {
             let result = download.result.lock().unwrap().take();
             match result {
@@ -753,9 +769,11 @@ impl App {
                 Picture::Ripple(self.began.elapsed().as_secs_f32(), self.loaded.share())
             }
             (Stage::Running, Some(live)) => {
-                let (columns, part) = live.columns();
-                let part = if self.lively() { part } else { 0.0 };
-                Picture::Sound { columns, part }
+                let (columns, ahead) = match self.in_front {
+                    true => live.columns(),
+                    false => Default::default(),
+                };
+                Picture::Sound { columns, ahead }
             }
             _ => Picture::Progress(0.0),
         }
@@ -776,11 +794,13 @@ impl App {
 
     fn stage_strip(&self, cx: &mut Context<Self>) -> Div {
         let off = self.off.share();
-        let columns = self.live.as_ref().map(|live| live.columns().0);
-        let loud = columns.map_or(0.0, |columns| {
-            let newest = columns.iter().take(3).map(|(_, voice)| height(*voice));
-            newest.fold(0.0, f32::max)
-        });
+        let loud = match self.picture() {
+            Picture::Sound { columns, ahead } => [-1.0, 0.0, 1.0]
+                .map(|i| passing(&columns, ahead + i, |column| column.1))
+                .into_iter()
+                .fold(0.0, f32::max),
+            _ => 0.0,
+        };
         let size = FACE + self.press.now * 3.0;
         let inset = px((FACE - size) / 2.0);
         let sign = match (off > 0.5, self.passing()) {
@@ -1171,7 +1191,10 @@ impl App {
 
 impl Render for App {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.active = window.is_window_active();
+        self.main = Some(window.window_handle());
+        if self.lively() {
+            window.request_animation_frame();
+        }
         let paused = self.pause.on();
         self.off.aim(f32::from(u8::from(paused)));
         self.over.aim(f32::from(u8::from(self.over_disc)));

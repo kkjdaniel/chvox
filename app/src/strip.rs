@@ -11,7 +11,10 @@ pub struct Colours {
 }
 
 pub enum Picture {
-    Sound { columns: Vec<(f32, f32)>, part: f32 },
+    Sound {
+        columns: Vec<(f32, f32)>,
+        ahead: f32,
+    },
     Progress(f32),
     Ripple(f32, f32),
 }
@@ -25,7 +28,7 @@ pub fn strip(picture: Picture, colours: Colours) -> impl IntoElement {
             height: f32::from(bounds.size.height) * 0.68,
         };
         match &picture {
-            Picture::Sound { columns, part } => area.sound(columns, *part, &colours, window),
+            Picture::Sound { columns, ahead } => area.sound(columns, *ahead, &colours, window),
             Picture::Progress(share) => area.progress(*share, &colours, window),
             Picture::Ripple(seconds, share) => area.ripple(*seconds, *share, &colours, window),
         }
@@ -37,6 +40,14 @@ pub fn height(level: f32) -> f32 {
     ((20.0 * level.max(1e-6).log10() + 46.0) / 46.0)
         .clamp(0.0, 1.0)
         .powf(1.3)
+}
+
+/// How tall the sound is this many columns after the newest one, which is mostly between two of them.
+pub fn passing(columns: &[(f32, f32)], place: f32, side: fn(&(f32, f32)) -> f32) -> f32 {
+    let place = place.max(0.0);
+    let tall = |i: usize| columns.get(i).map_or(0.0, |column| height(side(column)));
+    let before = place as usize;
+    tall(before) + (tall(before + 1) - tall(before)) * place.fract()
 }
 
 struct Area {
@@ -54,28 +65,20 @@ impl Area {
         window.paint_quad(fill(bounds, colour).corner_radii(px(BAR / 2.0)));
     }
 
-    fn sound(&self, columns: &[(f32, f32)], part: f32, colours: &Colours, window: &mut Window) {
+    /// The bars stay where they are and only the sound moves through them, so that silence is still.
+    fn sound(&self, columns: &[(f32, f32)], ahead: f32, colours: &Colours, window: &mut Window) {
         let centre = self.width / 2.0;
-        let count = (centre / STEP) as usize + 1;
+        let count = ((centre - ROOM) / STEP) as usize + 1;
         for i in 0..count {
-            let (mic, voice) = columns.get(i).copied().unwrap_or_default();
-            let x = (i as f32 + part - 1.0) * STEP;
-            let near = |x: f32| ((((x - centre).abs() - ROOM - 4.0) / 50.0).clamp(0.0, 1.0)).sqrt();
-            let share = near(x);
-            if x < centre - ROOM {
-                self.bar(
-                    x,
-                    height(mic) * (0.35 + 0.65 * share),
-                    faint(colours.mic, share),
-                    window,
-                );
-            }
-            let x = centre + x;
-            let share = near(x);
-            if x > centre + ROOM && x < self.width {
-                let tall = height(voice) * (0.35 + 0.65 * share);
-                self.bar(x, tall, faint(colours.voice, share), window);
-            }
+            let away = ROOM + 4.0 + i as f32 * STEP;
+            let share = (i as f32 * STEP / 50.0).clamp(0.0, 1.0).sqrt();
+            let size = 0.35 + 0.65 * share;
+            let x = centre - away - BAR;
+            let mic = passing(columns, x / STEP + ahead, |column| column.0);
+            self.bar(x, mic * size, faint(colours.mic, share), window);
+            let voice = passing(columns, away / STEP + ahead, |column| column.1);
+            let x = centre + away;
+            self.bar(x, voice * size, faint(colours.voice, share), window);
         }
     }
 
@@ -104,12 +107,28 @@ impl Area {
 
 #[cfg(test)]
 mod tests {
-    use super::height;
+    use super::{height, passing};
 
     #[test]
     fn heights_cover_quiet_to_loud() {
         assert_eq!(height(0.0), 0.0);
         assert_eq!(height(1.0), 1.0);
         assert!(height(0.05) > 0.2 && height(0.05) < 0.6);
+    }
+
+    #[test]
+    fn sound_moves_on_without_a_jump() {
+        let mic = |columns: &[(f32, f32)], place| passing(columns, place, |column| column.0);
+        let (before, after) = (
+            [(1.0, 0.0), (0.0, 0.0)],
+            [(0.1, 0.0), (1.0, 0.0), (0.0, 0.0)],
+        );
+        assert_eq!(mic(&before, 0.0), 1.0);
+        assert_eq!(mic(&before, 0.5), 0.5);
+        for bar in 0..3 {
+            let bar = bar as f32;
+            assert_eq!(mic(&before, bar), mic(&after, bar + 1.0), "{bar}");
+        }
+        assert_eq!(mic(&[], 7.3), 0.0);
     }
 }

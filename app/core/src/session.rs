@@ -53,12 +53,15 @@ pub enum Stop {
 /// Seconds of sound in one column of the strip: one microphone chunk.
 pub const COLUMN: f32 = CHUNK as f32 / MIC_RATE as f32;
 const COLUMNS: usize = 80;
+/// Some microphones hand over their sound in bursts. Columns wait for this many, so that they still move evenly.
+const WAIT: f32 = 2.0;
 
 pub const LAST_WORDS: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 struct Columns {
     levels: VecDeque<(f32, f32)>,
+    /// When the newest came, had they all come evenly.
     newest: Option<Instant>,
 }
 
@@ -79,21 +82,39 @@ pub struct Live {
     stop: AtomicBool,
 }
 
+/// The time of a column that comes now, moved close to one column after the last.
+fn evenly(last: Option<Instant>, now: Instant) -> Instant {
+    const FAR: Duration = Duration::from_millis(250);
+    let Some(last) = last else { return now };
+    let due = last + Duration::from_secs_f32(COLUMN);
+    let (late, early) = (
+        now.saturating_duration_since(due),
+        due.saturating_duration_since(now),
+    );
+    match late.max(early) > FAR {
+        true => now,
+        false => due + late / 20 - early / 20,
+    }
+}
+
 impl Live {
     pub fn push(&self, mic: f32, voice: f32) {
         let mut columns = self.columns.lock().unwrap();
         columns.levels.push_front((mic, voice));
         columns.levels.truncate(COLUMNS);
-        columns.newest = Some(Instant::now());
+        columns.newest = Some(evenly(columns.newest, Instant::now()));
     }
 
-    /// The columns, newest first, and how far along the next one is, 0 to 1.
+    /// The columns, newest first, and how many of them are still to be shown.
     pub fn columns(&self) -> (Vec<(f32, f32)>, f32) {
         let columns = self.columns.lock().unwrap();
-        let part = columns
-            .newest
-            .map_or(0.0, |t| t.elapsed().as_secs_f32() / COLUMN);
-        (columns.levels.iter().copied().collect(), part.min(1.0))
+        let now = Instant::now();
+        let ahead = columns.newest.map_or(0.0, |newest| {
+            let early = newest.saturating_duration_since(now).as_secs_f32();
+            let late = now.saturating_duration_since(newest).as_secs_f32();
+            (WAIT + (early - late) / COLUMN).max(0.0)
+        });
+        (columns.levels.iter().copied().collect(), ahead)
     }
 
     /// Volumes of the voice others hear and of the feedback, as `Player::set_volume` takes them.
@@ -460,6 +481,30 @@ fn unsaid(cable: &Player) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn columns_move_evenly_even_if_they_come_in_bursts() {
+        let start = Instant::now() + Duration::from_secs(1);
+        let after = |ms: f32| start + Duration::from_secs_f32(ms / 1000.0);
+        for burst in [1, 2, 3] {
+            let mut newest = None;
+            for i in 0..300 {
+                let came = after((i / burst * burst) as f32 * COLUMN * 1000.0);
+                let before = newest;
+                newest = Some(evenly(before, came));
+                if let (Some(before), Some(newest)) = (before, newest)
+                    && i > 100
+                {
+                    let moved = (newest - before).as_secs_f32() / COLUMN;
+                    assert!((moved - 1.0).abs() < 0.06, "{burst}: {moved}");
+                    let off = came.max(newest) - came.min(newest);
+                    assert!(off.as_secs_f32() < WAIT * COLUMN, "{burst}: {off:?}");
+                }
+            }
+        }
+        let long_after = after(60_000.0);
+        assert_eq!(evenly(Some(start), long_after), long_after);
+    }
 
     #[test]
     fn only_other_devices_are_worth_a_notice() {
