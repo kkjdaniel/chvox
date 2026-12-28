@@ -81,11 +81,11 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 
 .hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
 .hero .tag{font-weight:700;margin-bottom:14px}
-#star svg{display:block;width:100%;max-width:380px;margin-inline:auto;overflow:visible;transform-origin:50% 88%;rotate:calc(var(--puzzled,0)*-7deg);user-select:none;-webkit-user-select:none}
-#star g{cursor:pointer}#star :is(.brows,.huh,.heart){pointer-events:none}
+#star svg{display:block;width:100%;max-width:380px;margin-inline:auto;overflow:visible;transform-origin:50% 88%;rotate:calc(var(--puzzled,0)*-7deg + var(--sway,0deg));user-select:none;-webkit-user-select:none}
+#star g{cursor:pointer}#star :is(.brows,.huh,.heart,.orbit){pointer-events:none}
 #star .brows,#star .huh{opacity:calc(var(--puzzled,0)*1.4)}#star .brows{translate:0 calc((1 - var(--puzzled,0))*10px)}#star .huh{transform-origin:187px 16px;scale:min(.75,var(--puzzled,0))}
 #star .blush{opacity:0;transition:opacity .25s}#star.glad .blush{opacity:.55}
-#star .smile,#star.glad .eye{display:none}#star.glad .smile{display:block}
+#star :is(.smile,.daze),#star.glad .eye,#star.dazed :is(.eye,.mouth){display:none}#star.glad .smile,#star.dazed .daze{display:block}
 
 .demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:#1c1a17;color:#f6f3ec;overflow:hidden}
 .stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
@@ -429,9 +429,9 @@ if(RELEASE.version){
   $('getnote').insertAdjacentText('afterbegin',`Version ${RELEASE.version}. `);
 }
 
-const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${[72,128].map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
-// Only the big face at the top can be puzzled or poked.
-const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/><path class="brows" d="M59 62q10-7 23-6M115 48q12-11 25-1"/><path class="huh" d="M176-11q1-10 11-10t10 10q0 6-10 11v4M187 16v.1"/></g>`;
+const EYES=[72,128],FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${EYES.map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
+// Only the big face at the top can be puzzled, poked or made dizzy.
+const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/><path class="brows" d="M59 62q10-7 23-6M115 48q12-11 25-1"/><path class="huh" d="M176-11q1-10 11-10t10 10q0 6-10 11v4M187 16v.1"/></g><g class="daze" fill="none" stroke="#1c1a17" stroke-linecap="round" stroke-linejoin="round">${EYES.map(()=>'<path class="swirl" stroke-width="4.5" d="M0 0a4 4 0 0 1 8 0a8 8 0 0 1-16 0a12 12 0 0 1 24 0"/>').join('')}<path stroke-width="8" d="M79 115q7-9 14 0t14 0 14 0"/>${'<path class="orbit" fill="#fff" stroke-width="4" d="M0-10l3 6.6 7 .8-5.2 4.8 1.4 7L0 5.8l-6.2 3.4 1.4-7L-10-2.6l7-.8z"/>'.repeat(3)}</g>`;
 const HEART='M0 11C-19-2-12-13-6-13q4 0 6 5 2-5 6-5C12-13 19-2 0 11z';
 // The mouth talks, rounds into an "o" when he is curious, and shrinks to a crooked line when he is puzzled.
 function speak(el,level,curious=0,puzzled=0){
@@ -470,8 +470,8 @@ function strip(){
   const glad=$('star').classList.contains('glad');
   speak($('star'),glad?.6+.25*Math.sin(clock*26):paused?0:level,curious,playing?0:puzzled);
 }
-let mouse=null,rest=[0,0],stare=0,near=0,curious=0,puzzled=0,giggle=0;
-const EYES=[72,128],gaze=EYES.map(()=>[0,0]);
+let mouse=null,rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,puzzled=0,dazed=0,woozy=0,giggle=0;
+const gaze=EYES.map(()=>[0,0]);
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
 document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
 // Each eye looks from where it is, so the two cross when the cursor is on the face. If it stays there, he blinks and gets puzzled.
@@ -480,9 +480,25 @@ function look(gone){
   const to=mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null;
   const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
   if(on&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=Math.min(0,stare+gone);rest=to||rest}
-  near+=((on?1:0)-near)*ease;curious+=((on&&!playing&&!star.classList.contains('glad')?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
+  const glad=star.classList.contains('glad'),close=to&&to[0]>-60&&to[0]<260&&to[1]>-50&&to[1]<230,apart=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  // Going back and forth near him makes him dizzy, even slowly. Each change of direction counts, and wears off once the cursor is still.
+  idle=to&&was&&apart(to,was)>.5?0:idle+gone;was=to;turns*=Math.exp(-gone*(idle>.4?1:.08));
+  if(!to||!from){from=end=to;passed=false}
+  else{
+    passed||=close;
+    if(apart(to,from)>apart(end,from))end=to;
+    else if(apart(end,from)>25&&apart(to,end)>12){if(passed)turns=Math.min(5,turns+1);from=end;end=to;passed=close}
+  }
+  if(glad)turns=0;
+  dazed=glad?0:turns>4?2.4:Math.max(0,dazed-gone);if(dazed)stare=0;
+  woozy+=((dazed?1:0)-woozy)*ease;star.classList.toggle('dazed',dazed>0);star.style.setProperty('--sway',(6*woozy*Math.sin(clock*6)).toFixed(2)+'deg');
+  if(dazed){
+    face.querySelectorAll('.swirl').forEach((swirl,k)=>swirl.setAttribute('transform',`translate(${EYES[k]} 78) rotate(${(k?-1:1)*clock*420})`));
+    face.querySelectorAll('.orbit').forEach((one,k)=>{const a=clock*4+k*2.1;one.setAttribute('transform',`translate(${100+72*Math.cos(a)} ${2+11*Math.sin(a)}) scale(${woozy*(.95+.2*Math.sin(a))})`)});
+  }
+  near+=((on?1:0)-near)*ease;curious+=((on&&!playing&&!glad?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
   star.style.setProperty('--puzzled',(puzzled*(1+.2*Math.sin(clock*2.5))).toFixed(3));
-  const lid=Math.max(.1,Math.min(1,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
+  const lid=Math.max(.1,Math.min(1-woozy,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
   face.querySelectorAll('.eye>g').forEach((eye,k)=>{
     const g=gaze[k],dx=to?to[0]-EYES[k]:0,dy=to?to[1]-78:0,far=Math.max(Math.hypot(dx,dy),30),wide=1+.15*near;
     g[0]+=(dx/far-g[0])*ease;g[1]+=(dy/far-g[1])*ease;
