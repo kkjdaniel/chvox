@@ -3,8 +3,9 @@
 </p>
 
 <p align="center">
-  <b>A free, open source AI voice changer for Discord, D&amp;D, games and streams.</b><br>
-  You talk, and another voice says your words a moment behind you. It all runs on your own computer.
+  <b>A free, open source, real-time AI voice changer for Windows, Mac and Linux.</b><br>
+  You talk, and speech-to-speech AI says your words in another voice, a moment behind you.<br>
+  It all runs on your own computer, and works with Discord, games, D&amp;D and streams.
 </p>
 
 <p align="center">
