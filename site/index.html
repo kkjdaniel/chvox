@@ -90,10 +90,10 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:#1c1a17;color:#f6f3ec;overflow:hidden}
 .stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
 /* Firefox can only work out the scale when the width is registered as a length. */
-@property --fit{syntax:'<length>';inherits:false;initial-value:560px}
-.fit{width:100%;max-width:560px;aspect-ratio:560/284;min-height:0;container-type:inline-size}
+@property --fit{syntax:'<length>';inherits:false;initial-value:600px}
+.fit{width:100%;max-width:600px;aspect-ratio:600/284;min-height:0;container-type:inline-size}
 .app{--card:#fff;--mine:#f4f1ea;--text:#1c1a17;
---fit:100cqw;width:560px;height:284px;transform:scale(tan(atan2(var(--fit),560px)));transform-origin:0 0;background:var(--card);color:var(--text);font-size:15px;line-height:20px;border-radius:20px;overflow:hidden}
+--fit:100cqw;width:600px;height:284px;transform:scale(tan(atan2(var(--fit),600px)));transform-origin:0 0;background:var(--card);color:var(--text);font-size:15px;line-height:20px;border-radius:20px;overflow:hidden}
 .bar{display:flex;align-items:center;justify-content:flex-end;gap:9px;height:44px;background:var(--sun);color:var(--dark)}
 .bar svg{margin:0 16px 0 6px}
 .strip{position:relative;height:164px;background:var(--mine)}
@@ -196,6 +196,7 @@ footer p{max-width:52rem}
 <symbol id="i-volume" viewBox="0 0 256 256"><path d="M157.27,21.22a12,12,0,0,0-12.64,1.31L75.88,76H32A20,20,0,0,0,12,96v64a20,20,0,0,0,20,20H75.88l68.75,53.47A12,12,0,0,0,164,224V32A12,12,0,0,0,157.27,21.22ZM36,100H68v56H36Zm104,99.46L92,162.13V93.87l48-37.33ZM212,128a44,44,0,0,1-11,29.11,12,12,0,1,1-18-15.88,20,20,0,0,0,0-26.43,12,12,0,0,1,18-15.86A43.94,43.94,0,0,1,212,128Zm40,0a83.87,83.87,0,0,1-21.39,56,12,12,0,0,1-17.89-16,60,60,0,0,0,0-80,12,12,0,1,1,17.88-16A83.87,83.87,0,0,1,252,128Z"/></symbol>
 <symbol id="i-down" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></symbol>
 <symbol id="i-into" viewBox="0 0 256 256"><path d="M208.49,152.49l-72,72a12,12,0,0,1-17,0l-72-72a12,12,0,0,1,17-17L116,187V40a12,12,0,0,1,24,0V187l51.51-51.52a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-record" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm72-88a72,72,0,1,1-72-72A72.08,72.08,0,0,1,200,128Z"/></symbol>
 <symbol id="i-gear" viewBox="0 0 256 256"><path d="M128,76a52,52,0,1,0,52,52A52.06,52.06,0,0,0,128,76Zm0,80a28,28,0,1,1,28-28A28,28,0,0,1,128,156Zm113.86-49.57A12,12,0,0,0,236,98.34L208.21,82.49l-.11-31.31a12,12,0,0,0-4.25-9.12,116,116,0,0,0-38-21.41,12,12,0,0,0-9.68.89L128,37.27,99.83,21.53a12,12,0,0,0-9.7-.9,116.06,116.06,0,0,0-38,21.47,12,12,0,0,0-4.24,9.1l-.14,31.34L20,98.35a12,12,0,0,0-5.85,8.11,110.7,110.7,0,0,0,0,43.11A12,12,0,0,0,20,157.66l27.82,15.85.11,31.31a12,12,0,0,0,4.25,9.12,116,116,0,0,0,38,21.41,12,12,0,0,0,9.68-.89L128,218.73l28.14,15.74a12,12,0,0,0,9.7.9,116.06,116.06,0,0,0,38-21.47,12,12,0,0,0,4.24-9.1l.14-31.34,27.81-15.81a12,12,0,0,0,5.85-8.11A110.7,110.7,0,0,0,241.86,106.43Zm-22.63,33.18-26.88,15.28a11.94,11.94,0,0,0-4.55,4.59c-.54,1-1.11,1.93-1.7,2.88a12,12,0,0,0-1.83,6.31L184.13,199a91.83,91.83,0,0,1-21.07,11.87l-27.15-15.19a12,12,0,0,0-5.86-1.53h-.29c-1.14,0-2.3,0-3.44,0a12.08,12.08,0,0,0-6.14,1.51L93,210.82A92.27,92.27,0,0,1,71.88,199l-.11-30.24a12,12,0,0,0-1.83-6.32c-.58-.94-1.16-1.91-1.7-2.88A11.92,11.92,0,0,0,63.7,155L36.8,139.63a86.53,86.53,0,0,1,0-23.24l26.88-15.28a12,12,0,0,0,4.55-4.58c.54-1,1.11-1.94,1.7-2.89a12,12,0,0,0,1.83-6.31L71.87,57A91.83,91.83,0,0,1,92.94,45.17l27.15,15.19a11.92,11.92,0,0,0,6.15,1.52c1.14,0,2.3,0,3.44,0a12.08,12.08,0,0,0,6.14-1.51L163,45.18A92.27,92.27,0,0,1,184.12,57l.11,30.24a12,12,0,0,0,1.83,6.32c.58.94,1.16,1.91,1.7,2.88A11.92,11.92,0,0,0,192.3,101l26.9,15.33A86.53,86.53,0,0,1,219.23,139.61Z"/></symbol>
 <symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></symbol>
@@ -244,6 +245,7 @@ footer p{max-width:52rem}
     <div class="ctl">
       <label class="vol"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="200" step="5" value="100" aria-label="Volume"><output id="volout" for="vol">100%</output></label>
       <div class="pill v"><select id="persona" aria-label="Voice"></select><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></div>
+      <div class="pill" style="margin-left:-6px;color:#d9403a" aria-hidden="true"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-record"/></svg></div>
       <div class="pill" style="margin-left:-6px" aria-hidden="true"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-gear"/></svg></div>
     </div>
   </div></div></div>
@@ -283,11 +285,11 @@ footer p{max-width:52rem}
 <section class="band">
   <h2>Private, free and simple to use</h2>
   <div class="list">
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs on your computer</h3><p>Your voice is changed on your own device. No third party processes it, and no recordings are kept.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs on your computer</h3><p>Your voice is changed on your own device. No third party processes it, and nothing is recorded unless you press record.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-nocard"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-chat"/></svg><h3>Works with your apps</h3><p>Use it in Discord, games, streaming software and any other app that lets you choose a microphone.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, at a volume that suits you.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, or record it and listen back later.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-person"/></svg><h3>Use your own voices</h3><p>Turn a short recording into a new voice. Give it a name, and it is there whenever you open Chvox.</p></div>
   </div>
 </section>
@@ -446,6 +448,8 @@ brand.onanimationend=e=>{if(e.animationName==='rock')brand.classList.remove('hi'
 const RATE=25,calm=matchMedia('(prefers-reduced-motion:reduce)'),phone=matchMedia('(max-width:640px)');
 const tall=v=>Math.pow(Math.min(1,Math.max(0,(20*Math.log10(Math.max(v,1e-6))+46)/46)),1.3);
 const at=(list,i)=>(list[i]||0)/1000;
+// How tall the sound is at this place, which is mostly between two levels.
+const flow=(list,i,loud=1)=>{const k=Math.floor(i);return mix(tall(at(list,k)*loud),tall(at(list,k+1)*loud),i-k)};
 function fit(canvas){
   const dpr=devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight,c=canvas.getContext('2d');
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
@@ -457,55 +461,61 @@ let paused=false,time=3.4,swell=0,who=0;
 const BADGE=58,BADGE_ICON=`<i aria-hidden="true">${icon('pause',20,'stop')}${icon('mic',24,'go')}</i>`;
 function strip(){
   const canvasOf=$('strip'),[c,w,h]=fit(canvasOf),ink=getComputedStyle(canvasOf).color,mid=h/2,centre=w/2,room=h-52,mic=CLIPS.chat[0],voice=VOICES[who].levels;
-  const loud=$('vol').value/100,pos=time*RATE,now=Math.floor(pos),part=pos-now;
-  const near=x=>Math.sqrt(Math.min(1,Math.max(0,(Math.abs(x-centre)-BADGE-4)/50)));
-  for(let i=0;i<centre/8+1;i++){
-    let x=(i+part-1)*8,s=near(x);
-    if(x<centre-BADGE)bar(c,x,mid,5,Math.max(5,tall(at(mic,now-i))*(.35+.65*s)*room),ink,(paused?.2:.4)*s);
-    x+=centre;s=near(x);
-    if(x>centre+BADGE&&x<w)bar(c,x,mid,5,Math.max(5,tall(at(voice,now-i)*loud)*(.35+.65*s)*room),ink,paused?s*.35:s);
+  const loud=$('vol').value/100,pos=time*RATE-1;
+  // The bars stay where they are and only the sound moves through them, so that silence is still.
+  for(let i=0;i<(centre-BADGE)/8;i++){
+    const away=BADGE+4+i*8,x=centre-away-5,s=Math.sqrt(Math.min(1,i*8/50)),size=(.35+.65*s)*room;
+    bar(c,x,mid,5,Math.max(5,flow(mic,pos-x/8)*size),ink,(paused?.2:.4)*s);
+    bar(c,centre+away,mid,5,Math.max(5,flow(voice,pos-away/8,loud)*size),ink,paused?s*.35:s);
   }
-  const level=Math.max(...[0,1,2].map(i=>tall(at(voice,now-i))));
+  const level=Math.max(...[0,1,2].map(i=>flow(voice,pos-i)));
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
-  const glad=$('star').classList.contains('glad');
-  speak($('star'),glad?.6+.25*Math.sin(clock*26):paused?0:level,curious,playing?0:puzzled);
+  speak($('star'),$('star').classList.contains('glad')?.6+.25*Math.sin(clock*26):0,curious,puzzled);
 }
 let mouse=null,rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,puzzled=0,dazed=0,woozy=0,giggle=0;
-const gaze=EYES.map(()=>[0,0]);
+const gaze=EYES.map(()=>[0,0]),glances=EYES.map(()=>[0,0]);
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
 document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
-// Each eye looks from where it is, so the two cross when the cursor is on the face. If it stays there, he blinks and gets puzzled.
+// Where the cursor is, in the units that this face is drawn in.
+const cursor=el=>{const box=el.getBoundingClientRect(),unit=200/box.height;return mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null};
+// Each eye looks from where it is, so the two cross when the cursor is on the face.
+function follow(face,gaze,to,ease,near=0,lids=[1,1]){
+  face.querySelectorAll('.eye>g').forEach((eye,k)=>{
+    const g=gaze[k],dx=to?to[0]-EYES[k]:0,dy=to?to[1]-78:0,far=Math.max(Math.hypot(dx,dy),30),wide=1+.15*near;
+    g[0]+=(dx/far-g[0])*ease;g[1]+=(dy/far-g[1])*ease;
+    const[x,y]=g,turned=Math.hypot(x,y);
+    eye.setAttribute('transform',`translate(${EYES[k]+x*(9+3*near)} ${78+y*6}) scale(${wide} ${wide*lids[k]})`);
+    eye.lastElementChild.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`);
+  });
+}
+// The face in the demo only looks.
+const glance=gone=>follow($('disc'),glances,cursor($('disc')),1-Math.exp(-gone*12));
+// If the cursor stays on him, he blinks and gets puzzled.
 function look(gone){
-  const star=$('star'),face=star.firstElementChild,box=star.getBoundingClientRect(),unit=200/box.height,ease=1-Math.exp(-gone*12);
-  const to=mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null;
+  const star=$('star'),face=star.firstElementChild,ease=1-Math.exp(-gone*12),to=cursor(star);
   const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
   if(on&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=Math.min(0,stare+gone);rest=to||rest}
   const glad=star.classList.contains('glad'),close=to&&to[0]>-60&&to[0]<260&&to[1]>-50&&to[1]<230,apart=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  // Going back and forth near him makes him dizzy, even slowly. Each change of direction counts, and wears off once the cursor is still.
-  idle=to&&was&&apart(to,was)>.5?0:idle+gone;was=to;turns*=Math.exp(-gone*(idle>.4?1:.08));
+  // Going back and forth near him makes him dizzy, if it is quick and goes on for a while. Each wide change of direction counts, and wears off.
+  idle=to&&was&&apart(to,was)>.5?0:idle+gone;was=to;turns*=Math.exp(-gone*(idle>.4?1:.3));
   if(!to||!from){from=end=to;passed=false}
   else{
     passed||=close;
     if(apart(to,from)>apart(end,from))end=to;
-    else if(apart(end,from)>25&&apart(to,end)>12){if(passed)turns=Math.min(5,turns+1);from=end;end=to;passed=close}
+    else if(apart(end,from)>40&&apart(to,end)>12){if(passed)turns++;from=end;end=to;passed=close}
   }
   if(glad)turns=0;
-  dazed=glad?0:turns>4?2.4:Math.max(0,dazed-gone);if(dazed)stare=0;
+  if(turns>6){dazed=2.4;turns=0}else dazed=glad?0:Math.max(0,dazed-gone);
+  if(dazed)stare=0;
   woozy+=((dazed?1:0)-woozy)*ease;star.classList.toggle('dazed',dazed>0);star.style.setProperty('--sway',(6*woozy*Math.sin(clock*6)).toFixed(2)+'deg');
   if(dazed){
     face.querySelectorAll('.swirl').forEach((swirl,k)=>swirl.setAttribute('transform',`translate(${EYES[k]} 78) rotate(${(k?-1:1)*clock*420})`));
     face.querySelectorAll('.orbit').forEach((one,k)=>{const a=clock*4+k*2.1;one.setAttribute('transform',`translate(${100+72*Math.cos(a)} ${2+11*Math.sin(a)}) scale(${woozy*(.95+.2*Math.sin(a))})`)});
   }
-  near+=((on?1:0)-near)*ease;curious+=((on&&!playing&&!glad?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
+  near+=((on?1:0)-near)*ease;curious+=((on&&!glad?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
   star.style.setProperty('--puzzled',(puzzled*(1+.2*Math.sin(clock*2.5))).toFixed(3));
   const lid=Math.max(.1,Math.min(1-woozy,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
-  face.querySelectorAll('.eye>g').forEach((eye,k)=>{
-    const g=gaze[k],dx=to?to[0]-EYES[k]:0,dy=to?to[1]-78:0,far=Math.max(Math.hypot(dx,dy),30),wide=1+.15*near;
-    g[0]+=(dx/far-g[0])*ease;g[1]+=(dy/far-g[1])*ease;
-    const[x,y]=g,turned=Math.hypot(x,y);
-    eye.setAttribute('transform',`translate(${EYES[k]+x*(9+3*near)} ${78+y*6}) scale(${wide} ${wide*lid*(k?1:1-.25*puzzled)})`);
-    eye.lastElementChild.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`);
-  });
+  follow(face,gaze,to,ease,near,[lid*(1-.25*puzzled),lid]);
 }
 $('star').onclick=e=>{
   if(!e.target.closest('g'))return;
@@ -592,7 +602,7 @@ function step(now){
   const gone=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
   if(!paused&&!held)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
   swell=Math.max(0,swell-gone*24);
-  if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone)}
+  if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone);if(visible.has($('demo')))glance(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
   if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();for(const el of waves)if(visible.has(el))wave(el)}
@@ -644,7 +654,7 @@ const visible=new Set,watch=new IntersectionObserver(all=>{
 });for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
-calm.onchange=()=>{if(calm.matches)look(9);draw();wake()};
+calm.onchange=()=>{if(calm.matches){look(9);glance(9)}draw();wake()};
 const resized=new ResizeObserver(draw);resized.observe(document.body);
 }</script>
 </body>
