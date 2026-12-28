@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A free, open source, real-time AI voice changer for Windows, Mac and Linux.</b><br>
-  You talk, and speech-to-speech AI says your words in another voice, a moment behind you.<br>
+  Most voice changers alter the voice you have. Chvox speaks your words in a completely new one, accent and all.<br>
   Pick one of its voices or add your own. It all runs on your own computer, and works with Discord, games, D&amp;D and streams.
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://chvox.app/#setup">Set it up in four steps</a> ·
+  <a href="https://chvox.app/#setup">How to set it up</a> ·
   <a href="../../releases">All versions</a>
 </p>
 
@@ -28,7 +28,7 @@
 
 ## Features
 
-Your new voice starts before you have finished your sentence. It gets quieter or louder as you do, and when you laugh, people hear your own laugh.
+Chvox is speech to speech: you talk, and the AI says your words in your new voice, a moment behind you. It starts before you have finished your sentence and gets quieter or louder as you do. When you laugh, people hear your own laugh.
 
 - Your voice is changed on your own computer. No third party processes it, and no recordings are kept
 - Works offline once the AI models have downloaded
