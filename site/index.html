@@ -81,7 +81,11 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 
 .hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
 .hero .tag{font-weight:700;margin-bottom:14px}
-#star svg{display:block;width:100%;max-width:380px;margin-inline:auto}
+#star svg{display:block;width:100%;max-width:380px;margin-inline:auto;overflow:visible;transform-origin:50% 88%;rotate:calc(var(--puzzled,0)*-7deg);user-select:none;-webkit-user-select:none}
+#star g{cursor:pointer}#star :is(.brows,.huh,.heart){pointer-events:none}
+#star .brows,#star .huh{opacity:calc(var(--puzzled,0)*1.4)}#star .brows{translate:0 calc((1 - var(--puzzled,0))*10px)}#star .huh{transform-origin:187px 16px;scale:min(.75,var(--puzzled,0))}
+#star .blush{opacity:0;transition:opacity .25s}#star.glad .blush{opacity:.55}
+#star .smile,#star.glad .eye{display:none}#star.glad .smile{display:block}
 
 .demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:#1c1a17;color:#f6f3ec;overflow:hidden}
 .stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
@@ -412,10 +416,13 @@ if(RELEASE.version){
   $('getnote').insertAdjacentText('afterbegin',`Version ${RELEASE.version}. `);
 }
 
-const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17"><ellipse cx="72" cy="78" rx="9" ry="11"/><ellipse cx="128" cy="78" rx="9" ry="11"/><circle cx="75" cy="74" r="3" fill="#fff"/><circle cx="131" cy="74" r="3" fill="#fff"/></g></svg>`;
-function speak(el,level){
-  const open=12+30*level;
-  el.querySelector('.mouth').setAttribute('d',`M76 104h48q0 ${open}-24 ${open}t-24-${open}z`);
+const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${[72,128].map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
+// Only the big face at the top can be puzzled or poked.
+const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/><path class="brows" d="M59 62q10-7 23-6M115 48q12-11 25-1"/><path class="huh" d="M176-11q1-10 11-10t10 10q0 6-10 11v4M187 16v.1"/></g>`;
+const HEART='M0 11C-19-2-12-13-6-13q4 0 6 5 2-5 6-5C12-13 19-2 0 11z';
+function speak(el,level,puzzled=0){
+  const open=mix(12+30*level,3,puzzled),half=mix(24,11,puzzled),lean=4*puzzled;
+  el.querySelector('.mouth').setAttribute('d',`M${100+6*puzzled-half} ${104+8*puzzled+lean}l${2*half} ${-2*lean}q0 ${open} ${-half} ${open+lean}t${-half} ${lean-open}z`);
 }
 
 const brand=document.querySelector('.logo');
@@ -446,20 +453,44 @@ function strip(){
   }
   const level=Math.max(...[0,1,2].map(i=>tall(at(voice,now-i))));
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
-  speak($('star'),paused?0:level);
+  const glad=$('star').classList.contains('glad');
+  speak($('star'),glad?.6+.25*Math.sin(clock*26):paused?0:level,playing?0:puzzled);
 }
-let mouse=null;
-const gaze=[0,0];
+let mouse=null,rest=[0,0],stare=0,near=0,puzzled=0,giggle=0;
+const EYES=[72,128],gaze=EYES.map(()=>[0,0]);
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
 document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
+// Each eye looks from where it is, so the two cross when the cursor is on the face. If it stays there, he blinks and gets puzzled.
 function look(gone){
-  const face=$('star').firstElementChild,box=face.getBoundingClientRect();
-  const dx=mouse?mouse[0]-box.left-box.width*.5:0,dy=mouse?mouse[1]-box.top-box.height*.36:0,far=Math.max(Math.hypot(dx,dy),box.width*.6,1),ease=1-Math.exp(-gone*12);
-  gaze[0]+=(dx/far-gaze[0])*ease;gaze[1]+=(dy/far-gaze[1])*ease;
-  const[x,y]=gaze,turned=Math.hypot(x,y);
-  face.querySelector('.eye').setAttribute('transform',`translate(${x*9} ${y*6})`);
-  face.querySelectorAll('.eye circle').forEach(c=>c.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`));
+  const star=$('star'),face=star.firstElementChild,box=star.getBoundingClientRect(),unit=200/box.height,ease=1-Math.exp(-gone*12);
+  const to=mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null;
+  const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
+  if(on&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=Math.min(0,stare+gone);rest=to||rest}
+  near+=((on?1:0)-near)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
+  star.style.setProperty('--puzzled',(puzzled*(1+.2*Math.sin(clock*2.5))).toFixed(3));
+  const lid=Math.max(.1,Math.min(1,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
+  face.querySelectorAll('.eye>g').forEach((eye,k)=>{
+    const g=gaze[k],dx=to?to[0]-EYES[k]:0,dy=to?to[1]-78:0,far=Math.max(Math.hypot(dx,dy),30),wide=1+.15*near;
+    g[0]+=(dx/far-g[0])*ease;g[1]+=(dy/far-g[1])*ease;
+    const[x,y]=g,turned=Math.hypot(x,y);
+    eye.setAttribute('transform',`translate(${EYES[k]+x*(9+3*near)} ${78+y*6}) scale(${wide} ${wide*lid*(k?1:1-.25*puzzled)})`);
+    eye.lastElementChild.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`);
+  });
 }
+$('star').onclick=e=>{
+  if(!e.target.closest('g'))return;
+  const star=$('star'),face=star.firstElementChild;
+  star.classList.add('glad');stare=-1.2;strip();
+  clearTimeout(giggle);giggle=setTimeout(()=>{star.classList.remove('glad');strip()},1200);
+  if(calm.matches)return;
+  face.animate({scale:['1','1.12 .84','.94 1.08','1.03 .98','1']},{duration:650,easing:'ease-out'});
+  for(const side of[-1,0,1]){
+    face.insertAdjacentHTML('beforeend',`<path class="heart" d="${HEART}" fill="#ff8f6b" stroke="#1c1a17" stroke-width="5" stroke-linejoin="round"/>`);
+    const heart=face.lastElementChild,x=100+side*52+Math.random()*20-10,lean=side*14,size=.8+Math.random()*.4;
+    heart.animate([{transform:`translate(${x}px,14px) scale(0)`},{transform:`translate(${x+side*4}px,-4px) rotate(${lean}deg) scale(${size})`,opacity:1,offset:.35},{transform:`translate(${x+side*12}px,-34px) rotate(${lean}deg) scale(${size})`,opacity:0}],
+      {duration:1000,delay:60+Math.random()*180,easing:'ease-out',fill:'both'}).onfinish=()=>heart.remove();
+  }
+};
 let clock=0;
 const mix=(a,b,p)=>a+(b-a)*p;
 const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+1.7*p*p};
@@ -575,7 +606,7 @@ $('disc').onclick=()=>{
   label();strip();last=performance.now();wake();
 };
 const probe=document.body.appendChild(document.createElement('i'));probe.style.cssText='position:absolute;color:var(--voice);border-color:var(--ink)';
-$('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=document.querySelector('.made>div').innerHTML=FACE;
+$('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=document.querySelector('.made>div').innerHTML=FACE;$('star').firstElementChild.insertAdjacentHTML('beforeend',MOODS);
 choose(true);volume();pick(0);label();
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
@@ -583,7 +614,7 @@ const visible=new Set,watch=new IntersectionObserver(all=>{
 });for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
-calm.onchange=()=>{draw();wake()};
+calm.onchange=()=>{if(calm.matches)look(9);draw();wake()};
 const resized=new ResizeObserver(draw);resized.observe(document.body);
 }</script>
 </body>
