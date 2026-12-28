@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://chvox.app/"><img src=".github/images/banner.png" alt="Chvox: change your voice as you speak" width="100%"></a>
+  <a href="https://chvox.app/"><img src=".github/images/banner.png" alt="Chvox: change your voice in real time with AI" width="100%"></a>
 </p>
 
 <p align="center">
