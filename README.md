@@ -2,19 +2,17 @@
   <a href="https://chvox.app/"><img src=".github/images/banner.png" alt="Chvox: change your voice in real time with AI" width="100%"></a>
 </p>
 
-<p align="center">
-  <b>A free, open source, real-time AI voice changer for Windows, Mac and Linux.</b><br>
-  Most voice changers alter the voice you have. Chvox speaks your words in a completely new one, accent and all.<br>
-  Pick one of its voices or add your own. It all runs on your own computer, and works with Discord, games, D&amp;D and streams.
-</p>
+**Chvox is a free, open source, real-time AI voice changer for Windows, Mac and Linux.**
 
-<p align="center">
+Most voice changers alter the voice you have. Chvox speaks your words in a completely new one, accent and all. Pick one of its voices or add your own. It's easy to set up, runs on your own computer and works with Discord, games, D&D and streams.
+
+<p>
   <a href="../../releases/latest/download/Chvox.exe"><img src=".github/images/get-windows.png" alt="Download for Windows" height="46"></a>&nbsp;
   <a href="../../releases/latest/download/Chvox.dmg"><img src=".github/images/get-mac.png" alt="Download for Mac" height="46"></a>&nbsp;
   <a href="../../releases/latest/download/Chvox-linux-x64"><img src=".github/images/get-linux.png" alt="Download for Linux" height="46"></a>
 </p>
 
-<p align="center">
+<p>
   <a href="https://chvox.app/#setup">How to set it up</a> ·
   <a href="../../releases">All versions</a>
 </p>
