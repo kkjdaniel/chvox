@@ -5,7 +5,7 @@
 <p align="center">
   <b>A free, open source, real-time AI voice changer for Windows, Mac and Linux.</b><br>
   You talk, and speech-to-speech AI says your words in another voice, a moment behind you.<br>
-  It all runs on your own computer, and works with Discord, games, D&amp;D and streams.
+  Pick one of its voices or add your own. It all runs on your own computer, and works with Discord, games, D&amp;D and streams.
 </p>
 
 <p align="center">
@@ -34,8 +34,8 @@ Your new voice starts before you have finished your sentence. It gets quieter or
 - Works offline once the AI models have downloaded
 - Free to use, with no subscription, no paid upgrades and no account
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
+- Custom voices: add your own from a clear recording of at least 5 seconds, which stays on your computer
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
-- Add your own voices from a short recording, which stays on your computer
 - Press pause and people hear your normal voice
 - Adjustable microphone sensitivity, to keep out people talking in the background
 - Updates install in one click
