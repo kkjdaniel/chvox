@@ -420,9 +420,10 @@ const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke
 // Only the big face at the top can be puzzled or poked.
 const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/><path class="brows" d="M59 62q10-7 23-6M115 48q12-11 25-1"/><path class="huh" d="M176-11q1-10 11-10t10 10q0 6-10 11v4M187 16v.1"/></g>`;
 const HEART='M0 11C-19-2-12-13-6-13q4 0 6 5 2-5 6-5C12-13 19-2 0 11z';
-function speak(el,level,puzzled=0){
-  const open=mix(12+30*level,3,puzzled),half=mix(24,11,puzzled),lean=4*puzzled;
-  el.querySelector('.mouth').setAttribute('d',`M${100+6*puzzled-half} ${104+8*puzzled+lean}l${2*half} ${-2*lean}q0 ${open} ${-half} ${open+lean}t${-half} ${lean-open}z`);
+// The mouth talks, rounds into an "o" when he is curious, and shrinks to a crooked line when he is puzzled.
+function speak(el,level,curious=0,puzzled=0){
+  const to=(talk,o,line)=>mix(mix(talk,o,curious),line,puzzled),open=to(12+30*level,10,3),top=to(0,10,0),half=to(24,8,11),bend=to(12,0,5.5),lean=4*puzzled;
+  el.querySelector('.mouth').setAttribute('d',`M${100+6*puzzled-half} ${to(104,117,112)+lean}q${bend} ${-top-lean*bend/half} ${half} ${-top-lean}t${half} ${top-lean}q0 ${open} ${-half} ${open+lean}t${-half} ${lean-open}z`);
 }
 
 const brand=document.querySelector('.logo');
@@ -454,9 +455,9 @@ function strip(){
   const level=Math.max(...[0,1,2].map(i=>tall(at(voice,now-i))));
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
   const glad=$('star').classList.contains('glad');
-  speak($('star'),glad?.6+.25*Math.sin(clock*26):paused?0:level,playing?0:puzzled);
+  speak($('star'),glad?.6+.25*Math.sin(clock*26):paused?0:level,curious,playing?0:puzzled);
 }
-let mouse=null,rest=[0,0],stare=0,near=0,puzzled=0,giggle=0;
+let mouse=null,rest=[0,0],stare=0,near=0,curious=0,puzzled=0,giggle=0;
 const EYES=[72,128],gaze=EYES.map(()=>[0,0]);
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
 document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
@@ -466,7 +467,7 @@ function look(gone){
   const to=mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null;
   const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
   if(on&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=Math.min(0,stare+gone);rest=to||rest}
-  near+=((on?1:0)-near)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
+  near+=((on?1:0)-near)*ease;curious+=((on&&!playing&&!star.classList.contains('glad')?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
   star.style.setProperty('--puzzled',(puzzled*(1+.2*Math.sin(clock*2.5))).toFixed(3));
   const lid=Math.max(.1,Math.min(1,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
   face.querySelectorAll('.eye>g').forEach((eye,k)=>{
