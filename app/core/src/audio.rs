@@ -722,12 +722,19 @@ mod tests {
         let player = Arc::new(Player::default());
         player.add(&[0.5; RATE * 5]);
         let playing = play_to_nobody(player.clone()).unwrap();
-        std::thread::sleep(Duration::from_millis(300));
-        let left = player.seconds();
-        assert!(left > 3.0 && left < 4.95, "{left}");
+        // A busy computer can take a while to get to each step.
+        let wait_until = |what: &str, done: &dyn Fn() -> bool| {
+            let start = Instant::now();
+            while !done() {
+                assert!(start.elapsed() < Duration::from_secs(20), "{what}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait_until("it plays", &|| player.seconds() < 4.95);
+        assert!(player.seconds() > 3.0, "{}", player.seconds());
         assert!(player.take_peak() > 0.4);
         drop(playing);
-        std::thread::sleep(Duration::from_millis(100));
+        wait_until("it ends", &|| Arc::strong_count(&player) == 1);
         let left = player.seconds();
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(player.seconds(), left, "it went on");

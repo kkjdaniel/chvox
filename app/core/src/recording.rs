@@ -359,6 +359,7 @@ impl Track {
 mod tests {
     use super::*;
     use crate::wav::HEADER;
+    use std::ops::Range;
     use std::thread::sleep;
 
     fn folder(name: &str) -> PathBuf {
@@ -510,14 +511,32 @@ mod tests {
         assert_eq!(clock.place(began + after(10) + night), after(10));
     }
 
-    /// Plays to both taps for a while, as the devices would.
-    fn play(taps: [&Tap; 2], seconds: f64) {
+    /// Plays these hundredths of a second to both taps, as the devices would. Each comes with the time that it is
+    /// due, so that it makes no difference how busy the computer is.
+    fn play(taps: [&Tap; 2], start: Instant, parts: Range<usize>) {
+        for i in parts {
+            let at = start + Duration::from_millis(i as u64 * 10);
+            sleep(at.saturating_duration_since(Instant::now()));
+            for (tap, rate) in taps.into_iter().zip([48_000, 16_000]) {
+                if let Some((track, to)) = &*tap.to.lock().unwrap() {
+                    let block = Block {
+                        track: *track,
+                        at,
+                        rate,
+                        sound: tone(rate, i * rate / 100, rate / 100),
+                    };
+                    let _ = to.send(block);
+                }
+            }
+        }
+    }
+
+    /// Waits for as long as a busy computer could need.
+    fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
         let start = Instant::now();
-        for i in 0..(seconds * 100.0) as usize {
-            taps[0].pass(48_000, tone(48_000, i * 480, 480).into_iter());
-            taps[1].pass(16_000, tone(16_000, i * 160, 160).into_iter());
-            let next = start + Duration::from_millis(i as u64 * 10 + 10);
-            sleep(next.saturating_duration_since(Instant::now()));
+        while !done() {
+            assert!(start.elapsed() < Duration::from_secs(20), "{what}");
+            sleep(Duration::from_millis(5));
         }
     }
 
@@ -527,18 +546,20 @@ mod tests {
         let busy = Arc::new(AtomicBool::new(true));
         let still = busy.clone();
         let [voice, original] = taps.clone();
+        let before = Instant::now();
         let start = Recording::start(folder.join("new"), voice, Some(original), move || {
             still.load(Relaxed)
         });
-        play([&taps[0], &taps[1]], 0.5);
-        let length = start.length().as_secs_f64();
-        assert!(
-            !start.stopping() && length > 0.3 && length < 0.6,
-            "{length}"
-        );
+        let began = Instant::now();
+        play([&taps[0], &taps[1]], began, 0..50);
+        let length = || start.length().as_secs_f64();
+        wait_until("its length is told", || length() > 0.45);
+        let longest = (began - before).as_secs_f64() + 0.52;
+        assert!(!start.stopping() && length() < longest, "{}", length());
         start.stop();
         assert!(start.stopping());
-        play([&taps[0], &taps[1]], 0.5);
+        wait_until("your voice ends", || !taps[1].open.load(Relaxed));
+        play([&taps[0], &taps[1]], began, 50..100);
         busy.store(false, Relaxed);
         let path = end(start).unwrap();
 
@@ -561,7 +582,7 @@ mod tests {
         let (folder, taps) = (folder("one"), [Arc::new(Tap::default()), Arc::default()]);
         for count in 1..=2 {
             let recording = Recording::start(folder.clone(), taps[0].clone(), None, || false);
-            play([&taps[0], &taps[1]], 0.1);
+            play([&taps[0], &taps[1]], Instant::now(), 0..10);
             recording.stop();
             assert!(
                 !end(recording)
@@ -578,18 +599,13 @@ mod tests {
     fn it_can_be_played_even_if_it_breaks_off() {
         let (folder, taps) = (folder("cut"), [Arc::new(Tap::default()), Arc::default()]);
         let recording = Recording::start(folder.clone(), taps[0].clone(), None, || true);
-        play([&taps[0], &taps[1]], 1.5);
-        let given_up = Instant::now() + Duration::from_secs(20);
-        let (unfinished, size) = loop {
+        play([&taps[0], &taps[1]], Instant::now(), 0..150);
+        wait_until("it can be played", || {
             let unfinished = fs::read(&files(&folder)[0]).unwrap();
             let size = u32::from_le_bytes(unfinished[40..44].try_into().unwrap()) as usize;
-            // A busy computer can take longer than the second that it should be.
-            if size > 0 || Instant::now() > given_up {
-                break (unfinished, size);
-            }
-            sleep(Duration::from_millis(20));
-        };
-        assert!(size > RATE && size <= unfinished.len() - HEADER, "{size}");
+            assert!(size <= unfinished.len() - HEADER, "{size}");
+            size > RATE
+        });
         let path = recording.finish().unwrap().unwrap();
         assert!(read(&path).len() > RATE * 14 / 10, "even while busy");
         fs::remove_dir_all(&folder).unwrap();
