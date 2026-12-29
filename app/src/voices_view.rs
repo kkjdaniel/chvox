@@ -1,10 +1,12 @@
 use crate::clip;
 use crate::field::{Field, Typed};
+use crate::pitch::MOST;
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, rgb};
 use crate::ui::App;
 use crate::voices::{self, VOICES, Voice};
 use crate::widgets::{
-    BIN, PLAY, STOP, Scrollbar, TICK, TITLE, button, frame, icon, pressable, spinner, tab_key,
+    BIN, PLAY, STOP, Scrollbar, Slid, Slider, TICK, TITLE, button, frame, icon, pressable, spinner,
+    tab_key,
 };
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
@@ -16,13 +18,14 @@ use std::path::Path;
 const ROW: f32 = 44.0;
 const GAP: f32 = 4.0;
 const EDGE: f32 = 12.0;
-const FOOT: f32 = 86.0;
+const FOOT: f32 = 130.0;
 /// Fits Chvox's own voices and half a row, so that one cut in two shows that there are more.
 const LIST: f32 = EDGE + (VOICES.len() as f32 + 0.5) * (ROW + GAP);
 pub const SIZE: (f32, f32) = (360.0, TITLE + LIST + FOOT);
 
 pub struct VoicesView {
     app: Entity<App>,
+    pitch: Entity<Slider>,
     name: Entity<Field>,
     adding: Adding,
     /// Asked to be removed, which takes a second press.
@@ -41,7 +44,15 @@ enum Adding {
 
 impl VoicesView {
     pub fn new(app: Entity<App>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&app, |_, _, cx| cx.notify()).detach();
+        cx.observe(&app, |view, _, cx| view.show_pitch(cx)).detach();
+        let pitch = cx.new(|_| Slider::new(0.5, 0.5).with_places(MOST as u8 * 2 + 1));
+        cx.subscribe(&pitch, |view, _, slid, cx| {
+            view.app.update(cx, |app, cx| match slid {
+                Slid::To(place) => app.set_pitch(pitch_at(*place), cx),
+                Slid::Done => app.use_voice(app.settings.voice, cx),
+            });
+        })
+        .detach();
         let name = cx.new(|cx| Field::new("Name", cx));
         cx.observe(&name, |_, _, cx| cx.notify()).detach();
         cx.subscribe(&name, |view, _, typed, cx| match typed {
@@ -56,15 +67,28 @@ impl VoicesView {
         let middle = EDGE + row * (ROW + GAP) + ROW / 2.0;
         scroll.set_offset(point(px(0.), px((LIST / 2.0 - middle).min(0.0))));
         let bar = cx.new(|_| Scrollbar::new(scroll.clone()));
-        Self {
+        let mut view = Self {
             app,
+            pitch,
             name,
             adding: Adding::No,
             removing: None,
             problem: None,
             scroll,
             bar,
-        }
+        };
+        view.show_pitch(cx);
+        view
+    }
+
+    fn show_pitch(&mut self, cx: &mut Context<Self>) {
+        let settings = &self.app.read(cx).settings;
+        let place = place_of(settings.pitch(settings.voice));
+        self.pitch.update(cx, |slider, cx| {
+            slider.set(place);
+            cx.notify();
+        });
+        cx.notify();
     }
 
     fn choose(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -190,6 +214,26 @@ impl VoicesView {
         }
     }
 
+    /// How high the chosen voice speaks.
+    fn pitch(&self, cx: &mut Context<Self>) -> Div {
+        let settings = &self.app.read(cx).settings;
+        let shown = match settings.pitch(settings.voice) {
+            pitch @ ..0 => format!("\u{2212}{}", -pitch),
+            0 => "0".into(),
+            pitch => format!("+{pitch}"),
+        };
+        div()
+            .h(px(30.))
+            .px(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(14.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child("Pitch")
+            .child(div().flex_1().child(self.pitch.clone()))
+            .child(div().flex_none().w(px(24.)).text_right().child(shown))
+    }
+
     fn foot(&self, cx: &mut Context<Self>) -> Div {
         let small = |text: &str| {
             let colour = if self.problem.is_some() { WARN } else { SOFT };
@@ -213,7 +257,10 @@ impl VoicesView {
                 .justify_center()
                 .on_click(cx.listener(|view, _, window, cx| view.choose(window, cx)));
             let about = small("Needs a clear recording of at least 5 seconds.");
-            return foot.gap(px(6.)).child(choose).child(about.text_center());
+            return foot
+                .child(self.pitch(cx))
+                .child(choose.mt(px(14.)))
+                .child(about.mt(px(6.)).text_center());
         }
         let nameless = self.name.read(cx).text().trim().is_empty();
         let add = button("save", "Add", true)
@@ -303,6 +350,14 @@ impl VoicesView {
             false => row.hover(|s| s.bg(rgb(HOVER))),
         }
     }
+}
+
+/// Where on the slider a pitch is, and the other way round.
+fn place_of(pitch: i8) -> f32 {
+    f32::from(pitch + MOST) / f32::from(MOST * 2)
+}
+fn pitch_at(place: f32) -> i8 {
+    (place * f32::from(MOST * 2)).round() as i8 - MOST
 }
 
 impl Render for VoicesView {

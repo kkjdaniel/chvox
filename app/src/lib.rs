@@ -1,6 +1,8 @@
 pub use chvox_core::{
-    audio, clip, engine, keys, models, recording, session, settings, system, update, voices, vox,
+    audio, clip, engine, keys, models, pitch, recording, session, settings, system, update, voices,
+    vox,
 };
+pub mod dictionary_view;
 pub mod face;
 pub mod field;
 pub mod motion;

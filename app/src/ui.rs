@@ -1,4 +1,5 @@
 use crate::audio::{Devices, Lists};
+use crate::dictionary_view::{self, DictionaryView};
 use crate::engine::{NORMAL, level};
 use crate::face::face;
 use crate::keys::Pause;
@@ -109,7 +110,7 @@ pub struct App {
     loaded: Spring,
     speed: (Instant, u64, f64),
     volume: Entity<Slider>,
-    windows: [Option<AnyWindowHandle>; 2],
+    windows: [Option<AnyWindowHandle>; 3],
 
     off: Spring,
     over: Spring,
@@ -222,7 +223,7 @@ impl App {
             loaded: Spring::at(0.0),
             speed: (Instant::now(), 0, 0.0),
             volume,
-            windows: [None, None],
+            windows: [None; 3],
             off: Spring::at(0.0),
             over: Spring::at(0.0),
             press: Spring::at(0.0),
@@ -251,11 +252,12 @@ impl App {
         let setup = Setup {
             models: self.models.clone(),
             recogniser: self.settings.recogniser,
-            voice: self.settings.voice,
+            voice: self.settings.tuned(self.settings.voice),
             hear: self.settings.hear,
             volume: self.settings.volume,
             feedback: self.settings.feedback,
             sensitivity: self.settings.sensitivity,
+            words: self.settings.words.clone(),
             devices: self.settings.devices.clone(),
         };
         let (events, news) = channel();
@@ -637,17 +639,35 @@ impl App {
         }
     }
 
+    pub fn set_words(&mut self, words: &str, cx: &mut Context<Self>) {
+        if self.settings.words == words {
+            return;
+        }
+        cx.notify();
+        self.settings.words = words.into();
+        self.save();
+        if let Some(live) = &self.live {
+            live.set_words(words);
+        }
+    }
+
     fn apply_volumes(&self) {
         if let Some(live) = &self.live {
             live.set_volumes(self.settings.volume, self.settings.feedback);
         }
     }
 
+    /// Only heard once the voice is used again.
+    pub fn set_pitch(&mut self, pitch: i8, cx: &mut Context<Self>) {
+        self.settings.set_pitch(self.settings.voice, pitch);
+        cx.notify();
+    }
+
     pub fn use_voice(&mut self, voice: &'static Voice, cx: &mut Context<Self>) {
         self.settings.voice = voice;
         self.save();
         if let Some(session) = &self.session {
-            session.use_voice(voice);
+            session.use_voice(self.settings.tuned(voice));
         }
         self.follow_voice();
         cx.notify();
@@ -670,6 +690,7 @@ impl App {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         voices::remove(voice)?;
+        self.settings.set_pitch(voice, 0);
         if self.playing.is_some_and(|(id, ..)| id == voice.id) {
             self.preview(voice, cx);
         }
@@ -704,7 +725,7 @@ impl App {
                 return;
             }
         }
-        let length = live.sample(&level(&voice.sample(), NORMAL));
+        let length = live.sample(&level(&self.settings.tuned(voice).sample(), NORMAL));
         let playing = Some((voice.id, Instant::now(), length));
         self.playing = playing;
         cx.spawn(async move |this, cx| {
@@ -724,6 +745,15 @@ impl App {
         self.open_once(0, cx, move |cx| {
             open_window(cx, "Settings", settings_view::SIZE, |_, cx| {
                 SettingsView::new(app, cx)
+            })
+        });
+    }
+
+    pub fn open_dictionary(&mut self, cx: &mut Context<Self>) {
+        let app = cx.entity();
+        self.open_once(2, cx, move |cx| {
+            open_window(cx, "Dictionary", dictionary_view::SIZE, |window, cx| {
+                DictionaryView::new(app, window, cx)
             })
         });
     }

@@ -1,9 +1,11 @@
 use crate::models::{DETECTOR, Recogniser};
+use crate::names::Names;
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, OfflineTransducerModelConfig, SileroVadModelConfig,
     VadModelConfig, VoiceActivityDetector,
 };
 use std::path::Path;
+use std::sync::Mutex;
 
 /// Samples per second of the voice, and of everything that is played.
 pub const RATE: usize = 24000;
@@ -19,6 +21,7 @@ pub struct Engine {
     recogniser: OfflineRecognizer,
     detector: VoiceActivityDetector,
     pub recognise_every_secs: f64,
+    names: Mutex<Names>,
 }
 
 impl Engine {
@@ -61,6 +64,7 @@ impl Engine {
             recogniser,
             detector,
             recognise_every_secs: which.every,
+            names: Mutex::default(),
         };
         engine.recognise(&vec![0.0; MIC_RATE]);
         Ok(engine)
@@ -76,6 +80,11 @@ impl Engine {
 
     pub fn reset(&self) {
         self.detector.reset();
+    }
+
+    /// Names and other words to listen out for, each on its own line.
+    pub fn use_words(&self, words: &str) {
+        *self.names.lock().unwrap() = Names::new(words);
     }
 
     /// Returns the words heard, and when each one starts in seconds.
@@ -104,7 +113,7 @@ impl Engine {
         } else {
             vec![]
         };
-        (words, starts)
+        self.names.lock().unwrap().put(words, starts)
     }
 }
 

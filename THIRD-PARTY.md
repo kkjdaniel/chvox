@@ -15,6 +15,7 @@ own licence. Its complete source is this repository, plus the exact sources name
 | [GPUI](https://gpui.rs), draws the windows | Apache 2.0 |
 | [Gabarito](app/fonts/Gabarito-OFL.txt) and [Figtree](app/fonts/Figtree-OFL.txt), the typefaces | SIL Open Font License 1.1 |
 | [Phosphor Icons](https://phosphoricons.com) 2.1.1, the [icons](app/icons), also on the website | [MIT](licenses/Phosphor-MIT.txt) |
+| Lists of [common](app/core/src/common.txt) and [well known](app/core/src/known.txt) words from [SCOWL](http://wordlist.aspell.net) 2020.12.07, which tell real words from misheard names | [Its own](licenses/SCOWL.txt), like MIT |
 | Recordings of six speakers from the [CSTR VCTK Corpus](https://doi.org/10.7488/ds/2645), University of Edinburgh, cut and cleaned up, which the voices are modelled on | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 The other Rust libraries are listed in [`app/Cargo.lock`](app/Cargo.lock), each under its own open source licence.

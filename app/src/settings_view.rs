@@ -9,13 +9,13 @@ use crate::widgets::{
 };
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    PathPromptOptions, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    PathPromptOptions, Render, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, Window, div, px,
 };
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
-pub const SIZE: (f32, f32) = (600.0, 629.0);
+pub const SIZE: (f32, f32) = (600.0, 685.0);
 const LISTEN: Duration = Duration::from_millis(100);
 
 pub struct SettingsView {
@@ -277,6 +277,19 @@ impl SettingsView {
         .detach();
     }
 
+    fn dictionary(&self, cx: &mut Context<Self>) -> Div {
+        let words = &self.app.read(cx).settings.words;
+        let text = match words.lines().filter(|line| !line.trim().is_empty()).count() {
+            0 => "No words in dictionary".into(),
+            1 => "1 word in dictionary".into(),
+            count => format!("{count} words in dictionary"),
+        };
+        let open = opener("dictionary", text, "Edit").on_click(cx.listener(|view, _, _, cx| {
+            view.app.update(cx, |app, cx| app.open_dictionary(cx));
+        }));
+        div().flex().child(open)
+    }
+
     fn folder(&self, cx: &mut Context<Self>) -> Div {
         let settings = &self.app.read(cx).settings;
         let folder = settings.recordings_folder();
@@ -284,36 +297,8 @@ impl SettingsView {
             Some(problem) => (WARN, problem.clone()),
             None => (TEXT, settings.recordings_name()),
         };
-        let choose = pressable("folder")
-            .flex_1()
-            .min_w_0()
-            .h(px(42.))
-            .px(px(18.))
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .rounded(px(21.))
-            .bg(rgb(PANEL))
-            .font_weight(FontWeight::SEMIBOLD)
-            .hover(|s| s.bg(rgb(HOVER)))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis_start()
-                    .text_color(rgb(colour))
-                    .child(text),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .font_weight(FontWeight::NORMAL)
-                    .text_size(px(13.))
-                    .text_color(rgb(SOFT))
-                    .child("Change"),
-            )
+        let choose = opener("folder", text, "Change")
+            .text_color(rgb(colour))
             .on_click(cx.listener(|view, _, _, cx| view.choose_folder(cx)));
         let open = link("open", "Open").on_click(move |_, _, cx| {
             let _ = std::fs::create_dir_all(&folder);
@@ -326,6 +311,39 @@ impl SettingsView {
             .child(choose)
             .child(open)
     }
+}
+
+/// Shows what is chosen, and opens something else to change it.
+fn opener(id: &'static str, text: String, action: &'static str) -> Stateful<Div> {
+    pressable(id)
+        .flex_1()
+        .min_w_0()
+        .h(px(42.))
+        .px(px(18.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .rounded(px(21.))
+        .bg(rgb(PANEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(|s| s.bg(rgb(HOVER)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis_start()
+                .child(text),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_weight(FontWeight::NORMAL)
+                .text_size(px(13.))
+                .text_color(rgb(SOFT))
+                .child(action),
+        )
 }
 
 fn row(name: &'static str, control: impl IntoElement) -> Div {
@@ -445,6 +463,7 @@ impl Render for SettingsView {
             .child(rule())
             .child(row("Recognition", self.recogniser.clone()))
             .child(about.mt(px(-8.)))
+            .child(row("Dictionary", self.dictionary(cx)))
             .child(row("Feedback", feedback))
             .child(rule())
             .child(row("Recordings", self.folder(cx)))

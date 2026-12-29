@@ -4,7 +4,7 @@ use crate::keys::Pause;
 use crate::models::Recogniser;
 use crate::recording::{Recording, Tap};
 use crate::streamer::{Piece, Streamer, least};
-use crate::voices::Voice;
+use crate::voices::Tuned;
 use crate::{logbook, vox};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -71,6 +71,8 @@ pub struct Live {
     pub hear: AtomicBool,
     pub talking: AtomicBool,
     least: AtomicU32,
+    /// Until the recogniser has been told.
+    words: Mutex<Option<String>>,
     pub passes: AtomicBool,
     pub passing: AtomicBool,
     shared: AtomicBool,
@@ -128,6 +130,11 @@ impl Live {
         self.least.store(least(sensitivity).to_bits(), Relaxed);
     }
 
+    /// Names and other words to listen out for, each on its own line.
+    pub fn set_words(&self, words: &str) {
+        *self.words.lock().unwrap() = Some(words.into());
+    }
+
     /// Plays something to the headset only, over whatever else is heard there. Returns how long it lasts.
     pub fn sample(&self, sound: &[f32]) -> Duration {
         self.headset.lay_over(sound);
@@ -162,11 +169,12 @@ impl Live {
 pub struct Setup {
     pub models: PathBuf,
     pub recogniser: &'static Recogniser,
-    pub voice: &'static Voice,
+    pub voice: Tuned,
     pub hear: bool,
     pub volume: f32,
     pub feedback: f32,
     pub sensitivity: f32,
+    pub words: String,
     pub devices: Choice,
 }
 
@@ -184,6 +192,7 @@ impl Session {
         });
         live.set_volumes(setup.volume, setup.feedback);
         live.set_sensitivity(setup.sensitivity);
+        live.set_words(&setup.words);
         let shared = live.clone();
         std::thread::spawn(move || {
             if let Err(stop) = run(setup, &pause, &shared, &events) {
@@ -194,7 +203,7 @@ impl Session {
     }
 
     /// Speaks with another voice from the next phrase on.
-    pub fn use_voice(&self, voice: &'static Voice) {
+    pub fn use_voice(&self, voice: Tuned) {
         if let Some(vox) = vox::get() {
             vox.use_voice(voice);
         }
@@ -342,7 +351,7 @@ pub fn listen(
 ) -> End {
     let [cable, headset] = players;
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
-    let mut streamer = Streamer::new(engine);
+    let mut streamer = Streamer::new(engine.clone());
     let mut paused = pause.on();
     let mut since = Instant::now();
     live.passing.store(false, Relaxed);
@@ -388,6 +397,9 @@ pub fn listen(
         }
         live.passing.store(false, Relaxed);
         streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
+        if let Some(words) = live.words.lock().unwrap().take() {
+            engine.use_words(&words);
+        }
         let was = streamer.talking;
         logbook::heard(&chunk, || streamer.talking || speaker.busy());
         let piece = streamer.feed(&chunk, next.is_some());

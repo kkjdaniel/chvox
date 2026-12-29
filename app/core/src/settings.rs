@@ -1,10 +1,15 @@
 use crate::audio::{Choice, Picked};
 use crate::models::{self, Recogniser};
+use crate::pitch;
 use crate::system;
-use crate::voices::{self, Voice};
+use crate::voices::{self, Tuned, Voice};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// Some words to show what the list is for, until it is changed.
+pub const EXAMPLES: &str = "Kobold\nTabaxi\nTiefling\nEldritch Blast";
 
 pub fn folder() -> PathBuf {
     system::data()
@@ -42,6 +47,10 @@ pub struct Settings {
     /// Whether your original voice is recorded too.
     pub original: bool,
     pub voice: &'static Voice,
+    /// By the id of each voice that does not speak at its usual one.
+    pub pitches: BTreeMap<String, i8>,
+    /// Names and other words to listen out for, each on its own line.
+    pub words: String,
     pub recogniser: &'static Recogniser,
     pub next: Option<&'static Recogniser>,
 }
@@ -50,6 +59,23 @@ impl Settings {
     pub fn load() -> Self {
         let text = fs::read_to_string(folder().join("settings.json")).unwrap_or_default();
         Self::from_json(&serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    /// How many half tones higher than usual this voice speaks, or lower if below 0.
+    pub fn pitch(&self, voice: &Voice) -> i8 {
+        self.pitches.get(voice.id).copied().unwrap_or(0)
+    }
+
+    pub fn set_pitch(&mut self, voice: &Voice, pitch: i8) {
+        match pitch.clamp(-pitch::MOST, pitch::MOST) {
+            0 => self.pitches.remove(voice.id),
+            pitch => self.pitches.insert(voice.id.into(), pitch),
+        };
+    }
+
+    pub fn tuned(&self, voice: &'static Voice) -> Tuned {
+        let pitch = self.pitch(voice);
+        Tuned { voice, pitch }
     }
 
     pub fn recordings_folder(&self) -> PathBuf {
@@ -87,6 +113,12 @@ impl Settings {
                 .as_f64()
                 .map_or(usual, |v| v.clamp(0.0, most) as f32)
         };
+        let pitches = saved["pitches"].as_object().into_iter().flatten();
+        let pitches = pitches.filter_map(|(id, pitch)| {
+            let pitch = i8::try_from(pitch.as_i64()?).ok()?;
+            let known = pitch != 0 && pitch.abs() <= pitch::MOST;
+            known.then(|| (id.clone(), pitch))
+        });
         Self {
             hear: saved["hear"].as_bool().unwrap_or(true),
             volume: number("volume", 1.0, 2.0),
@@ -100,6 +132,8 @@ impl Settings {
             recordings: saved["recordings"].as_str().map(PathBuf::from),
             original: saved["original"].as_bool().unwrap_or(false),
             voice: voices::find(saved["voice"].as_str().unwrap_or_default()),
+            pitches: pitches.collect(),
+            words: saved["words"].as_str().unwrap_or(EXAMPLES).into(),
             recogniser: models::find(saved["recogniser"].as_str(), &models::folder()),
             next: models::known(saved["next"].as_str()),
         }
@@ -121,6 +155,8 @@ impl Settings {
             "recordings": self.recordings.as_ref().map(|folder| folder.to_string_lossy()),
             "original": self.original,
             "voice": self.voice.id,
+            "pitches": self.pitches,
+            "words": self.words,
             "recogniser": self.recogniser.id,
             "next": self.next.map(|next| next.id),
         })
@@ -152,6 +188,15 @@ mod tests {
         assert_eq!(settings.recordings_name(), home.display().to_string());
         settings.hear = false;
         (settings.volume, settings.sensitivity) = (0.5, 0.25);
+        assert_eq!(settings.words, EXAMPLES);
+        settings.words = String::new();
+        let [first, second] = [0, 1].map(|i| &voices::VOICES[i]);
+        for (voice, wanted, given) in [(first, -3, -3), (second, 100, pitch::MOST)] {
+            settings.set_pitch(voice, wanted);
+            assert_eq!(settings.tuned(voice).pitch, given);
+        }
+        settings.set_pitch(second, 0);
+        assert_eq!((settings.pitch(first), settings.pitches.len()), (-3, 1));
         for recogniser in models::RECOGNISERS {
             (settings.recogniser, settings.next) = (recogniser, Some(recogniser));
             assert_eq!(Settings::from_json(&settings.to_json()), settings);
@@ -163,5 +208,9 @@ mod tests {
             name,
         });
         assert_eq!(Settings::from_json(&settings.to_json()), settings);
+        let odd = json!({"pitches": {"a": 99, "b": "2", "c": 0, "d": -2}, "words": 5});
+        let odd = Settings::from_json(&odd);
+        assert_eq!(odd.pitches, BTreeMap::from([("d".to_string(), -2)]));
+        assert_eq!(odd.words, EXAMPLES);
     }
 }

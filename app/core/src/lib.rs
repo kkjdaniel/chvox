@@ -5,6 +5,8 @@ pub mod engine;
 pub mod keys;
 pub mod logbook;
 pub mod models;
+pub mod names;
+pub mod pitch;
 pub mod recording;
 pub mod session;
 pub mod settings;

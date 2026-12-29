@@ -34,9 +34,11 @@ Chvox is speech to speech: you talk, and the AI says your words in your new voic
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
 - Custom voices: add your own from a clear recording of at least 5 seconds, which stays on your computer
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
+- Make any voice higher or lower
 - Press pause and people hear your normal voice
 - Record your new voice, and your original one beside it if you like, to a folder you choose
 - Adjustable microphone sensitivity, to keep out people talking in the background
+- Your own dictionary, so that names and other unusual words are heard right
 - Updates install in one click
 
 ## What you need

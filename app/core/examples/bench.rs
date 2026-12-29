@@ -563,11 +563,12 @@ fn session() {
     let setup = Setup {
         models: models::folder(),
         recogniser: &models::FULL,
-        voice: &VOICES[0],
+        voice: (&VOICES[0]).into(),
         hear: false,
         volume: 1.0,
         feedback: 1.0,
         sensitivity: 1.0,
+        words: String::new(),
         devices: choice.clone(),
     };
     let running = Session::start(setup, Arc::new(Pause::default()), events);

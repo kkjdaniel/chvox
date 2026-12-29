@@ -317,6 +317,8 @@ impl Render for Toggle {
 pub struct Slider {
     value: f32,
     usual: f32,
+    /// How far apart the places are that it can be in, if not anywhere.
+    step: Option<f32>,
     dragging: bool,
     over: bool,
     grow: Spring,
@@ -338,6 +340,7 @@ impl Slider {
         Self {
             value,
             usual,
+            step: None,
             dragging: false,
             over: false,
             grow: Spring::at(0.0),
@@ -346,8 +349,18 @@ impl Slider {
         }
     }
 
+    /// Can only be in as many places, all as far apart.
+    pub fn with_places(mut self, places: u8) -> Self {
+        self.step = Some(1.0 / f32::from(places - 1));
+        self
+    }
+
     pub fn set(&mut self, value: f32) {
-        self.value = value.clamp(0.0, 1.0);
+        let value = value.clamp(0.0, 1.0);
+        self.value = match self.step {
+            Some(step) => (value / step).round() * step,
+            None => value,
+        };
     }
 
     fn slide(&mut self, value: f32, cx: &mut Context<Self>) {
@@ -471,9 +484,10 @@ impl Render for Slider {
                 }),
             )
             .on_key_down(cx.listener(|slider, event: &KeyDownEvent, _, cx| {
+                let step = slider.step.unwrap_or(0.05);
                 let step = match event.keystroke.key.as_str() {
-                    "left" | "down" => -0.05,
-                    "right" | "up" => 0.05,
+                    "left" | "down" => -step,
+                    "right" | "up" => step,
                     _ => return,
                 };
                 slider.set(slider.value + step);
@@ -487,6 +501,8 @@ impl Render for Slider {
 /// Lies over a list to show that there is more of it: a bar that can be dragged, and ends that fade out.
 pub struct Scrollbar {
     list: ScrollHandle,
+    /// Whether the list fades where it goes on.
+    fades: bool,
     /// How far below its top the bar was grabbed.
     held: Option<f32>,
     over: bool,
@@ -508,9 +524,15 @@ impl Scrollbar {
     pub fn new(list: ScrollHandle) -> Self {
         Self {
             list,
+            fades: true,
             held: None,
             over: false,
         }
+    }
+
+    pub fn without_fades(mut self) -> Self {
+        self.fades = false;
+        self
     }
 
     /// Nothing if all of the list is in view.
@@ -566,9 +588,11 @@ impl Scrollbar {
             let shades = linear_gradient(angle, clear, linear_color_stop(edge, 1.0));
             window.paint_quad(fill(part, shades));
         };
-        fade(list.top(), 0.0, self.scrolled());
-        let below = bar.most - self.scrolled();
-        fade(list.bottom() - px(FADE), 180.0, below);
+        if self.fades {
+            fade(list.top(), 0.0, self.scrolled());
+            let below = bar.most - self.scrolled();
+            fade(list.bottom() - px(FADE), 180.0, below);
+        }
         let busy = self.over || self.held.is_some();
         let width = if busy { 6.0 } else { 4.0 };
         let place = Bounds::new(

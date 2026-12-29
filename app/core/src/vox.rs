@@ -1,6 +1,6 @@
 use crate::engine::{RATE, loudest, loudness};
 use crate::session::{Event, Step};
-use crate::voices::{VOICES, Voice};
+use crate::voices::{Tuned, VOICES};
 use crate::{logbook, models, settings, system};
 use libloading::Library;
 use std::collections::{HashMap, VecDeque};
@@ -95,8 +95,8 @@ pub struct Vox {
     jobs: Mutex<Sender<Job>>,
     output: Mutex<Option<Play>>,
     waiting: Mutex<VecDeque<Phrase>>,
-    voice: Mutex<&'static Voice>,
-    ready: Mutex<&'static Voice>,
+    voice: Mutex<Tuned>,
+    ready: Mutex<Tuned>,
     troubles: Mutex<Vec<Event>>,
 }
 
@@ -108,9 +108,10 @@ pub fn get() -> Option<&'static Vox> {
 
 pub fn start(
     models: &Path,
-    voice: &'static Voice,
+    voice: impl Into<Tuned>,
     tell: impl Fn(Step) + Send + 'static,
 ) -> Result<(), String> {
+    let voice = voice.into();
     if let Some(vox) = VOX.get() {
         vox.use_voice(voice);
         return Ok(());
@@ -154,14 +155,14 @@ impl Vox {
     }
 
     /// Speaks with another voice from the next phrase on. It gets ready at once, if nothing is being said.
-    pub fn use_voice(&self, voice: &'static Voice) {
-        *self.voice.lock().unwrap() = voice;
+    pub fn use_voice(&self, voice: impl Into<Tuned>) {
+        *self.voice.lock().unwrap() = voice.into();
         let _ = self.send(Job::Change);
     }
 
     pub fn changing(&self) -> bool {
-        let chosen = self.voice.lock().unwrap().id;
-        chosen != self.ready.lock().unwrap().id
+        let chosen = self.voice.lock().unwrap().key();
+        chosen != self.ready.lock().unwrap().key()
     }
 
     /// Gets ready for a phrase, so that its first words are not kept waiting.
@@ -261,8 +262,8 @@ fn seconds(text: &str) -> f64 {
     (text.chars().count() + 1) as f64 / 18.0
 }
 
-fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver<Job>, vox: &Vox) {
-    logbook::about("Voice", voice.name);
+fn run(mut engine: Engine, gain: f32, mut voice: Tuned, work: &Receiver<Job>, vox: &Vox) {
+    logbook::about("Voice", &voice.name());
     let mut level = Level {
         gain,
         wanted: 1.0,
@@ -276,23 +277,24 @@ fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver
     };
     loop {
         let chosen = *vox.voice.lock().unwrap();
-        if chosen.id != voice.id {
+        if chosen.key() != voice.key() {
             state.phrase_prepared = false;
             match engine.use_voice(chosen, 1, |_| ()) {
                 Ok(gain) => {
                     (voice, level.gain, state.gain_to_usual_level) = (chosen, gain, gain);
-                    logbook::about("Voice", voice.name);
+                    logbook::about("Voice", &voice.name());
                     *vox.ready.lock().unwrap() = chosen;
                 }
                 Err(trouble) => {
                     let mut wanted = vox.voice.lock().unwrap();
-                    if wanted.id == chosen.id {
+                    if wanted.key() == chosen.key() {
                         *wanted = voice;
                     }
                     drop(wanted);
                     vox.report(Event::Notice(format!(
                         "{} could not be used, so you still sound like {}: {trouble}",
-                        chosen.name, voice.name
+                        chosen.name(),
+                        voice.name()
                     )));
                 }
             }
@@ -552,7 +554,7 @@ struct Engine {
     calls: Calls,
     session: *mut c_void,
     request: *mut c_void,
-    gains: HashMap<&'static str, f32>,
+    gains: HashMap<(&'static str, i8), f32>,
 }
 
 impl Engine {
@@ -661,22 +663,22 @@ impl Engine {
 
     fn use_voice(
         &mut self,
-        voice: &'static Voice,
+        voice: Tuned,
         lines: usize,
         tell: impl Fn(usize),
     ) -> Result<f32, String> {
         let request = unsafe { (self.calls.request_create)() };
         let before = std::mem::replace(&mut self.request, request);
-        let gain = self
-            .describe(&voice.copies())
-            .and_then(|()| match self.gains.get(voice.id) {
-                Some(gain) => Ok((*gain, true)),
-                None => self.warm_up(lines, tell),
-            });
+        let gain =
+            self.describe(&voice.copies())
+                .and_then(|()| match self.gains.get(&voice.key()) {
+                    Some(gain) => Ok((*gain, true)),
+                    None => self.warm_up(lines, tell),
+                });
         let unused = match gain {
             Ok((gain, sure)) => {
                 if sure {
-                    self.gains.insert(voice.id, gain);
+                    self.gains.insert(voice.key(), gain);
                 }
                 before
             }

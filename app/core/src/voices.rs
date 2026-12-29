@@ -5,6 +5,7 @@
 //! a small file with its name.
 use crate::clip::{LENGTH, ending_in_pause};
 use crate::engine::RATE;
+use crate::pitch::shifted;
 use crate::settings;
 use crate::wav::{self, HEADER, header};
 use serde_json::{Value, json};
@@ -21,6 +22,42 @@ pub struct Voice {
     pub about: &'static str,
     pub colour: u32,
     files: [&'static [u8]; 2],
+}
+
+/// A voice, and how many half tones higher than usual it speaks, or lower if below 0.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Tuned {
+    pub voice: &'static Voice,
+    pub pitch: i8,
+}
+
+impl From<&'static Voice> for Tuned {
+    fn from(voice: &'static Voice) -> Self {
+        Self { voice, pitch: 0 }
+    }
+}
+
+impl Tuned {
+    /// What tells it from any other.
+    pub fn key(&self) -> (&'static str, i8) {
+        (self.voice.id, self.pitch)
+    }
+
+    pub fn name(&self) -> String {
+        match self.pitch {
+            0 => self.voice.name.into(),
+            pitch => format!("{}, pitch {pitch:+}", self.voice.name),
+        }
+    }
+
+    /// What the engine copies the voice from.
+    pub fn copies(&self) -> Vec<f32> {
+        ending_in_pause(shifted(&read(self.voice.files[0]), self.pitch))
+    }
+
+    pub fn sample(&self) -> Vec<f32> {
+        shifted(&read(self.voice.files[1]), self.pitch)
+    }
 }
 
 /// The first is used until another is chosen.
@@ -110,15 +147,6 @@ pub fn remove(voice: &Voice) -> Result<(), String> {
 }
 
 impl Voice {
-    /// What the engine copies the voice from.
-    pub fn copies(&self) -> Vec<f32> {
-        ending_in_pause(read(self.files[0]))
-    }
-
-    pub fn sample(&self) -> Vec<f32> {
-        read(self.files[1])
-    }
-
     /// Whether someone added it, so that it can be removed too.
     pub fn is_added(&self) -> bool {
         self.id.starts_with(OWN)
@@ -204,6 +232,7 @@ fn read(wav: &[u8]) -> Vec<f32> {
 mod tests {
     use super::*;
     use crate::engine::loudest;
+    use crate::pitch::MOST;
 
     #[test]
     fn every_voice_has_recordings_in_the_right_format() {
@@ -215,10 +244,13 @@ mod tests {
                 assert_eq!(number(24) as usize, RATE);
                 assert_eq!(number(32) >> 16, 16, "bits");
             }
-            let copies = voice.copies();
-            assert_eq!(copies.len(), LENGTH, "{}", voice.id);
-            let end = loudest(&copies[LENGTH - RATE / 10..]);
-            assert!(end < loudest(&copies) / 10.0, "{} ends in a word", voice.id);
+            for pitch in [-MOST, 0, MOST] {
+                let copies = Tuned { voice, pitch }.copies();
+                assert_eq!(copies.len(), LENGTH, "{} at {pitch}", voice.id);
+                let end = loudest(&copies[LENGTH - RATE / 10..]);
+                let most = loudest(&copies) / 10.0;
+                assert!(end < most, "{} ends in a word at {pitch}", voice.id);
+            }
         }
     }
 
@@ -238,7 +270,7 @@ mod tests {
         assert!(first.is_added() && !VOICES[0].is_added());
         assert!(first.id != second.id && first.colour != second.colour);
         assert_eq!(load(&folder), [first, second]);
-        let heard = load(&folder)[0].copies();
+        let heard = Tuned::from(load(&folder)[0]).copies();
         assert!(heard.iter().zip(&sound).all(|(a, b)| (a - b).abs() < 0.001));
 
         fs::write(folder.join(format!("{}.wav", second.id)), "cut off").unwrap();
