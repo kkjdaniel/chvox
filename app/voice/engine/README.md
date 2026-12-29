@@ -22,10 +22,12 @@ Our changes are marked `CHVOX`:
 
 - `audiocpp.h` and `audiocpp.cpp`: `audiocpp_stream_push_text`, to send words as they arrive, along with the words that
   will probably follow.
-- `voxtream3/generation.cpp`: speaks with three phonemes ahead, like the original VoXtream3. It used to wait for about
-  30, which added a long delay. The words that will probably follow count as those three, so a word is spoken to its
-  end at once, or all but its last sound, which then waits for the next words. They shape how it sounds and are not
-  meant to be spoken themselves, though now and then the first sound of one is. Most of the voice prompt is taken in
+- `voxtream3/generation.cpp`: speaks once five phonemes are there, from the one that is next. It used to wait for about
+  30, which added a long delay. The original VoXtream3 has three, but with so few it now and then said the next word too
+  early, and then again when it got to it ("going to to call"). Five makes no measurable delay, and six is no better.
+  The words that will probably follow count too, so with enough of them a word is spoken to its end at once, and
+  otherwise its last sounds wait for the next words. They shape how it sounds and are not meant to be spoken
+  themselves, though now and then the first sound of one is. Most of the voice prompt is taken in
   when a phrase begins, not with its first words, which made those 0.1 s late. With each bit of sound it says how many
   phonemes are still to be spoken, which paces the voice. It never leaves a phoneme out: when it could, it now and
   then ran through the last words of a phrase without saying them. A phrase stays at its first phoneme until there is
