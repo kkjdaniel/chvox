@@ -1,6 +1,6 @@
 use crate::engine::{Engine, LOUDNESS, MIC_RATE, loudness};
 use crate::logbook;
-use crate::words::{is_sound, joined, plain};
+use crate::words::{is_sound, joined, plain, sound_to_say};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -17,6 +17,9 @@ const QUIET_SECS: f64 = 0.16;
 const QUIET_LOUDNESS_RATIO: f32 = 0.2;
 const FIRST_PIECE_MIN_WORDS: usize = 2;
 const LOOK_AHEAD_WORDS: usize = 3;
+/// A number can become this many fewer words, as "five pounds and twenty pence" does. Words further back than this
+/// that look like the last ones said are from earlier on, and would all be said again.
+const MOST_WORDS_BACK: usize = 6;
 const MARKS: [char; 6] = ['.', ',', '?', '!', ';', ':'];
 
 #[derive(Clone, Debug, Default)]
@@ -27,8 +30,6 @@ pub struct Piece {
     /// What will probably follow. The voice does not say it, but shapes the words as if it were coming.
     /// Without any text, this is all that has changed.
     pub next: String,
-    /// Your own laugh or murmur, played instead of the text.
-    pub sound: Option<Vec<f32>>,
 }
 
 impl Piece {
@@ -161,18 +162,13 @@ impl Streamer {
         self.next_piece(ended)
     }
 
-    /// Finish off whatever you were in the middle of saying, and start afresh. Only words are said: when
-    /// pausing cuts a sound short, others hear the rest of it from you.
+    /// Finish off whatever you were in the middle of saying, and start afresh.
     pub fn flush(&mut self) -> Option<Piece> {
         let was = std::mem::take(&mut self.talking);
         self.engine.reset();
         self.heard = false;
         self.before.clear();
-        if was {
-            self.next_piece(true).filter(|piece| piece.sound.is_none())
-        } else {
-            None
-        }
+        if was { self.next_piece(true) } else { None }
     }
 
     fn make_recognition_due(&mut self) {
@@ -205,19 +201,11 @@ impl Streamer {
         }
 
         if self.said.iter().chain(&ready).all(|w| is_sound(w)) {
-            if !ended {
-                return None;
-            }
-            let sound = self.engine.own_sound(&self.audio);
-            let text = if now.is_empty() {
-                "your own sound".to_string()
-            } else {
-                now.join(" ")
-            };
-            return (!sound.is_empty()).then(|| Piece {
-                text: format!("[{text}]"),
+            let text = now.iter().find_map(|w| sound_to_say(w));
+            return text.filter(|_| ended).map(|text| Piece {
+                text: text.to_string(),
                 ended: true,
-                sound: Some(sound),
+                loudness: self.listen_to_loudness(),
                 ..Default::default()
             });
         }
@@ -245,7 +233,6 @@ impl Streamer {
             ended: phrase_ends,
             loudness: self.listen_to_loudness(),
             next: self.told_look_ahead.clone(),
-            sound: None,
         })
     }
 
@@ -379,8 +366,9 @@ fn resume_point(now: &[String], said: &[String]) -> usize {
         rows.push(row);
     }
     let misfit = |end: usize| rows[tail.len()][end] + 0.01 * end.abs_diff(expected) as f64;
+    let earliest = expected.saturating_sub(MOST_WORDS_BACK).min(now.len());
     // The earliest of equally good places.
-    (0..=now.len()).fold(0, |best, end| {
+    (earliest..=now.len()).fold(earliest, |best, end| {
         if misfit(end) < misfit(best) {
             end
         } else {
@@ -569,6 +557,10 @@ mod tests {
         assert_eq!(left("a big dog ran", "a big cat"), "ran");
         assert_eq!(left("I think we should", "I I think"), "we should");
         assert_eq!(left("no no no no", "no no"), "no no");
+        let now = "I was going to call you yesterday, but my phone died on the way home, and by the time I had charged it";
+        let said = "I was going to call you yesterday but my phone died on the way home. and by the time I was in the call";
+        let again = left(now, said);
+        assert!(again.split(' ').count() < 6, "says it all again: {again}");
         let now = "it costs five pounds and twenty pence but he paid ten euros for it";
         assert_eq!(left(now, "it costs £5.20 but he paid 10 euros"), "for it");
     }

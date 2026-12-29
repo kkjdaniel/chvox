@@ -27,9 +27,15 @@ const SLOWEST_FRAMES_AHEAD: f64 = 5.0;
 /// many after the last word of a phrase, which would keep the next phrase waiting. The faintest sounds of
 /// speech, like the end of "off", are twice as loud.
 const SILENT: f32 = 0.005;
-/// The engine begins every phrase with a click that is this loud at most, and often with a frame of
-/// nothing else. A first frame with a sound of the first word in it is louder.
+/// The engine often begins a phrase with a frame of nothing. A first frame with a sound of the first word in it is
+/// louder than this.
 const START: f32 = 0.015;
+/// Once it is on the last phoneme of a phrase, so many frames this quiet mean that the voice is done. Now and then
+/// it went on after them, and said the last word again like an echo. The gap before the "t" in "fact" is shorter.
+const DONE: f32 = 0.01;
+const DONE_FRAMES: usize = 2;
+/// The engine's first sound of every phrase jumps up from nothing, and that click takes this long to fade.
+const CLICK: usize = RATE * 3 / 100;
 /// Every word is louder than this in places. Now and then the voice makes nothing but silence of a short
 /// phrase like "No.", and then it has another go at it: up to so many times, as the engine does itself when
 /// it is given a whole text at once.
@@ -75,13 +81,12 @@ const ADDED: usize = 24;
 const SLICES: f32 = 75.0;
 
 type Play = Box<dyn Fn(&[f32]) + Send>;
-type Phrase = VecDeque<(f64, Option<f32>)>;
+type Phrase = VecDeque<(f64, f32)>;
 
 enum Job {
     PreparePhrase,
     Say { text: String, look_ahead: String },
     LookAhead(String),
-    Sound(Vec<f32>),
     End,
     Change,
 }
@@ -167,7 +172,7 @@ impl Vox {
     /// `next` is what will probably follow: it is not said, but the words sound as if it were coming.
     pub fn say(&self, text: &str, next: &str, loudness: f32) -> Result<(), String> {
         if let Some(last) = self.waiting.lock().unwrap().back_mut() {
-            last.push_back((seconds(text), Some(loudness)));
+            last.push_back((seconds(text), loudness));
         }
         self.send(Job::Say {
             text: text.to_string(),
@@ -178,14 +183,6 @@ impl Vox {
     /// Tells the voice what will probably follow the words it has, when that changes.
     pub fn expect(&self, next: &str) {
         let _ = self.send(Job::LookAhead(next.to_string()));
-    }
-
-    /// Plays your own sound once everything before it has been said.
-    pub fn play_own(&self, sound: Vec<f32>) -> Result<(), String> {
-        if let Some(last) = self.waiting.lock().unwrap().back_mut() {
-            last.push_back((sound.len() as f64 / RATE as f64, None));
-        }
-        self.send(Job::Sound(sound))
     }
 
     pub fn end(&self) -> Result<(), String> {
@@ -222,7 +219,7 @@ impl Vox {
     fn play(&self, sound: &mut [f32], level: &mut Level) {
         if let Some(phrase) = self.waiting.lock().unwrap().front_mut() {
             let mut made = sound.len() as f64 / RATE as f64;
-            while let Some((left, Some(loudness))) = phrase.front_mut() {
+            while let Some((left, loudness)) = phrase.front_mut() {
                 level.wanted = *loudness / LEVEL;
                 if *left > made {
                     *left -= made;
@@ -306,10 +303,6 @@ fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver
                 state.phrase_prepared = state.phrase_prepared || engine.begin().is_ok();
                 continue;
             }
-            Ok(Job::Sound(sound)) => {
-                vox.hand_over(&sound);
-                continue;
-            }
             Ok(Job::End) => {
                 vox.finished();
                 continue;
@@ -317,14 +310,13 @@ fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver
             Ok(Job::Change | Job::LookAhead(_)) => continue,
             Err(_) => return,
         };
-        let (mut ended, mut own) = (false, vec![]);
+        let mut ended = false;
         let play = |sound: &mut [f32]| vox.play(sound, &mut level);
         let said = phrase(
             &engine,
             (&first, look_ahead),
             work,
             &mut ended,
-            &mut own,
             &mut state,
             play,
         );
@@ -338,12 +330,8 @@ fn run(mut engine: Engine, gain: f32, mut voice: &'static Voice, work: &Receiver
         while !ended {
             match work.recv() {
                 Ok(Job::Say { .. } | Job::LookAhead(_) | Job::Change | Job::PreparePhrase) => {}
-                Ok(Job::Sound(sound)) => own.extend(sound),
                 Ok(Job::End) | Err(_) => ended = true,
             }
-        }
-        if !own.is_empty() {
-            vox.hand_over(&own);
         }
         vox.finished();
     }
@@ -387,7 +375,6 @@ fn phrase(
     (first, mut look_ahead): (&str, String),
     work: &Receiver<Job>,
     ended: &mut bool,
-    own: &mut Vec<f32>,
     state: &mut AcrossPhrases,
     mut play: impl FnMut(&mut [f32]),
 ) -> Result<(), String> {
@@ -400,6 +387,8 @@ fn phrase(
     let mut unvoiced_words = Some(first.to_string());
     let (mut spoke, mut goes) = (false, GOES);
     let mut trailing_silence: Vec<Vec<f32>> = vec![];
+    let mut quiet_frames_at_the_end = 0;
+    let mut first_frame = true;
     loop {
         while !*ended {
             match work.try_recv() {
@@ -427,7 +416,6 @@ fn phrase(
                         format!("is told the end, and says the rest at {rate} syllables a second")
                     });
                 }
-                Ok(Job::Sound(sound)) => own.extend(sound),
                 Ok(Job::Change | Job::PreparePhrase) => {}
                 Err(TryRecvError::Empty) => break,
             }
@@ -445,9 +433,12 @@ fn phrase(
         let asked = Instant::now();
         match engine.make()? {
             Made::Frame {
-                sound,
+                mut sound,
                 unsaid_phonemes: left,
             } => {
+                if std::mem::take(&mut first_frame) {
+                    hush_click(&mut sound);
+                }
                 logbook::voice_goes_on();
                 let took = asked.elapsed().as_secs_f64();
                 state.slowest_frame_secs = took.max(state.slowest_frame_secs * 0.98);
@@ -456,6 +447,15 @@ fn phrase(
                 let loudest = loudest(&sound) * state.gain_to_usual_level;
                 if loudest > VOICED {
                     unvoiced_words = None;
+                }
+                let at_the_end = *ended && unvoiced_words.is_none() && left <= 1;
+                quiet_frames_at_the_end = match at_the_end && loudest < DONE {
+                    true => quiet_frames_at_the_end + 1,
+                    false => 0,
+                };
+                if quiet_frames_at_the_end == DONE_FRAMES {
+                    logbook::note("voice", || "has said the phrase".into());
+                    return Ok(());
                 }
                 let silent = loudest < SILENT;
                 if !spoke && loudest < START
@@ -487,6 +487,7 @@ fn phrase(
                 });
                 goes -= 1;
                 trailing_silence.clear();
+                first_frame = true;
                 engine.begin()?;
                 engine.push(words, "", false)?;
                 engine.end(syllables_per_sec_for_unbegun_phrase(words))?;
@@ -497,6 +498,12 @@ fn phrase(
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
+    }
+}
+
+fn hush_click(sound: &mut [f32]) {
+    for (i, v) in sound.iter_mut().take(CLICK).enumerate() {
+        *v *= (i as f32 / CLICK as f32).powi(2);
     }
 }
 
@@ -815,6 +822,20 @@ mod tests {
         let whole = "I was going to call you yesterday, but my phone died.";
         assert_eq!(syllables_per_sec_for_unbegun_phrase(whole), CLEAR as f32);
         assert!(syllables_per_sec_for_unbegun_phrase("Give me one") > CALM + 1.0);
+    }
+
+    #[test]
+    fn the_click_at_the_start_goes_and_the_first_word_stays() {
+        // As the engine makes it: a jump that fades within 25 ms.
+        let click = |i: usize| 0.0107 * (-(i as f32) / (RATE as f32 * 0.008)).exp();
+        let mut sound: Vec<f32> = (0..RATE * 2 / 25).map(click).collect();
+        let before = loudest(&sound);
+        hush_click(&mut sound);
+        assert!(loudest(&sound) < before / 10.0, "{}", loudest(&sound));
+        let mut word = vec![0.3; RATE * 2 / 25];
+        hush_click(&mut word);
+        assert_eq!(word[0], 0.0);
+        assert!(word[CLICK..].iter().all(|v| *v == 0.3));
     }
 
     #[test]

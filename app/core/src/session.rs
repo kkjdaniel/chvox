@@ -441,10 +441,9 @@ impl Speaker {
             }
             return;
         }
-        let sent = match (vox::get(), piece.sound) {
-            (Some(vox), Some(sound)) => vox.play_own(sound),
-            (Some(vox), None) => vox.say(&piece.text, &piece.next, piece.loudness),
-            (None, _) => Err("the voice is not running".into()),
+        let sent = match vox::get() {
+            Some(vox) => vox.say(&piece.text, &piece.next, piece.loudness),
+            None => Err("the voice is not running".into()),
         };
         let _ = self.events.send(Event::Said {
             text: piece.text,

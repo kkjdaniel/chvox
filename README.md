@@ -26,7 +26,7 @@ Most voice changers alter the voice you have. Chvox speaks your words in a compl
 
 ## Features
 
-Chvox is speech to speech: you talk, and the AI says your words in your new voice, a moment behind you. It starts before you have finished your sentence and gets quieter or louder as you do. When you laugh, people hear your own laugh.
+Chvox is speech to speech: you talk, and the AI says your words in your new voice, a moment behind you. It starts before you have finished your sentence and gets quieter or louder as you do. It says your "um"s and "hmm"s too, and leaves out laughs, so that people don't hear your own voice.
 
 - Your voice is changed on your own computer. No third party processes it, and nothing is recorded unless you press record
 - Works offline once the AI models have downloaded

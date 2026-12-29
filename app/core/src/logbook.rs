@@ -189,11 +189,10 @@ impl Book {
             "" => String::new(),
             next => format!(" then probably \"{next}\""),
         };
-        let text = match (&piece.sound, piece.text.as_str()) {
-            (Some(_), text) => format!("{text} as your own sound"),
-            (None, "") if then.is_empty() => return,
-            (None, "") => then.trim_start().to_string(),
-            (None, text) => {
+        let text = match piece.text.as_str() {
+            "" if then.is_empty() => return,
+            "" => then.trim_start().to_string(),
+            text => {
                 self.given.push(text.to_string());
                 format!("\"{text}\"{then}")
             }
@@ -559,24 +558,21 @@ mod tests {
     fn what_went_to_the_voice_is_noted_and_summed_up() {
         let (mut book, clock) = started();
         feed(&mut book, &clock, 1..=5, true);
-        let piece = |text: &str, next: &str, sound: Option<Vec<f32>>| Piece {
+        let piece = |text: &str, next: &str| Piece {
             text: text.into(),
             next: next.into(),
-            sound,
             ..Default::default()
         };
-        book.given(&piece("I think", "we should", None), clock.at(0.5));
-        book.given(&piece("", "we should go", None), clock.at(0.5));
-        book.given(&piece("", "", None), clock.at(0.5));
-        book.given(&piece("we should", "", None), clock.at(0.5));
-        book.given(&piece("[laugh]", "", Some(vec![])), clock.at(0.5));
+        book.given(&piece("I think", "we should"), clock.at(0.5));
+        book.given(&piece("", "we should go"), clock.at(0.5));
+        book.given(&piece("", ""), clock.at(0.5));
+        book.given(&piece("we should", ""), clock.at(0.5));
         let entry = book.close().unwrap();
         let lines: Vec<&str> = entry.lines.iter().map(|(.., text)| text.as_str()).collect();
         let wanted = [
             "\"I think\" then probably \"we should\"",
             "then probably \"we should go\"",
             "\"we should\"",
-            "[laugh] as your own sound",
         ];
         assert_eq!(lines, wanted);
         assert_eq!(entry.given, "I think we should");

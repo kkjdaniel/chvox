@@ -106,21 +106,6 @@ impl Engine {
         };
         (words, starts)
     }
-
-    pub fn own_sound(&self, audio: &[f32]) -> Vec<f32> {
-        let peak = loudest(audio);
-        if peak < QUIET {
-            return vec![];
-        }
-        let now = loudness(audio);
-        let gain = (now.clamp(*LOUDNESS.start(), *LOUDNESS.end()) / now).min(0.95 / peak);
-        let step = MIC_RATE as f64 / RATE as f64;
-        let mut x: Vec<f32> = (0..audio.len() * RATE / MIC_RATE)
-            .map(|i| between(audio, i as f64 * step) * gain)
-            .collect();
-        soften(&mut x);
-        x
-    }
 }
 
 pub fn loudness(x: &[f32]) -> f32 {
