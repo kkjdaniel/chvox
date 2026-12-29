@@ -101,7 +101,7 @@ index f0259db..53140dd 100644
      if (session == nullptr || out_event == nullptr) {
          return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "session and out_event must be non-null");
 diff --git a/src/community_models/voxtream3/generation.cpp b/src/community_models/voxtream3/generation.cpp
-index 2282b32..4850f6f 100644
+index 2282b32..107fac6 100644
 --- a/src/community_models/voxtream3/generation.cpp
 +++ b/src/community_models/voxtream3/generation.cpp
 @@ -10,6 +10,9 @@
@@ -114,17 +114,28 @@ index 2282b32..4850f6f 100644
  #include <algorithm>
  #include <cmath>
  #include <deque>
-@@ -61,6 +64,9 @@ struct GeneratorRuntime::Impl {
+@@ -23,6 +26,8 @@ namespace engine::community_models::voxtream3 {
+ namespace {
+ constexpr int64_t kHidden = 1024, kPhoneCache = 1024, kTemporalCache = 640, kTemporalWindow = 625;
+ constexpr int64_t kMutablePhones = 6 * 5;  // phone transformer layers × look-ahead per layer
++// CHVOX: the most frames of silence that a phrase waits through at its first phoneme.
++constexpr int64_t kSilentOpening = 5;
+ constexpr float kMasked = -std::numeric_limits<float>::infinity();
+ struct VoiceIdentity {
+     runtime::AudioBuffer audio;
+@@ -61,6 +66,11 @@ struct GeneratorRuntime::Impl {
      int64_t eos_frame = -1, onset_frame = -1, pointer = 0, stall_anchor = -1;
      int32_t previous_semantic = 0;
      int forced_steps = 0;
 +    // CHVOX: where the words end and the look-ahead begins, and a step that waits for more words.
 +    int64_t committed = 0;
 +    int held_shift = -1, held_count = 0;
++    // CHVOX: what the model would have done next, had the phrase not been waiting to be heard.
++    int32_t unheld_state = 0;
      bool active = false, final_text = false, done = false, prefilled = false, restart_pending = false;
      std::map<std::pair<int64_t, int64_t>, int> repeats;
      std::set<int64_t> restarted;
-@@ -87,6 +93,7 @@ struct GeneratorRuntime::Impl {
+@@ -87,6 +97,7 @@ struct GeneratorRuntime::Impl {
          active = false; done = false; final_text = false; prefilled = false; restart_pending = false;
          prompt_frames = last_step_phones = local_end = generated = 0;
          eos_frame = onset_frame = stall_anchor = -1; forced_steps = 0;
@@ -132,7 +143,7 @@ index 2282b32..4850f6f 100644
          previous_word.clear(); previous_language = 0;
          phones.clear(); languages.clear(); phone_embeddings.clear(); prompt_inputs.clear(); recent_inputs.clear();
          repeats.clear(); restarted.clear(); rate_history.clear(); current_counts.fill(1);
-@@ -206,9 +213,11 @@ struct GeneratorRuntime::Impl {
+@@ -206,9 +217,11 @@ struct GeneratorRuntime::Impl {
          debug::trace_log_scalar("voxtream3.temporal.rebuild_frames", static_cast<int64_t>(inputs.size()));
      }
  
@@ -147,7 +158,7 @@ index 2282b32..4850f6f 100644
              std::vector<int32_t> codes(8, 2049);
              std::vector<float> tail(512, 0);
              std::array<int32_t, 2> special{1, 1};
-@@ -231,12 +240,12 @@ struct GeneratorRuntime::Impl {
+@@ -231,12 +244,12 @@ struct GeneratorRuntime::Impl {
              for (size_t i = 0; i < input.size(); ++i) input[i] += text[i];
              prompt_inputs.push_back(std::move(input));
          }
@@ -164,17 +175,39 @@ index 2282b32..4850f6f 100644
      }
  
      int32_t draw(const std::vector<float> & scores, sampling::HfSamplingOptions params,
-@@ -273,6 +282,9 @@ struct GeneratorRuntime::Impl {
+@@ -273,13 +286,29 @@ struct GeneratorRuntime::Impl {
              if (rate_weight) states[state] += rate_weight * (std::log(target_counts[state] / target_total) -
                                                                             std::log(current_counts[state] / current_total));
          }
 +        // CHVOX: no frame leaves a phoneme out. With the two states that do, the model now and then ran
 +        // through the last words of a phrase in two frames and never said them.
 +        states[4] = states[5] = kMasked;
++        // CHVOX: while nothing has been heard yet, the phrase stays at its first phoneme. The model often begins
++        // with silence, and went on through the first word in it, which was then never said.
++        const auto unheld_states = states;
++        const bool silent = onset_frame < 0 && generated < kSilentOpening;
++        const bool waiting = silent && pointer >= prompt_frames;
++        for (int64_t state = 0; silent && state < 4; ++state) {
++            const auto next = pointer + state / 2 + state % 2;
++            if (next > std::max(pointer, prompt_frames)) states[static_cast<size_t>(state)] = kMasked;
++        }
          sampling::HfSamplingOptions state_options;
          state_options.temperature = options.temperature;
          state_options.do_sample = options.temperature > 0;
-@@ -291,6 +303,32 @@ struct GeneratorRuntime::Impl {
+         state_options.top_p = options.top_p;
+         const auto state = draw(states, state_options, generated * 2, "voxtream3.duration_state");
+-        current_counts[static_cast<size_t>(state)] += 1;
+-        rate_history.push_back(state);
++        unheld_state = waiting ? draw(unheld_states, state_options, generated * 2, "voxtream3.duration_state") : state;
++        // CHVOX: waiting is not talking slowly, and would make the rest of the phrase faster.
++        if (!waiting) {
++            current_counts[static_cast<size_t>(state)] += 1;
++            rate_history.push_back(state);
++        }
+         if (rate_history.size() > 25) { current_counts[static_cast<size_t>(rate_history.front())] -= 1; rate_history.pop_front(); }
+         std::vector<float> audio(2050);
+         for (size_t i = 0; i < audio.size(); ++i) audio[i] = semantic_guidance * logits[static_cast<size_t>(state) * 2050 + i] +
+@@ -291,6 +320,32 @@ struct GeneratorRuntime::Impl {
          return {token, state};
      }
  
@@ -207,7 +240,7 @@ index 2282b32..4850f6f 100644
      std::optional<std::vector<float>> next() {
          if (!active) throw std::runtime_error("VoXtream3 generation has not started");
          while (!done) {
-@@ -298,12 +336,19 @@ struct GeneratorRuntime::Impl {
+@@ -298,12 +353,19 @@ struct GeneratorRuntime::Impl {
              // Upstream polls the text iterator before each frame. In the push API,
              // yield to the producer while appends can still change the current row.
              // Stable rows and final text can drain without waiting for more input.
@@ -229,7 +262,23 @@ index 2282b32..4850f6f 100644
              else {
                  auto input = phone_pair(selected_phones[0], selected_phones[1]);
                  for (size_t i = 0; i < input.size(); ++i) input[i] += previous_audio_input[i];
-@@ -369,25 +414,9 @@ struct GeneratorRuntime::Impl {
+@@ -314,7 +376,8 @@ struct GeneratorRuntime::Impl {
+                 while (recent_inputs.size() > tail_limit) recent_inputs.pop_front();
+             }
+             auto semantic = heads.semantic(hidden, speaker_projection);
+-            const auto [token, state] = sample_semantic(semantic.logits);
++            auto [token, state] = sample_semantic(semantic.logits);
++            const bool unheard = onset_frame < 0;
+             depth.reset();
+             std::vector<int32_t> frame{token};
+             std::vector<int32_t> codes(8, 0); codes[0] = codes[4] = token;
+@@ -365,29 +428,15 @@ struct GeneratorRuntime::Impl {
+                 double power = 0; for (float v : *audio) power += static_cast<double>(v) * v;
+                 if (onset_frame < 0 && power / audio->size() > 1e-5) onset_frame = generated;
+             }
++            // CHVOX: this frame is the first that is heard, so the phrase need not wait for another.
++            if (unheard && onset_frame >= 0) state = unheld_state;
+             previous_semantic = token;
              if (eos_frame >= 0 && generated >= eos_frame) done = true;
              else {
                  const auto shift = state / 2, count = state % 2 + 1;
@@ -258,7 +307,7 @@ index 2282b32..4850f6f 100644
              }
              ++generated;
              if (generated >= static_cast<int64_t>(options.duration_sec * 12.5) + 1) {
-@@ -408,6 +437,7 @@ GeneratorRuntime::~GeneratorRuntime() = default;
+@@ -408,6 +457,7 @@ GeneratorRuntime::~GeneratorRuntime() = default;
  void GeneratorRuntime::reset() { impl_->reset(); }
  bool GeneratorRuntime::completed() const { return impl_->done; }
  void GeneratorRuntime::update_speaking_rate(float rate) { impl_->set_rate(rate); }
@@ -266,7 +315,7 @@ index 2282b32..4850f6f 100644
  
  void GeneratorRuntime::begin(const runtime::AudioBuffer & reference, std::string language, GenerationOptions options) {
      auto & p = *impl_; p.reset(); p.options = options; p.language = std::move(language); p.rng.seed(options.seed);
-@@ -432,40 +462,70 @@ void GeneratorRuntime::begin(const runtime::AudioBuffer & reference, std::string
+@@ -432,40 +482,70 @@ void GeneratorRuntime::begin(const runtime::AudioBuffer & reference, std::string
      p.phones.assign(static_cast<size_t>(p.prompt_frames), PhoneRow{4, 0, 0, 0, 0, 0, 0});
      p.phones.front()[0] = 1;
      p.languages.assign(static_cast<size_t>(p.prompt_frames), p.language_id);

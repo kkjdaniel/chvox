@@ -18,6 +18,8 @@ const LEAST: usize = 150;
 /// Of a longer file, only the first minutes are looked at.
 const MINUTES: usize = 10;
 const GAP: usize = RATE * 3 / 10;
+/// Frames without speech that make a pause. The silence inside a word, as before a "t", is shorter.
+const PAUSE: usize = 8;
 
 const UNREADABLE: &str = "Chvox cannot read that file. Try a WAV, MP3, M4A or FLAC.";
 const SHORT: &str = "There is too little speech in that file. Choose one with at least 5 seconds.";
@@ -90,15 +92,7 @@ fn at_our_rate(sound: Vec<f32>, rate: usize) -> Result<Vec<f32>, String> {
 
 /// Picks the piece with the most speech in it. A shorter recording is repeated until it is long enough.
 fn cut(sound: &[f32]) -> Result<Vec<f32>, String> {
-    let frames: Vec<f32> = sound.chunks(FRAME).map(loudest).collect();
-    let mut sorted = frames.clone();
-    sorted.sort_by(|a, b| b.total_cmp(a));
-    // Not the very loudest, which may be a knock on the microphone.
-    let loud = sorted.get(RATE / FRAME).copied().unwrap_or(0.0);
-    if loud < 0.003 {
-        return Err(SHORT.into());
-    }
-    let speech: Vec<bool> = frames.iter().map(|v| *v > loud / 12.0).collect();
+    let speech = speech(sound).ok_or(SHORT)?;
     let span = (LENGTH / FRAME).min(speech.len());
     let from = busiest(&speech, span);
     let piece = &speech[from..from + span];
@@ -124,6 +118,35 @@ fn cut(sound: &[f32]) -> Result<Vec<f32>, String> {
     let gain = (NORMAL / loudness(&x)).min(0.95 / loudest(&x));
     x.iter_mut().for_each(|v| *v *= gain);
     Ok(x)
+}
+
+/// The same recording, moved round so that it ends in its longest pause. The engine goes on from it as if it had
+/// just said it, and one that stops in the middle of a word spoils the first word of a phrase.
+pub fn ending_in_pause(mut sound: Vec<f32>) -> Vec<f32> {
+    let speech = speech(&sound).unwrap_or_default();
+    let pauses = speech.chunk_by(|a, b| a == b).scan(0, |end, frames| {
+        let from = *end;
+        *end += frames.len();
+        Some((frames.len(), from, frames[0]))
+    });
+    let longest = pauses
+        .filter(|(length, _, talking)| !talking && *length >= PAUSE)
+        .max_by_key(|(length, ..)| *length);
+    if let Some((_, from, _)) = longest {
+        let end = ((from + PAUSE) * FRAME).min(sound.len());
+        sound.rotate_left(end);
+    }
+    sound
+}
+
+/// Which frames have speech in them, unless there is next to no sound at all.
+fn speech(sound: &[f32]) -> Option<Vec<bool>> {
+    let frames: Vec<f32> = sound.chunks(FRAME).map(loudest).collect();
+    let mut sorted = frames.clone();
+    sorted.sort_by(|a, b| b.total_cmp(a));
+    // Not the very loudest, which may be a knock on the microphone.
+    let loud = sorted.get(RATE / FRAME).copied().unwrap_or(0.0);
+    (loud >= 0.003).then(|| frames.iter().map(|v| *v > loud / 12.0).collect())
 }
 
 /// Where the `span` frames with the most speech begin, in a pause if there is one that is nearly as good.
@@ -177,6 +200,35 @@ mod tests {
     fn a_short_recording_is_said_again() {
         let x = cut(&talk(6, 0.2)).unwrap();
         assert!(loudest(&x[RATE * 8..RATE * 9]) > 0.1);
+    }
+
+    #[test]
+    fn a_recording_is_moved_round_to_end_in_its_longest_pause() {
+        let mut sound = talk(11, 0.2);
+        assert!(loudest(&sound[sound.len() - PAUSE * FRAME..]) > 0.1);
+        sound[RATE * 4..RATE * 5].fill(0.0);
+        let moved = ending_in_pause(sound.clone());
+        assert_eq!(moved.len(), sound.len());
+        let (rest, pause) = moved.split_at(moved.len() - PAUSE * FRAME);
+        assert_eq!(loudest(pause), 0.0);
+        assert!(
+            loudest(&rest[rest.len() - FRAME..]) > 0.1,
+            "no more silence than that"
+        );
+        assert_eq!(moved[0], 0.0, "the rest of the pause is at the beginning");
+        let sorted = |mut x: Vec<f32>| {
+            x.sort_by(f32::total_cmp);
+            x
+        };
+        assert_eq!(sorted(moved), sorted(sound), "nothing is lost");
+    }
+
+    #[test]
+    fn a_recording_without_a_pause_stays_as_it_is() {
+        let hum: Vec<f32> = (0..RATE * 11).map(|i| (i as f32 * 0.05).sin()).collect();
+        assert_eq!(ending_in_pause(hum.clone()), hum);
+        assert_eq!(ending_in_pause(vec![0.0; RATE]), vec![0.0; RATE]);
+        assert_eq!(ending_in_pause(vec![]), Vec::<f32>::new());
     }
 
     #[test]

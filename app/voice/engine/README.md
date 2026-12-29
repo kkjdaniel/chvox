@@ -28,7 +28,8 @@ Our changes are marked `CHVOX`:
   meant to be spoken themselves, though now and then the first sound of one is. Most of the voice prompt is taken in
   when a phrase begins, not with its first words, which made those 0.1 s late. With each bit of sound it says how many
   phonemes are still to be spoken, which paces the voice. It never leaves a phoneme out: when it could, it now and
-  then ran through the last words of a phrase without saying them.
+  then ran through the last words of a phrase without saying them. A phrase stays at its first phoneme until there is
+  something to hear, as the model often begins with silence and went through the first word in it.
 - `voxtream3/phonemes.cpp`: reads words together with the one that will probably follow, as "the" sounds different
   before "apple".
 - `voxtream3/session.cpp`: passes those two things on.

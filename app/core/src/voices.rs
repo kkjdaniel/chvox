@@ -3,7 +3,7 @@
 //!
 //! The ones that people add themselves are in the folder `voices` beside the settings, each as a recording and
 //! a small file with its name.
-use crate::clip::LENGTH;
+use crate::clip::{LENGTH, ending_in_pause};
 use crate::engine::RATE;
 use crate::settings;
 use crate::wav::{self, HEADER, header};
@@ -110,8 +110,9 @@ pub fn remove(voice: &Voice) -> Result<(), String> {
 }
 
 impl Voice {
+    /// What the engine copies the voice from.
     pub fn copies(&self) -> Vec<f32> {
-        read(self.files[0])
+        ending_in_pause(read(self.files[0]))
     }
 
     pub fn sample(&self) -> Vec<f32> {
@@ -202,6 +203,7 @@ fn read(wav: &[u8]) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::loudest;
 
     #[test]
     fn every_voice_has_recordings_in_the_right_format() {
@@ -213,7 +215,10 @@ mod tests {
                 assert_eq!(number(24) as usize, RATE);
                 assert_eq!(number(32) >> 16, 16, "bits");
             }
-            assert_eq!(voice.copies().len(), LENGTH, "{}", voice.id);
+            let copies = voice.copies();
+            assert_eq!(copies.len(), LENGTH, "{}", voice.id);
+            let end = loudest(&copies[LENGTH - RATE / 10..]);
+            assert!(end < loudest(&copies) / 10.0, "{} ends in a word", voice.id);
         }
     }
 
