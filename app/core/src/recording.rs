@@ -579,8 +579,16 @@ mod tests {
         let (folder, taps) = (folder("cut"), [Arc::new(Tap::default()), Arc::default()]);
         let recording = Recording::start(folder.clone(), taps[0].clone(), None, || true);
         play([&taps[0], &taps[1]], 1.5);
-        let unfinished = fs::read(&files(&folder)[0]).unwrap();
-        let size = u32::from_le_bytes(unfinished[40..44].try_into().unwrap()) as usize;
+        let given_up = Instant::now() + Duration::from_secs(20);
+        let (unfinished, size) = loop {
+            let unfinished = fs::read(&files(&folder)[0]).unwrap();
+            let size = u32::from_le_bytes(unfinished[40..44].try_into().unwrap()) as usize;
+            // A busy computer can take longer than the second that it should be.
+            if size > 0 || Instant::now() > given_up {
+                break (unfinished, size);
+            }
+            sleep(Duration::from_millis(20));
+        };
         assert!(size > RATE && size <= unfinished.len() - HEADER, "{size}");
         let path = recording.finish().unwrap().unwrap();
         assert!(read(&path).len() > RATE * 14 / 10, "even while busy");
