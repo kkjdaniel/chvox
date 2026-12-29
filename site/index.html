@@ -76,8 +76,10 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 @keyframes rock{20%{transform:rotate(-10deg) scale(1.06)}45%{transform:rotate(7deg) scale(1.06)}70%{transform:rotate(-3deg)}}
 @keyframes blink{8%,30%{transform:none}19%{transform:scaleY(.1)}}
 @keyframes talk{15%{transform:scaleY(.35)}32%{transform:scaleY(1.15)}48%{transform:scaleY(.4)}66%{transform:scaleY(1.1)}82%{transform:scaleY(.7)}}
-nav{display:flex;flex-wrap:wrap;gap:0 20px;font-weight:600}nav a{position:relative;line-height:44px;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:0 20px;margin-left:auto;font-weight:600}nav a{position:relative;line-height:44px;text-decoration:none}
 nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height:3px;border-radius:2px;background:currentColor}
+.hub{display:grid;place-items:center;width:44px;height:44px;margin:0 -8px 0 -12px;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.hub:hover{transform:scale(1.12)}}
+@media(max-width:640px){nav{order:1;width:100%}}
 
 .hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
 .hero .tag{font-weight:700;margin-bottom:14px}
@@ -183,13 +185,13 @@ footer p{max-width:52rem}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
 @media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.hub,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <!-- Every icon on the page: Phosphor Icons 2.1.1 (phosphoricons.com), MIT licence, copyright 2023 Phosphor Icons.
-     Bold for the page, fill for the platforms and the pause badge. Only the character is our own drawing, and the line through the card. -->
+     Bold for the page, fill for the platforms, GitHub and the pause badge. Only the character is our own drawing, and the line through the card. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-minus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/></symbol>
 <symbol id="i-close" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol>
@@ -211,12 +213,14 @@ footer p{max-width:52rem}
 <symbol id="i-windows" viewBox="0 0 256 256"><path d="M104,144v51.64a8,8,0,0,1-8,8,8.54,8.54,0,0,1-1.43-.13l-64-11.64A8,8,0,0,1,24,184V144a8,8,0,0,1,8-8H96A8,8,0,0,1,104,144Zm-2.87-89.78a8,8,0,0,0-6.56-1.73l-64,11.64A8,8,0,0,0,24,72v40a8,8,0,0,0,8,8H96a8,8,0,0,0,8-8V60.36A8,8,0,0,0,101.13,54.22ZM208,136H128a8,8,0,0,0-8,8v57.45a8,8,0,0,0,6.57,7.88l80,14.54A7.61,7.61,0,0,0,208,224a8,8,0,0,0,8-8V144A8,8,0,0,0,208,136Zm5.13-102.14a8,8,0,0,0-6.56-1.73l-80,14.55A8,8,0,0,0,120,54.55V112a8,8,0,0,0,8,8h80a8,8,0,0,0,8-8V40A8,8,0,0,0,213.13,33.86Z"/></symbol>
 <symbol id="i-mac" viewBox="0 0 256 256"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></symbol>
 <symbol id="i-linux" viewBox="0 0 256 256"><path d="M161.22,209.74a4,4,0,0,1-3.31,6.26H98.1a4,4,0,0,1-3.31-6.26,40,40,0,0,1,66.43,0Zm68.93,3.37a8.29,8.29,0,0,1-6.43,2.89H184.56a4,4,0,0,1-3.76-2.65,56,56,0,0,0-105.59,0A4,4,0,0,1,71.45,216H32.23a8.2,8.2,0,0,1-6.42-2.93A8,8,0,0,1,25.75,203c.06-.07,7.64-9.78,15.12-28.72C47.77,156.8,56,127.64,56,88a72,72,0,0,1,144,0c0,39.64,8.23,68.8,15.13,86.28,7.48,18.94,15.06,28.65,15.13,28.74A8,8,0,0,1,230.15,213.11ZM88,100a12,12,0,1,0,12-12A12,12,0,0,0,88,100Zm79.16,32.42a8,8,0,0,0-10.73-3.58L128,143.06,99.58,128.84a8,8,0,0,0-7.15,14.32l32,16a8,8,0,0,0,7.15,0l32-16A8,8,0,0,0,167.16,132.42ZM168,100a12,12,0,1,0-12,12A12,12,0,0,0,168,100Z"/></symbol>
+<symbol id="i-github" viewBox="0 0 256 256"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></symbol>
 </svg>
 
 <div class="sun">
 <header>
   <a class="logo" href="#main"><svg width="40" height="40" viewBox="0 6 200 200" aria-hidden="true"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round"/><g class="eyes"><ellipse cx="68" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="71.84" cy="68.816" r="4.6" fill="#fff"/><ellipse cx="132" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="135.84" cy="68.816" r="4.6" fill="#fff"/></g><path class="lips" d="M74 106h52q0 26-26 26t-26-26z" fill="#1c1a17" stroke="#1c1a17" stroke-width="5.5" stroke-linejoin="round"/></svg>Chvox</a>
   <nav aria-label="Main"><a href="#voices">Voices</a><a href="#features">Features</a><a href="#setup">Set up</a><a href="#download">Download</a></nav>
+  <a class="hub" href="https://github.com/kkjdaniel/chvox" aria-label="Chvox on GitHub"><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-github"/></svg></a>
 </header>
 <main id="main">
 <div class="band hero">
@@ -277,7 +281,7 @@ footer p{max-width:52rem}
   <p class="lead">Just talk. The AI listens to your words and says them in your new voice. It starts while you are still finishing your sentence, with up to sub-second latency, so the conversation keeps flowing.</p>
   <div class="box" style="margin-top:36px"><h3>You say it, they hear it</h3><div class="wave" style="margin-top:14px" data-clip="chat"></div></div>
   <div class="pair">
-    <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="quiet"></div></div>
+    <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="mood"></div></div>
     <div class="box"><h3>Smooth, natural speech</h3><p>The AI speaks in whole, flowing phrases, so you sound like a person and not a robot reading out words. Laughs are left out, so people don’t hear your own voice.</p><canvas id="smooth" aria-hidden="true"></canvas></div>
   </div>
 </section>
@@ -362,7 +366,7 @@ const BUILDS=[
 ].map(b=>({...b,...RELEASE[b.os]}));
 const CLIPS={
   chat:[[65,282,290,186,130,88,54,29,22,11,1,0,0,0,7,109,202,140,21,241,109,22,113,132,89,72,144,123,78,32,140,114,100,93,118,125,92,55,31,11,8,4,11,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,227,189,112,28,13,73,174,292,186,159,61,41,111,96,65,36,62,71,50,70,128,111,93,54,61,65,52,90,132,135,142,104,84,76,42,2,5,3,1,19,40,120,242,139,156,214,120,36,8,15,78,77,84,65,46,18,55,36,20,114,142,95,58,55,33,12,11,148,141,88,28,22,54,53,42,10,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,98,225,198,170,107,61,43,9,1,2,1,1,1,1,2,1,5,1,1,76,73,17,238,227,162,113,236,139,41,133,155,48,53,180,166,115,110,97,48,25,5,7,2,13,5,3,1,1,1,1,1,1,1,1,0,0,0,0,0,9,63,120,91,21,1,37,214,225,194,234,123,36,68,182,143,135,88,93,120,114,121,118,110,82,53,27,14,36,70,71,47,80,69,87,122,149,122,80,45,17,2,1,2,1,1,1,2,1,2,1,2,2,2,2,1,3,9,75,49,103,168,146,74,7,10,141,130,154,149,122,80,49,72,80,10,8,75,138,103,78,74,73,19,0,73,101,53,14,16,13,6,1,2,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],
-  quiet:[[65,282,290,186,130,88,54,29,22,11,1,0,0,0,7,109,202,140,21,241,109,22,113,132,89,72,144,123,78,32,140,114,100,93,118,125,92,55,31,11,8,4,11,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,227,189,112,28,3,18,44,73,47,40,15,10,28,24,16,9,16,18,13,17,32,28,23,13,15,16,13,23,33,34,35,26,21,19,11,0,1,1,0,5,10,30,61,35,39,54,30,9,2,4,19,19,21,16,12,4,14,9,5,28,36,24,14,14,8,3,3,37,35,22,7,6,13,13,10,3,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,1,1,1,1,121,237,219,155,48,16,5,2,1,1,0,1,0,1,11,100,115,43,246,218,131,121,203,159,46,44,124,103,27,40,177,202,156,115,83,80,114,104,58,8,4,1,9,2,2,1,2,0,0,1,1,1,1,1,1,1,1,1,1,1,48,70,89,34,15,5,18,87,108,105,50,5,7,25,25,14,9,4,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,2,1,21,33,20,47,53,59,55,39,67,45,50,64,52,49,39,16,8,22,33,39,57,36,4,3,33,41,36,46,37,29,15,9,22,3,22,38,29,19,23,25,2,10,32,15,5,4,4,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]};
+  mood:[[7,33,36,25,18,15,13,10,11,7,1,0,0,0,1,22,36,25,4,51,25,6,32,47,34,29,69,61,41,18,87,81,73,71,106,132,114,79,58,26,41,41,134,19,1,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,60,301,261,163,41,16,88,204,342,227,194,76,67,254,262,176,99,188,197,127,159,282,260,214,123,156,160,115,175,244,247,254,190,160,163,105,5,16,15,5,16,29,64,113,58,53,68,41,12,3,6,36,34,35,26,19,8,24,13,6,33,41,27,16,17,10,3,3,39,37,23,7,7,23,30,23,5],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,19,35,36,24,11,2,0,2,7,21,21,33,44,44,10,17,37,14,10,37,33,22,26,66,55,0,61,74,47,61,55,36,18,3,1,7,6,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,21,92,136,64,24,1,67,246,232,205,157,50,57,175,128,111,92,104,98,122,136,131,116,89,70,55,27,2,13,1,0,0,1,0,1,0,1,0,34,100,83,85,154,148,144,124,90,69,38,11,1,1,0,1,5,10,43,26,60,77,73,20,4,16,51,40,68,67,46,29,44,13,3,40,49,39,29,19,8,1,0,0,0,0,0,0,0,0,25,28,1,6,44,41,20]]};
 const VOICES=[
   {name:'American woman',about:'Medium pitch',file:'audio/american-woman.wav',colour:'#6fd6d0',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,12,97,191,206,172,114,105,73,24,1,11,5,5,5,3,91,127,12,113,209,45,15,184,141,87,90,104,24,135,179,116,73,132,84,142,118,92,37,8,9,6,30,26,7,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,8,121,228,166,122,101,36,118,23,220,194,216,168,40,22,151,170,121,83,106,85,30,22,135,128,112,65,0,0,104,115,62,13,106,68,57,70,72,61,53,56,71,36,4,1,3,5,4,5,5,5,3,2,20,46,133,92,215,148,71,2,9,112,132,111,113,95,96,63,18,98,14,7,47,95,78,66,45,53,3,12,35,32,23,23,53,40,24,5,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {name:'English man',about:'Medium pitch',file:'audio/english-man.wav',colour:'#8fc7ff',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,147,318,342,262,113,79,143,121,58,29,109,225,180,78,10,23,103,147,72,40,31,56,12,35,142,172,174,101,105,105,132,116,62,37,15,4,6,4,6,2,2,3,3,4,3,3,2,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,13,67,75,41,20,2,25,22,171,183,235,149,33,29,78,119,135,93,28,100,49,28,63,111,133,112,88,74,1,67,72,69,57,26,9,3,2,29,53,37,35,76,101,78,48,38,26,17,2,0,0,0,0,0,0,0,0,1,1,1,1,1,2,1,2,1,2,9,41,113,86,238,263,153,19,9,51,111,149,143,90,41,59,12,8,72,138,129,103,88,87,9,19,22,110,81,38,15,9,10,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
