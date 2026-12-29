@@ -137,6 +137,10 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
 .who .btn{width:50px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
 #smooth{display:block;width:100%;height:110px;margin-top:34px}
+.tune canvas{display:block;width:100%;height:110px;margin-top:26px}.tune>div{display:flex;align-items:center;gap:16px;margin-top:22px;font-weight:700}.tune output{width:1.8rem;text-align:right}
+.rail{position:relative;flex:1;margin:0 8px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--v,50%),var(--tint) var(--v,50%))}.rail i{position:absolute;top:-8px;left:var(--v,50%);width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--sun);border:4px solid var(--ink)}
+.words{margin-top:26px}.sheet{padding:14px 20px;border:2px solid var(--ink);border-radius:20px;background:var(--tint)}.box .sheet p{margin:0;height:1.75em;line-height:1.75}.sheet p:last-child::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-.18em;background:currentColor}
+.words blockquote{margin:20px 0 0;font:600 1.25rem/1.35 Gabarito,sans-serif}.words b{font-weight:600;transition:color .25s}.words.known b{color:var(--voice)}
 
 
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
@@ -184,7 +188,7 @@ footer p{max-width:52rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
+@media(max-width:374px){.words blockquote{font-size:1.1rem}.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.hub,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
@@ -284,6 +288,12 @@ footer p{max-width:52rem}
     <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="mood"></div></div>
     <div class="box"><h3>Smooth, natural speech</h3><p>The AI speaks in whole, flowing phrases, so you sound like a person and not a robot reading out words. Laughs are left out, so people don’t hear your own voice.</p><canvas id="smooth" aria-hidden="true"></canvas></div>
   </div>
+  <div class="pair">
+    <div class="box"><h3>Make it higher or lower</h3><p>Every voice has a pitch slider, your own voices included. Chvox remembers where you left it for each one.</p>
+      <div class="tune" id="tune" aria-hidden="true"><canvas></canvas><div><b>Pitch</b><span class="rail"><i></i></span><output>0</output></div></div></div>
+    <div class="box"><h3>Teach it your names</h3><p>Add the names of friends and characters, or any unusual word, to your dictionary. Chvox then listens out for them.</p>
+      <div class="words" id="words" aria-hidden="true"><div class="sheet"><p>Tiefling</p><p>Eldritch Blast</p><p></p></div><blockquote>“I think <b></b> is waiting.”</blockquote></div></div>
+  </div>
 </section>
 
 <section class="band">
@@ -332,7 +342,7 @@ footer p{max-width:52rem}
   <h2>Common questions</h2>
   <div class="list">
     <div><h3>What does speech to speech mean?</h3><p>You speak, and the AI speaks the same words in another voice. Chvox does it live, so people hear it as you talk.</p></div>
-    <div><h3>Is it a voice modulator?</h3><p>Not quite. A voice modulator changes the pitch of the voice you have. Chvox says your words again in a new one.</p></div>
+    <div><h3>Is it a voice modulator?</h3><p>Not quite. A voice modulator changes the pitch of the voice you have. Chvox says your words again in a new one, which you can then make higher or lower.</p></div>
     <div><h3>Which apps does it work with?</h3><p>Any app that lets you choose a microphone, such as Discord, Zoom, OBS, Steam and most games with voice chat.</p></div>
     <div><h3>Does it work offline?</h3><p>Yes. After the AI models have downloaded once, your voice is changed without the internet or a cloud service.</p></div>
     <div><h3>What computer do I need?</h3><p>Windows 10 or 11, or 64-bit Linux, with about 2 GB of free graphics memory. On a Mac, you need Apple silicon.</p></div>
@@ -590,7 +600,29 @@ function own(){
     bar(c,i*(w-7)/(n-1),h/2,7,Math.min(h,Math.max(7,Math.min(1,Math.max(0,...all.slice(i*4,i*4+4))/300)*h*up)),'#1c1a17',mix(.2,1,Math.min(1,up)));
   }
 }
-function draw(){strip();cards();own();smooth();waves.forEach(wave)}
+// The slider goes to one pitch after another. The higher it is, the closer together the waves of the voice are.
+const PITCHES=[0,4,-3,2,-5];
+function tune(){
+  const el=$('tune'),t=calm.matches?1.9:clock/2.4,k=Math.floor(t),p=Math.min(1,(t-k)*2.6),ease=p*p*(3-2*p);
+  const now=calm.matches?4:mix(PITCHES[k%PITCHES.length],PITCHES[(k+1)%PITCHES.length],ease),shown=Math.round(now);
+  const[c,w,h]=fit(el.querySelector('canvas')),tight=2*Math.PI/30*2**(now/5),move=calm.matches?0:clock*3;
+  c.strokeStyle=getComputedStyle(probe).color;c.lineWidth=5;c.lineCap=c.lineJoin='round';c.beginPath();
+  for(let x=3;x<=w-3;x++){
+    const from=x-w/2,edge=Math.sin(Math.PI*(x-3)/(w-6)),loud=.62+.38*Math.sin(from/38-move*.45)*Math.cos(from/61+move*.3);
+    c.lineTo(x,h/2+Math.sin(from*tight-move)*(h/2-6)*loud*Math.min(1,edge*1.6));
+  }
+  c.stroke();
+  el.style.setProperty('--v',(now+5)*10+'%');el.querySelector('output').textContent=shown<0?`\u2212${-shown}`:shown?`+${shown}`:'0';
+}
+// What Chvox makes of a name before it is in the dictionary, and after.
+const NAMES=[['Fenrir','Fenrier'],['Maeve','Mave'],['Marek','Marik']];
+function words(){
+  const el=$('words'),t=calm.matches?5:(clock%(6*NAMES.length))/6,k=calm.matches?0:Math.floor(t),age=calm.matches?5:(t-k)*6;
+  const[name,heard]=NAMES[k],line=name.slice(0,Math.max(0,Math.floor((age-1.4)*11))),known=age>1.4+name.length/11+.4;
+  el.classList.toggle('known',known);
+  for(const[part,text]of[[el.querySelector('.sheet p:last-child'),line],[el.querySelector('b'),known?name:heard]])if(part.textContent!==text)part.textContent=text;
+}
+function draw(){strip();cards();own();smooth();tune();words();waves.forEach(wave)}
 
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
@@ -609,7 +641,7 @@ function step(now){
   if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone);if(visible.has($('demo')))glance(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
-  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();for(const el of waves)if(visible.has(el))wave(el)}
+  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();if(visible.has($('tune')))tune();if(visible.has($('words')))words();for(const el of waves)if(visible.has(el))wave(el)}
   wake();
 }
 function wake(){if(!frame&&seen&&(playing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
@@ -655,7 +687,7 @@ choose(true);volume();pick(0);label();
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
-});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),...waves])watch.observe(el);
+});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
 calm.onchange=()=>{if(calm.matches){look(9);glance(9)}draw();wake()};
