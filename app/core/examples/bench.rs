@@ -533,19 +533,23 @@ fn matches(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
 }
 
 fn download(folder: &Path) {
-    let (done, start) = (Arc::new(AtomicU64::new(0)), Instant::now());
-    let (shared, target) = (done.clone(), folder.to_path_buf());
-    let work = spawn(move || models::FULL.download(&target, &shared));
-    while !work.is_finished() {
-        let megabytes = done.load(Relaxed) / 1_000_000;
-        println!("{megabytes} of {} MB", models::FULL.total() / 1_000_000);
-        sleep(Duration::from_secs(1));
+    for model in models::Model::ALL {
+        let way = models::Way {
+            model,
+            recogniser: &models::FULL,
+        };
+        let (done, start) = (Arc::new(AtomicU64::new(0)), Instant::now());
+        let (shared, target) = (done.clone(), folder.to_path_buf());
+        let total = way.files().total() / 1_000_000;
+        let work = spawn(move || way.files().download(&target, &shared));
+        while !work.is_finished() {
+            println!("{} of {total} MB", done.load(Relaxed) / 1_000_000);
+            sleep(Duration::from_secs(1));
+        }
+        let (result, seconds) = (work.join().unwrap(), start.elapsed().as_secs());
+        let ready = way.files().ready(folder);
+        println!("{result:?} after {seconds} s, ready: {ready}");
     }
-    let (result, seconds) = (work.join().unwrap(), start.elapsed().as_secs());
-    println!(
-        "{result:?} after {seconds} s, ready: {}",
-        models::FULL.ready(folder)
-    );
 }
 
 fn session() {
@@ -562,7 +566,10 @@ fn session() {
     let (events, news) = channel();
     let setup = Setup {
         models: models::folder(),
-        recogniser: &models::FULL,
+        way: models::Way {
+            model: models::Model::Standard,
+            recogniser: &models::FULL,
+        },
         voice: (&VOICES[0]).into(),
         hear: false,
         volume: 1.0,

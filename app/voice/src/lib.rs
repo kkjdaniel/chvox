@@ -20,6 +20,8 @@ macro_rules! voices {
         ];)*
     };
 }
+/// Our own model learnt its voice from recordings, so there is nothing for it to copy here.
+pub static STARLING: [&[u8]; 2] = [&[], include_bytes!("../files/starling-sample.wav")];
 voices! {
     P226 "p226",
     P245 "p245",

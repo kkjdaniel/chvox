@@ -29,4 +29,14 @@ The other Rust libraries are listed in [`app/Cargo.lock`](app/Cargo.lock), each 
 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, the full speech recognition, converted for sherpa-onnx | CC BY 4.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad), notices when someone speaks | MIT |
 
+And if you choose the voice model Starling:
+
+| | Licence |
+|---|---|
+| Starling itself, made for Chvox | [GNU AGPL 3.0](LICENSE), as Chvox |
+| [ContentVec](https://github.com/auspicious3000/contentvec), which hears what you say for it, in the same file | [MIT](licenses/ContentVec-MIT.txt) |
+| [Vocos](https://github.com/gemelo-ai/vocos), which turns what it makes into sound, in the same file | [MIT](licenses/Vocos-MIT.txt) |
+| [Hi-Fi TTS](https://www.openslr.org/109/) by NVIDIA, from LibriVox: the recordings of one reader that its voice was learnt from, and a piece of them that plays in the app | CC BY 4.0 |
+| [CSTR VCTK Corpus](https://doi.org/10.7488/ds/2645), University of Edinburgh, which it learnt how different people speak from | CC BY 4.0 |
+
 Chvox is not made or endorsed by any of them, or by VB-Audio, whose VB-CABLE it works with.

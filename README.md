@@ -32,6 +32,7 @@ Chvox is speech to speech: you talk, and the AI says your words in your new voic
 - Works offline once the AI models have downloaded
 - Free to use, with no subscription, no paid upgrades and no account
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
+- New, in beta: Starling, our own AI voice model. It follows how you say things, a split second behind you. It has one voice for now, and you choose it in Settings
 - Custom voices: add your own from a clear recording of at least 5 seconds, which stays on your computer
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
 - Make any voice higher or lower
@@ -44,7 +45,7 @@ Chvox is speech to speech: you talk, and the AI says your words in your new voic
 ## What you need
 
 - Windows, 64-bit Linux, or a Mac with Apple silicon and macOS 13.3 or newer
-- About 2 GB of free graphics memory, and 1 to 1.5 GB of disk space for the AI models
+- About 2 GB of free graphics memory, and 1 to 1.5 GB of disk space for the AI models (0.3 GB more for Starling)
 - English speech, as that is the only language it understands
 - On Windows and Mac, a free virtual cable ([how to set it up](https://chvox.app/#setup)), unless you only want to record
 

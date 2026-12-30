@@ -3,7 +3,7 @@ use crate::dictionary_view::{self, DictionaryView};
 use crate::engine::{NORMAL, level};
 use crate::face::face;
 use crate::keys::Pause;
-use crate::models::{self, RECOGNISERS, Recogniser};
+use crate::models::{self, Model, RECOGNISERS, Recogniser, Way};
 use crate::motion::{Clock, Spring, faint, mix};
 use crate::recording::Recording;
 use crate::session::{COLUMN, Event, Live, Session, Setup, Step, Stop};
@@ -42,7 +42,7 @@ const NEWS: Duration = Duration::from_secs(8);
 pub const LOOK: Duration = Duration::from_secs(2);
 
 const CREDIT: &str = "Uses Parakeet by NVIDIA (CC BY 4.0), VoXtream3 (CC BY-NC 4.0), \
-                      VCTK (CC BY 4.0), audio.cpp and eSpeak NG.";
+                      VCTK and Hi-Fi TTS (CC BY 4.0), audio.cpp and eSpeak NG.";
 
 const SLOW: Duration = Duration::from_secs(5);
 const STARTING: Step = Step {
@@ -95,8 +95,8 @@ pub struct App {
     pub settings: Settings,
     pub idle: bool,
     pub playing: Option<(&'static str, Instant, Duration)>,
-    pub wanted: Option<&'static Recogniser>,
-    pub fetching: Option<(&'static Recogniser, Arc<Download>, u64)>,
+    pub wanted: Option<Way>,
+    pub fetching: Option<(Way, Arc<Download>, u64)>,
     pub models: PathBuf,
     session: Option<Session>,
     news: Option<Receiver<Event>>,
@@ -131,7 +131,7 @@ impl App {
         app.idle = false;
         app.pause.watch();
         match app.settings.next {
-            Some(next) if next.ready(&app.models) => app.change_to(next),
+            Some(next) if next.files().ready(&app.models) => app.change_to(next),
             _ => app.begin(),
         }
         app.look_for_update(cx);
@@ -245,13 +245,13 @@ impl App {
         self.began = Instant::now();
         self.step_began = Instant::now();
         self.loaded = Spring::at(0.0);
-        if !self.settings.recogniser.ready(&self.models) {
+        if !self.settings.way().files().ready(&self.models) && !self.make_do() {
             self.stage = Stage::Welcome(None);
             return;
         }
         let setup = Setup {
+            way: self.settings.way(),
             models: self.models.clone(),
-            recogniser: self.settings.recogniser,
             voice: self.settings.tuned(self.settings.voice),
             hear: self.settings.hear,
             volume: self.settings.volume,
@@ -265,6 +265,21 @@ impl App {
         self.live = Some(session.live.clone());
         (self.session, self.news) = (Some(session), Some(news));
         self.stage = Stage::Loading(STARTING);
+    }
+
+    /// An update can come with a newer Starling. Until that is here, the standard model is used if it can be.
+    fn make_do(&mut self) -> bool {
+        let wanted = self.settings.way();
+        let standard = Way {
+            model: Model::Standard,
+            ..wanted
+        };
+        let can = wanted != standard && standard.files().ready(&self.models);
+        if can {
+            self.settings.use_way(standard);
+            (self.wanted, self.settings.next) = (Some(wanted), Some(wanted));
+        }
+        can
     }
 
     fn end(&mut self) {
@@ -293,28 +308,32 @@ impl App {
         if self.idle {
             return;
         }
-        self.settings.recogniser = recogniser;
+        let way = Way {
+            model: Model::Standard,
+            recogniser,
+        };
+        self.settings.use_way(way);
         (self.wanted, self.settings.next) = (None, None);
         self.save();
-        self.speed = (Instant::now(), recogniser.have(&self.models), 0.0);
-        self.stage = Stage::Downloading(self.fetch(recogniser));
+        self.speed = (Instant::now(), way.files().have(&self.models), 0.0);
+        self.stage = Stage::Downloading(self.fetch(way));
     }
 
-    fn fetch(&self, recogniser: &'static Recogniser) -> Arc<Download> {
+    fn fetch(&self, way: Way) -> Arc<Download> {
         let download = Arc::new(Download::default());
         let (shared, folder) = (download.clone(), self.models.clone());
         std::thread::spawn(move || {
-            let result = recogniser.download(&folder, &shared.done);
+            let result = way.files().download(&folder, &shared.done);
             *shared.result.lock().unwrap() = Some(result);
         });
         download
     }
 
-    fn follow_recogniser(&mut self) -> bool {
+    fn follow_wanted(&mut self) -> bool {
         if self.idle {
             return false;
         }
-        if let Some((recogniser, download, percent)) = &mut self.fetching {
+        if let Some((way, download, percent)) = &mut self.fetching {
             let result = download.result.lock().unwrap().take();
             match result {
                 Some(Ok(())) => self.fetching = None,
@@ -325,7 +344,7 @@ impl App {
                     }
                 }
                 None => {
-                    let now = recogniser.percent(download.done.load(Relaxed));
+                    let now = way.percent(download.done.load(Relaxed));
                     return std::mem::replace(percent, now) != now;
                 }
             }
@@ -334,26 +353,26 @@ impl App {
         if matches!(self.stage, Stage::Loading(_) | Stage::Downloading(_)) {
             return false;
         }
-        let Some(recogniser) = self.wanted else {
+        let Some(way) = self.wanted else {
             return false;
         };
-        if recogniser.ready(&self.models) {
+        if way.files().ready(&self.models) {
             if self.speaking() || self.recording.is_some() {
                 return false;
             }
-            self.change_to(recogniser);
+            self.change_to(way);
         } else {
-            self.fetching = Some((recogniser, self.fetch(recogniser), 0));
+            self.fetching = Some((way, self.fetch(way), 0));
         }
         true
     }
 
-    fn change_to(&mut self, recogniser: &'static Recogniser) {
+    fn change_to(&mut self, way: Way) {
         // One that cannot be loaded may take the whole app down. So nothing on disk asks for it until it
         // has loaded, or that would happen at every start.
         (self.wanted, self.settings.next) = (None, None);
         self.save();
-        self.settings.recogniser = recogniser;
+        self.settings.use_way(way);
         self.begin();
     }
 
@@ -407,8 +426,8 @@ impl App {
         if seconds < 1.0 {
             return false;
         }
-        let recogniser = self.settings.recogniser;
-        let done = recogniser.have(&self.models);
+        let files = self.settings.way().files();
+        let done = files.have(&self.models);
         if done <= before {
             return false;
         }
@@ -418,7 +437,7 @@ impl App {
         } else {
             speed * 0.8 + now * 0.2
         };
-        let left = recogniser.total().saturating_sub(done) as f64 / speed;
+        let left = files.total().saturating_sub(done) as f64 / speed;
         download.left.store(left.ceil() as u64, Relaxed);
         self.speed = (Instant::now(), done, speed);
         true
@@ -480,7 +499,7 @@ impl App {
     fn tick(&mut self) -> bool {
         let mut changed = self.catch_up()
             | self.follow_update()
-            | self.follow_recogniser()
+            | self.follow_wanted()
             | self.follow_voice()
             | self.follow_recording()
             | self.time_download();
@@ -664,6 +683,9 @@ impl App {
     }
 
     pub fn use_voice(&mut self, voice: &'static Voice, cx: &mut Context<Self>) {
+        if voice.id == voices::STARLING.id {
+            return;
+        }
         self.settings.voice = voice;
         self.save();
         if let Some(session) = &self.session {
@@ -709,8 +731,9 @@ impl App {
         std::mem::replace(&mut self.changing, now) != now
     }
 
-    pub fn use_recogniser(&mut self, recogniser: &'static Recogniser, cx: &mut Context<Self>) {
-        self.wanted = (recogniser != self.settings.recogniser).then_some(recogniser);
+    /// Changes your voice in another way, as soon as all it needs has been downloaded.
+    pub fn use_way(&mut self, way: Way, cx: &mut Context<Self>) {
+        self.wanted = (way != self.settings.way()).then_some(way);
         self.settings.next = self.wanted;
         self.save();
         cx.notify();
@@ -740,12 +763,11 @@ impl App {
         .detach();
     }
 
-    fn open_settings(&mut self, cx: &mut Context<Self>) {
+    pub fn open_settings(&mut self, cx: &mut Context<Self>) {
         let app = cx.entity();
+        let size = settings_view::size(self.settings.model);
         self.open_once(0, cx, move |cx| {
-            open_window(cx, "Settings", settings_view::SIZE, |_, cx| {
-                SettingsView::new(app, cx)
-            })
+            open_window(cx, "Settings", size, |_, cx| SettingsView::new(app, cx))
         });
     }
 
@@ -760,10 +782,9 @@ impl App {
 
     fn open_voices(&mut self, cx: &mut Context<Self>) {
         let app = cx.entity();
+        let size = voices_view::size(self.settings.model);
         self.open_once(1, cx, move |cx| {
-            open_window(cx, "Voices", voices_view::SIZE, |_, cx| {
-                VoicesView::new(app, cx)
-            })
+            open_window(cx, "Voices", size, |_, cx| VoicesView::new(app, cx))
         });
     }
 
@@ -792,7 +813,7 @@ impl App {
     fn picture(&self) -> Picture {
         match (&self.stage, &self.live) {
             (Stage::Downloading(download), _) => {
-                let total = self.settings.recogniser.total();
+                let total = self.settings.way().files().total();
                 Picture::Progress(download.done.load(Relaxed) as f32 / total as f32)
             }
             (Stage::Loading(_), _) => {
@@ -944,6 +965,37 @@ impl App {
         )
     }
 
+    /// The voice that others hear, and what makes it if that is not the usual.
+    fn names(&self) -> Div {
+        let voice = div().truncate().child(self.settings.heard().name);
+        let names = div().flex_1().min_w_0();
+        let model = self.settings.model;
+        if model == Model::Standard {
+            return names.child(voice);
+        }
+        let beta = div()
+            .px(px(5.))
+            .rounded(px(4.))
+            .bg(rgb(DARK))
+            .text_size(px(9.))
+            .line_height(px(13.))
+            .text_color(rgb(WHITE))
+            .child("BETA");
+        let made_by = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .text_size(px(12.))
+            .line_height(px(14.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(SOFT))
+            .child(model.name())
+            .children(model.is_beta().then_some(beta));
+        names
+            .child(voice.text_size(px(16.)).line_height(px(18.)))
+            .child(made_by)
+    }
+
     fn running(&self, cx: &mut Context<Self>) -> Div {
         let volume = div()
             .flex_1()
@@ -967,13 +1019,7 @@ impl App {
             .font_family(DISPLAY)
             .font_weight(FontWeight::BOLD)
             .text_size(px(17.6))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(self.settings.voice.name),
-            )
+            .child(self.names())
             .child(match self.changing {
                 true => spinner("changing", 16.).into_any_element(),
                 false => icon(DOWN, 16.).into_any_element(),
@@ -1104,7 +1150,7 @@ impl App {
             Stage::Welcome(problem) => {
                 let best = models::recommended();
                 let choice = |recogniser: &'static Recogniser| {
-                    let size = recogniser.total() as f64 / 1e9;
+                    let size = recogniser.files().total() as f64 / 1e9;
                     let label = format!("{}, {size:.1} GB", recogniser.name);
                     let about = match recogniser == best {
                         true => "Best for this computer",
@@ -1149,7 +1195,7 @@ impl App {
             Stage::Downloading(download) => {
                 let done = download.done.load(Relaxed) / 1_000_000;
                 let recogniser = self.settings.recogniser;
-                let total = recogniser.total() / 1_000_000;
+                let total = recogniser.files().total() / 1_000_000;
                 let what = recogniser.fetching(download.done.load(Relaxed));
                 let left = time_left(download.left.load(Relaxed));
                 page(
@@ -1325,13 +1371,14 @@ pub fn open_part(
 ) {
     load_fonts(cx);
     let app = cx.new(build);
+    let model = app.read(cx).settings.model;
     if voices {
-        open_window(cx, "Voices", voices_view::SIZE, |_, cx| {
+        open_window(cx, "Voices", voices_view::size(model), |_, cx| {
             VoicesView::new(app, cx)
         })
         .detach();
     } else {
-        open_window(cx, "Settings", settings_view::SIZE, |_, cx| {
+        open_window(cx, "Settings", settings_view::size(model), |_, cx| {
             SettingsView::new(app, cx)
         })
         .detach();

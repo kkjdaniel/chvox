@@ -1,3 +1,16 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 64e64d1..16a327d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3779,6 +3779,8 @@ endif()
+ message(STATUS "audio.cpp model composite: ${AUDIOCPP_MODEL_SET} selected [${AUDIOCPP_ENABLED_MODELS}] linked [${AUDIOCPP_LINKED_MODELS}]")
+ add_library(engine_runtime STATIC
+     src/framework/runtime/registry.cpp
++    # CHVOX: its own voice to voice model.
++    src/chvox/starling.cpp
+     ${AUDIOCPP_RUNTIME_OBJECTS}
+ )
+ if (ENGINE_ENABLE_ANE AND ENGINE_ENABLE_METAL AND
 diff --git a/cmake/espeak_static.cmake b/cmake/espeak_static.cmake
 index b0ed050..068f780 100644
 --- a/cmake/espeak_static.cmake
@@ -14,10 +27,10 @@ index b0ed050..068f780 100644
          -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=<BINARY_DIR>/lib
          -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE=<BINARY_DIR>/lib
 diff --git a/include/audiocpp.h b/include/audiocpp.h
-index 307966d..a013b3f 100644
+index 307966d..f48fb5f 100644
 --- a/include/audiocpp.h
 +++ b/include/audiocpp.h
-@@ -630,6 +630,18 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -630,6 +630,32 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
                                                    int64_t start_sample,
                                                    audiocpp_event ** out_event);
  
@@ -32,6 +45,20 @@ index 307966d..a013b3f 100644
 +                                                       const char * lookahead,
 +                                                       float speaking_rate,
 +                                                       int is_final);
++
++/* CHVOX: Starling, Chvox's own voice to voice model. engine/chvox/starling.h says what goes in and comes out.
++ * pitch has one number for each of `frames`, and out has room for (frames - first - 1) * 256. The usual pitch
++ * of its voice and how much that varies are in octaves. Use one from one thread at a time. */
++typedef struct audiocpp_starling audiocpp_starling;
++AUDIOCPP_API audiocpp_status audiocpp_starling_load(const char * file, const audiocpp_backend_config * backend,
++                                                    audiocpp_starling ** out_starling);
++AUDIOCPP_API void audiocpp_starling_free(audiocpp_starling * starling);
++AUDIOCPP_API void audiocpp_starling_voice(const audiocpp_starling * starling, float * usual_pitch,
++                                          float * pitch_spread);
++AUDIOCPP_API audiocpp_status audiocpp_starling_convert(audiocpp_starling * starling,
++                                                       const float * sound, size_t samples,
++                                                       const float * pitch, size_t frames,
++                                                       size_t first, float * out);
 +
  /* Drains events the family queued itself. Sets *out_event to NULL when the
   * queue is empty; that is AUDIOCPP_OK, not an error. */
@@ -68,10 +95,26 @@ index 82803f3..7e6f2e2 100644
  
  private:
 diff --git a/src/capi/audiocpp.cpp b/src/capi/audiocpp.cpp
-index f0259db..53140dd 100644
+index f0259db..e45925b 100644
 --- a/src/capi/audiocpp.cpp
 +++ b/src/capi/audiocpp.cpp
-@@ -1600,6 +1600,28 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -16,6 +16,7 @@
+ 
+ #include <ggml.h>
+ 
++#include "engine/chvox/starling.h"
+ #include "engine/framework/runtime/task_vocabulary.h"
+ 
+ #include "engine/framework/debug/trace.h"
+@@ -28,6 +29,7 @@
+ #include "engine/framework/runtime/options.h"
+ #include "engine/framework/io/json.h"
+ 
++#include <algorithm>
+ #include <cstddef>
+ #include <cstdint>
+ #include <exception>
+@@ -1600,6 +1602,69 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
      });
  }
  
@@ -93,6 +136,47 @@ index f0259db..53140dd 100644
 +        if (speaking_rate > 0) options.emplace("speaking_rate", std::to_string(speaking_rate));
 +        if (lookahead != nullptr && *lookahead != 0) options.emplace("lookahead", lookahead);
 +        session->streaming().process_text_chunk(chunk, options, is_final != 0);
++        return AUDIOCPP_OK;
++    });
++}
++
++struct audiocpp_starling {
++    chvox::Starling model;
++};
++
++audiocpp_status audiocpp_starling_load(const char * file, const audiocpp_backend_config * backend,
++                                       audiocpp_starling ** out_starling) {
++    if (file == nullptr || backend == nullptr || out_starling == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "file, backend and out_starling must be non-null");
++    }
++    *out_starling = nullptr;
++    return guard([&] {
++#ifdef GGML_BACKEND_DL
++        load_library_backends();
++#endif
++        *out_starling = new audiocpp_starling{
++            {file, {parse_backend_type(backend->backend), backend->device, backend->threads}}};
++        return AUDIOCPP_OK;
++    });
++}
++
++void audiocpp_starling_free(audiocpp_starling * starling) {
++    delete starling;
++}
++
++void audiocpp_starling_voice(const audiocpp_starling * starling, float * usual_pitch, float * pitch_spread) {
++    *usual_pitch = starling->model.usual_pitch();
++    *pitch_spread = starling->model.pitch_spread();
++}
++
++audiocpp_status audiocpp_starling_convert(audiocpp_starling * starling, const float * sound, size_t samples,
++                                          const float * pitch, size_t frames, size_t first, float * out) {
++    if (starling == nullptr || sound == nullptr || pitch == nullptr || out == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "starling, sound, pitch and out must be non-null");
++    }
++    return guard([&] {
++        const auto made = starling->model.convert({sound, sound + samples}, {pitch, pitch + frames}, first);
++        std::copy(made.begin(), made.end(), out);
 +        return AUDIOCPP_OK;
 +    });
 +}

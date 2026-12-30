@@ -6,6 +6,80 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 pub const VOICE: &str = "voxtream3-q8_0.gguf";
 pub const DETECTOR: &str = "silero_vad.onnx";
+pub const STARLING: &str = "starling-6.gguf";
+
+/// What changes your voice.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Model {
+    /// The recogniser and the voice engine.
+    Standard,
+    /// Our own. It never turns what you say into text.
+    Starling,
+}
+
+impl Model {
+    /// The first is used until another is chosen.
+    pub const ALL: [Self; 2] = [Self::Standard, Self::Starling];
+
+    /// Kept in the settings, so it must not change.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Starling => "starling",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Standard => "Standard",
+            Self::Starling => "Starling",
+        }
+    }
+
+    /// Whether it is still being tested.
+    pub fn is_beta(self) -> bool {
+        self == Self::Starling
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Standard => "Recognises your words, then says them in another voice",
+            Self::Starling => "Still being tested. Changes your voice as you speak",
+        }
+    }
+
+    pub fn find(id: Option<&str>) -> Self {
+        let known = Self::ALL.into_iter().find(|model| Some(model.id()) == id);
+        known.unwrap_or(Self::ALL[0])
+    }
+}
+
+/// How your voice is changed: the model, and what recognises your words if that is the standard one.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Way {
+    pub model: Model,
+    pub recogniser: &'static Recogniser,
+}
+
+impl Way {
+    pub fn files(self) -> Files {
+        match self.model {
+            Model::Standard => self.recogniser.files(),
+            Model::Starling => Files(vec![&DETECTOR_FILE, &STARLING_FILE]),
+        }
+    }
+
+    /// How many percent of what sets it apart are here, once this many bytes of everything are done.
+    pub fn percent(self, done: u64) -> u64 {
+        match self.model {
+            Model::Standard => self.recogniser.percent(done),
+            Model::Starling => share(done, STARLING_FILE.size),
+        }
+    }
+}
+
+/// What has to be downloaded for something to work.
+pub struct Files(Vec<&'static Remote<'static>>);
 
 #[derive(PartialEq, Debug)]
 pub struct Recogniser {
@@ -135,6 +209,16 @@ static VOICE_FILE: Remote = Remote {
     sha256: "573e7cbc0d1820256a3ae36313ca15669745500113a6bfcd737bcfcb2aaaaaaf",
 };
 
+/// Our own model, with ContentVec and Vocos (both MIT) in the same file. Its voice was learnt from Hi-Fi TTS, and how
+/// different people speak from VCTK (both CC-BY-4.0). It is in the same release as the light recogniser.
+static STARLING_FILE: Remote = Remote {
+    name: STARLING,
+    url: "https://github.com/kkjdaniel/chvox/releases/download/models-1/starling-6.gguf",
+    spare: None,
+    size: 255_024_096,
+    sha256: "21fd015bfcf4ad7edcf71c58abb81144a840852238a1aa4769862f4dbc3e3422",
+};
+
 const PLENTY: usize = 16;
 
 static DOWNLOADING: Mutex<()> = Mutex::new(());
@@ -145,58 +229,62 @@ impl Recogniser {
         self.files.each_ref().map(|file| file.name)
     }
 
-    fn all(&'static self) -> impl Iterator<Item = &'static Remote<'static>> {
-        let last = std::iter::once(&VOICE_FILE);
-        std::iter::once(&DETECTOR_FILE)
-            .chain(&self.files)
-            .chain(last)
-    }
-
-    /// Bytes in all the models together.
-    pub fn total(&'static self) -> u64 {
-        self.all().map(|file| file.size).sum()
-    }
-
-    /// Bytes that still have to be fetched, not counting what an interrupted download left.
-    pub fn missing(&'static self, folder: &Path) -> u64 {
-        self.total() - self.have(folder)
+    pub fn files(&'static self) -> Files {
+        let first = std::iter::once(&DETECTOR_FILE);
+        Files(first.chain(&self.files).chain([&VOICE_FILE]).collect())
     }
 
     /// How many percent of the recogniser itself are here, once this many bytes of everything are done.
     pub fn percent(&'static self, done: u64) -> u64 {
-        let own: u64 = self.files.iter().map(|file| file.size).sum();
-        (done.saturating_sub(DETECTOR_FILE.size) * 100 / own).min(100)
+        share(done, self.files.iter().map(|file| file.size).sum())
     }
 
     pub fn fetching(&'static self, done: u64) -> &'static str {
-        match done + VOICE_FILE.size < self.total() {
+        match done + VOICE_FILE.size < self.files().total() {
             true => "Speech recognition",
             false => "The voice",
         }
     }
+}
+
+/// How many percent of something this big are here. The detector always comes before it.
+fn share(done: u64, size: u64) -> u64 {
+    (done.saturating_sub(DETECTOR_FILE.size) * 100 / size).min(100)
+}
+
+impl Files {
+    /// Bytes in all of them together.
+    pub fn total(&self) -> u64 {
+        self.0.iter().map(|file| file.size).sum()
+    }
+
+    /// Bytes that still have to be fetched, not counting what an interrupted download left.
+    pub fn missing(&self, folder: &Path) -> u64 {
+        self.total() - self.have(folder)
+    }
 
     /// Bytes that are here already, from before.
-    pub fn have(&'static self, folder: &Path) -> u64 {
+    pub fn have(&self, folder: &Path) -> u64 {
         let size = |name: &str| fs::metadata(folder.join(name)).map_or(0, |m| m.len());
-        let file = |file: &Remote| match complete(folder, file) {
+        let file = |file: &&Remote| match complete(folder, file) {
             true => file.size,
             false => size(&format!("{}.part", file.name)).min(file.size),
         };
-        self.all().map(file).sum()
+        self.0.iter().map(file).sum()
     }
 
-    pub fn ready(&'static self, folder: &Path) -> bool {
-        self.all().all(|file| complete(folder, file))
+    pub fn ready(&self, folder: &Path) -> bool {
+        self.0.iter().all(|file| complete(folder, file))
     }
 
     /// Fetches whatever is missing, carrying on from where an interrupted download stopped.
-    pub fn download(&'static self, folder: &Path, done: &AtomicU64) -> Result<(), String> {
+    pub fn download(&self, folder: &Path, done: &AtomicU64) -> Result<(), String> {
         fs::create_dir_all(folder)
             .map_err(|e| format!("Could not create {}: {e}", folder.display()))?;
         done.store(0, Relaxed);
         let _alone = DOWNLOADING.lock();
         let agent = agent();
-        for file in self.all() {
+        for file in &self.0 {
             if complete(folder, file) {
                 done.fetch_add(file.size, Relaxed);
             } else {
@@ -292,7 +380,25 @@ mod tests {
         let folder = folder_with("part", &[&LIGHT]);
         fs::write(folder.join(format!("{VOICE}.part")), "12345").unwrap();
         let missing = DETECTOR_FILE.size + VOICE_FILE.size - 5;
-        assert_eq!(LIGHT.missing(&folder), missing);
+        assert_eq!(LIGHT.files().missing(&folder), missing);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn starling_needs_no_recogniser() {
+        let way = Way {
+            model: Model::Starling,
+            recogniser: &FULL,
+        };
+        let folder = folder_with("starling", &[]);
+        assert_eq!(way.files().missing(&folder), way.files().total());
+        for file in [&DETECTOR_FILE, &STARLING_FILE] {
+            let made = fs::File::create(folder.join(file.name)).unwrap();
+            made.set_len(file.size).unwrap();
+        }
+        assert!(way.files().ready(&folder) && !FULL.files().ready(&folder));
+        assert_eq!(way.percent(DETECTOR_FILE.size), 0);
+        assert_eq!(way.percent(way.files().total()), 100);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -300,7 +406,7 @@ mod tests {
     fn progress_counts_only_the_recogniser() {
         assert_eq!(FULL.percent(0), 0);
         assert_eq!(FULL.percent(DETECTOR_FILE.size), 0);
-        assert_eq!(FULL.percent(FULL.total() - VOICE_FILE.size), 100);
-        assert_eq!(FULL.percent(FULL.total()), 100);
+        assert_eq!(FULL.percent(FULL.files().total() - VOICE_FILE.size), 100);
+        assert_eq!(FULL.percent(FULL.files().total()), 100);
     }
 }

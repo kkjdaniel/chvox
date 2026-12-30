@@ -232,6 +232,13 @@ pub fn open_window<V: Render>(
     cx.spawn(async move |_| opening.await.ok().map(Into::into))
 }
 
+/// Makes a window as big as what it shows now, once that has been drawn.
+pub fn fit(window: &Window, (width, height): (f32, f32), cx: &mut App) {
+    window.defer(cx, move |window, _| {
+        window.resize(size(px(width), px(height)))
+    });
+}
+
 #[cfg(not(windows))]
 fn paint_edges(_: &Window) {}
 #[cfg(windows)]

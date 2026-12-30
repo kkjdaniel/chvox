@@ -1,10 +1,10 @@
 use crate::audio::{Lists, Picked, is_cable};
-use crate::models::{RECOGNISERS, Recogniser, recommended};
+use crate::models::{Model, RECOGNISERS, Recogniser, Way, recommended};
 use crate::system;
 use crate::theme::{HOVER, PANEL, SOFT, TEXT, WARN, rgb};
 use crate::ui::{App, LOOK};
 use crate::widgets::{
-    Chosen, Dropdown, Scrollbar, Slid, Slider, Toggle, Toggled, button, frame, link, percent,
+    Chosen, Dropdown, Scrollbar, Slid, Slider, Toggle, Toggled, button, fit, frame, link, percent,
     pressable, tab_key, volume_slider,
 };
 use gpui::{
@@ -15,7 +15,13 @@ use gpui::{
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
-pub const SIZE: (f32, f32) = (600.0, 685.0);
+/// Only as high as what there is to set.
+pub fn size(model: Model) -> (f32, f32) {
+    match model {
+        Model::Starling => (600.0, 624.0),
+        Model::Standard => (600.0, 762.0),
+    }
+}
 const LISTEN: Duration = Duration::from_millis(100);
 
 pub struct SettingsView {
@@ -28,11 +34,14 @@ pub struct SettingsView {
     feedback: Entity<Toggle>,
     level: Entity<Slider>,
     original: Entity<Toggle>,
+    model: Entity<Dropdown>,
+    /// What the window is as high as it should be for.
+    fits: Model,
     choosing: bool,
     /// Why no folder could be chosen.
     problem: Option<String>,
     recogniser: Entity<Dropdown>,
-    unfinished: Option<(&'static Recogniser, u64)>,
+    unfinished: Option<(Way, u64)>,
     scroll: ScrollHandle,
     bar: Entity<Scrollbar>,
     shown: Option<Shown>,
@@ -40,9 +49,9 @@ pub struct SettingsView {
 
 #[derive(PartialEq)]
 struct Shown {
-    chosen: &'static Recogniser,
-    used: &'static Recogniser,
-    next: Option<&'static Recogniser>,
+    chosen: Way,
+    used: Way,
+    next: Option<Way>,
     fetching: bool,
 }
 
@@ -116,17 +125,28 @@ impl SettingsView {
         })
         .detach();
 
+        let model = cx.new(|_| Dropdown::new("", None));
+        cx.subscribe(&model, |view, _, Chosen(other), cx| {
+            let model = Model::find(other.as_ref().map(|model| model.id.as_str()));
+            view.app.update(cx, |app, cx| {
+                let recogniser = app.settings.recogniser;
+                app.use_way(Way { model, recogniser }, cx);
+            });
+        })
+        .detach();
+
         let recogniser = cx.new(|_| Dropdown::new("", None));
         cx.subscribe(&recogniser, |view, _, Chosen(other), cx| {
             let named = |r: &&Recogniser| other.as_ref().is_some_and(|o| o.id == r.id);
             let chosen = RECOGNISERS.into_iter().find(named);
-            let chosen = chosen.unwrap_or_else(recommended);
-            view.app
-                .update(cx, |app, cx| app.use_recogniser(chosen, cx));
+            let recogniser = chosen.unwrap_or_else(recommended);
+            view.app.update(cx, |app, cx| {
+                let model = app.settings.model;
+                app.use_way(Way { model, recogniser }, cx);
+            });
         })
         .detach();
-        cx.observe(&app, |view, _, cx| view.show_recogniser(cx))
-            .detach();
+        cx.observe(&app, |view, _, cx| view.show_ways(cx)).detach();
 
         let scroll = ScrollHandle::new();
         let bar = cx.new(|_| Scrollbar::new(scroll.clone()));
@@ -140,6 +160,8 @@ impl SettingsView {
             feedback,
             level,
             original,
+            model,
+            fits: settings.model,
             choosing: false,
             problem: None,
             recogniser,
@@ -149,7 +171,7 @@ impl SettingsView {
             shown: None,
         };
         view.show_lists(lists, cx);
-        view.show_recogniser(cx);
+        view.show_ways(cx);
         if !view.app.read(cx).idle {
             cx.spawn(async move |this, cx| {
                 let mut shown = None;
@@ -189,10 +211,10 @@ impl SettingsView {
         cx.notify();
     }
 
-    fn show_recogniser(&mut self, cx: &mut Context<Self>) {
+    fn show_ways(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         let app = self.app.read(cx);
-        let used = app.settings.recogniser;
+        let used = app.settings.way();
         let chosen = app.wanted.unwrap_or(used);
         let now = Some(Shown {
             chosen,
@@ -204,36 +226,91 @@ impl SettingsView {
             return;
         }
         self.shown = now;
-        let missing = |r: &'static Recogniser| r.missing(&app.models).div_ceil(1_000_000);
+        let missing = |way: Way| way.files().missing(&app.models).div_ceil(1_000_000);
         let next = app.settings.next.filter(|_| app.wanted.is_none());
-        self.unfinished = next.map(|r| (r, missing(r))).filter(|(_, mb)| *mb > 0);
-        let best = recommended();
-        let label = |recogniser: &'static Recogniser| {
-            let missing = missing(recogniser);
-            let mut notes = vec![];
-            if recogniser == best {
-                notes.push("recommended".to_string());
-            }
-            if missing > 0 {
-                notes.push(format!("downloads {missing} MB"));
-            }
+        self.unfinished = next
+            .map(|way| (way, missing(way)))
+            .filter(|(_, mb)| *mb > 0);
+        let label = |name: &str, note: Option<&str>, way: Way| {
+            let missing = missing(way);
+            let missing = (missing > 0).then(|| format!("downloads {missing} MB"));
+            let notes: Vec<String> = note
+                .map(str::to_string)
+                .into_iter()
+                .chain(missing)
+                .collect();
             match notes.is_empty() {
-                true => recogniser.name.to_string(),
-                false => format!("{} ({})", recogniser.name, notes.join(", ")),
+                true => name.to_string(),
+                false => format!("{name} ({})", notes.join(", ")),
             }
         };
+
+        let picked = |model: Model| Picked {
+            id: model.id().into(),
+            name: label(
+                model.name(),
+                model.is_beta().then_some("beta"),
+                Way { model, ..chosen },
+            ),
+        };
+        let [usual, others @ ..] = Model::ALL;
+        let models = (
+            others.map(picked).into(),
+            picked(usual).name,
+            (chosen.model != usual).then(|| picked(chosen.model)),
+        );
+
+        let best = recommended();
         let picked = |recogniser: &'static Recogniser| Picked {
             id: recogniser.id.into(),
-            name: label(recogniser),
+            name: label(
+                recogniser.name,
+                (recogniser == best).then_some("recommended"),
+                Way {
+                    model: Model::Standard,
+                    recogniser,
+                },
+            ),
         };
         let others = RECOGNISERS.into_iter().filter(|r| *r != best);
-        let others: Vec<Picked> = others.map(picked).collect();
-        let (automatic, chosen) = (label(best), (chosen != best).then(|| picked(chosen)));
-        self.recogniser.update(cx, |list, cx| {
-            list.set_choices(others);
-            list.show(automatic, chosen);
-            cx.notify();
-        });
+        let recognisers = (
+            others.map(picked).collect(),
+            picked(best).name,
+            (chosen.recogniser != best).then(|| picked(chosen.recogniser)),
+        );
+        for (list, (others, automatic, chosen)) in
+            [(&self.model, models), (&self.recogniser, recognisers)]
+        {
+            list.update(cx, |list, cx| {
+                list.set_choices(others);
+                list.show(automatic, chosen);
+                cx.notify();
+            });
+        }
+    }
+
+    /// The line below a list of ways that differ in their `name`.
+    fn about_way(
+        &self,
+        name: fn(Way) -> &'static str,
+        about: fn(Way) -> &'static str,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let app = self.app.read(cx);
+        let used = app.settings.way();
+        let changes = |way: &Way| name(*way) != name(used);
+        if let Some((way, missing)) = self.unfinished.filter(|(way, _)| changes(way)) {
+            return unfinished(way, name(way), missing, cx);
+        }
+        let wanted = app.wanted.filter(changes);
+        let used_until = |when: &str| format!("{} is used until {when}.", name(used));
+        remark(match &app.fetching {
+            Some((.., percent)) if wanted.is_some() => {
+                format!("Downloading, {percent}%. {}", used_until("then"))
+            }
+            _ if wanted.is_some() && app.recording.is_some() => used_until("your recording ends"),
+            _ => format!("{}.", about(wanted.unwrap_or(used))),
+        })
     }
 
     fn choose(
@@ -361,21 +438,16 @@ fn row(name: &'static str, control: impl IntoElement) -> Div {
         .child(div().flex_1().min_w_0().child(control))
 }
 
-fn unfinished(
-    recogniser: &'static Recogniser,
-    missing: u64,
-    cx: &mut Context<SettingsView>,
-) -> Div {
+fn unfinished(way: Way, name: &'static str, missing: u64, cx: &mut Context<SettingsView>) -> Div {
     let carry_on = button("carry-on", "Carry on downloading", false)
         .h(px(28.))
         .px(px(14.))
         .rounded(px(14.))
         .text_size(px(13.))
         .on_click(cx.listener(move |view, _, _, cx| {
-            view.app
-                .update(cx, |app, cx| app.use_recogniser(recogniser, cx));
+            view.app.update(cx, |app, cx| app.use_way(way, cx));
         }));
-    remark(format!("{} has {missing} MB to go.", recogniser.name))
+    remark(format!("{name} has {missing} MB to go."))
         .flex()
         .items_center()
         .justify_between()
@@ -396,7 +468,11 @@ fn rule() -> Div {
 }
 
 impl Render for SettingsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.app.read(cx).settings.model;
+        if std::mem::replace(&mut self.fits, model) != model {
+            fit(window, size(model), cx);
+        }
         let feedback = div()
             .flex()
             .items_center()
@@ -414,7 +490,7 @@ impl Render for SettingsView {
         let light = div()
             .size(px(8.))
             .rounded_full()
-            .bg(gpui::rgb(app.settings.voice.colour));
+            .bg(gpui::rgb(app.settings.heard().colour));
         let hears = match self.hears {
             true => remark("It hears something now.").child(light),
             false => remark("Turn this down if it picks up background noise."),
@@ -424,20 +500,17 @@ impl Render for SettingsView {
             true => "The voice is not sent to other apps. You can still record it.",
             false => system::CALL_MIC,
         };
-        let used = app.settings.recogniser;
-        let about = match &app.fetching {
-            Some((.., percent)) if app.wanted.is_some() => {
-                format!("Downloading, {percent}%. {} is used until then.", used.name)
-            }
-            _ if app.wanted.is_some() && app.recording.is_some() => {
-                format!("{} is used until your recording ends.", used.name)
-            }
-            _ => format!("{}.", app.wanted.unwrap_or(used).about),
-        };
-        let about = match self.unfinished {
-            Some((recogniser, missing)) => unfinished(recogniser, missing, cx),
-            None => remark(about),
-        };
+        let about_model = self.about_way(|way| way.model.name(), |way| way.model.about(), cx);
+        // Our own model never knows which words you say, so there is nothing to recognise or to look up.
+        let words = (model == Model::Standard).then(|| {
+            let about = self.about_way(|way| way.recogniser.name, |way| way.recogniser.about, cx);
+            [
+                row("Recognition", self.recogniser.clone()),
+                about.mt(px(-8.)),
+                row("Dictionary", self.dictionary(cx)),
+            ]
+        });
+        let words = words.into_iter().flatten();
         let about_original = div()
             .text_size(px(13.))
             .text_color(rgb(SOFT))
@@ -461,9 +534,9 @@ impl Render for SettingsView {
             .child(remark(heard).mt(px(-8.)))
             .child(row("Headphones", self.headset.clone()))
             .child(rule())
-            .child(row("Recognition", self.recogniser.clone()))
-            .child(about.mt(px(-8.)))
-            .child(row("Dictionary", self.dictionary(cx)))
+            .child(row("Voice model", self.model.clone()))
+            .child(about_model.mt(px(-8.)))
+            .children(words)
             .child(row("Feedback", feedback))
             .child(rule())
             .child(row("Recordings", self.folder(cx)))

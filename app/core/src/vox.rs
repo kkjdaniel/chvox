@@ -1,8 +1,8 @@
 use crate::engine::{RATE, loudest, loudness};
+use crate::library::{self, BACKEND, Backend, LastError};
 use crate::session::{Event, Step};
 use crate::voices::{Tuned, VOICES};
-use crate::{logbook, models, settings, system};
-use libloading::Library;
+use crate::{logbook, models};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
 use std::ops::RangeInclusive;
@@ -50,12 +50,6 @@ const READ: f32 = 0.33;
 const PREPARED: f32 = 0.6;
 pub const LOADED: f32 = 0.74;
 
-const UNPACKING: Step = Step {
-    title: "Unpacking the voice engine",
-    about: "Only needed the first time.",
-    slow: "Only needed the first time.",
-    done: 0.0,
-};
 const READING: Step = Step {
     title: "Loading the voice",
     about: "Moving it onto your graphics card.",
@@ -510,7 +504,7 @@ fn hush_click(sound: &mut [f32]) {
 }
 
 struct Calls {
-    last_error: unsafe extern "C" fn() -> *const c_char,
+    last_error: LastError,
     request_create: unsafe extern "C" fn() -> *mut c_void,
     request_free: unsafe extern "C" fn(*mut c_void),
     request_voice: unsafe extern "C" fn(*mut c_void, *const c_float, usize, c_int, c_int) -> c_int,
@@ -539,8 +533,6 @@ struct Calls {
 
 #[repr(C)]
 struct ModelConfig([*const c_char; 4]);
-#[repr(C)]
-struct BackendConfig(*const c_char, c_int, c_int);
 
 enum Made {
     Frame {
@@ -559,28 +551,11 @@ struct Engine {
 
 impl Engine {
     fn load(model_file: &Path, tell: &impl Fn(Step)) -> Result<Self, String> {
-        let folder = settings::folder().join("engine");
-        let (name, data) = chvox_voice::ENGINE;
-        unpack(&folder, name, data, || tell(UNPACKING))?;
+        let library = library::load(tell)?;
         tell(READING);
-        // The engine unpacks how words are pronounced to the temporary folder, and cannot open it there if
-        // the path has the letters that `plain_folder` is about.
-        let temporary = settings::plain_folder().join("temp");
-        if !settings::is_plain(&std::env::temp_dir()) && std::fs::create_dir_all(&temporary).is_ok()
-        {
-            // SAFETY: only happens on Windows, where this may be changed at any time.
-            unsafe { std::env::set_var("TMP", &temporary) };
-        }
-        // SAFETY: this is the file from inside this program, and it stays loaded for good.
-        let library = unsafe { Library::new(folder.join(name)) }
-            .map_err(|_| "The voice needs a graphics card with up-to-date drivers.")?;
-        let library: &Library = Box::leak(Box::new(library));
         macro_rules! call {
             ($name:literal) => {
-                match unsafe { library.get(concat!($name, "\0").as_bytes()) } {
-                    Ok(found) => *found,
-                    Err(_) => return Err(concat!("The voice engine has no ", $name).into()),
-                }
+                library::call!(library, $name)
             };
         }
         let calls = Calls {
@@ -615,7 +590,7 @@ impl Engine {
             *const c_void,
             *const c_char,
             *const c_char,
-            *const BackendConfig,
+            *const Backend,
             *const c_void,
             *mut *mut c_void,
         ) -> c_int = call!("audiocpp_session_create");
@@ -630,7 +605,6 @@ impl Engine {
         let file = CString::new(model_file.to_string_lossy().as_ref());
         let file = file.map_err(|e| e.to_string())?;
         let family = ModelConfig([c"voxtream3".as_ptr(), null(), null(), null()]);
-        let card = BackendConfig(system::CARD.as_ptr(), 0, 2);
         let slots = CString::new((VOICES.len() + ADDED).to_string()).map_err(|e| e.to_string())?;
         unsafe {
             engine.check(registry_create(null(), &mut registry))?;
@@ -651,7 +625,7 @@ impl Engine {
                 model,
                 c"clon".as_ptr(),
                 c"streaming".as_ptr(),
-                &card,
+                &BACKEND,
                 options,
                 &mut session,
             ))?;
@@ -700,11 +674,7 @@ impl Engine {
     }
 
     fn check(&self, status: c_int) -> Result<(), String> {
-        if status == 0 {
-            return Ok(());
-        }
-        let reason = unsafe { CStr::from_ptr((self.calls.last_error)()) };
-        Err(reason.to_string_lossy().into_owned())
+        library::check(self.calls.last_error, status)
     }
 
     fn warm_up(&self, lines: usize, tell: impl Fn(usize)) -> Result<(f32, bool), String> {
@@ -792,18 +762,6 @@ impl Engine {
             })
         }
     }
-}
-
-fn unpack(folder: &Path, name: &str, data: &[u8], tell: impl Fn()) -> Result<(), String> {
-    let path = folder.join(name);
-    if std::fs::read(&path).is_ok_and(|found| found == data) {
-        return Ok(());
-    }
-    tell();
-    // A Mac refuses to run a program file that was written over, so it is made afresh.
-    let _ = std::fs::remove_file(&path);
-    let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&path, data));
-    written.map_err(|e| format!("Could not save {}: {e}", path.display()))
 }
 
 #[cfg(test)]

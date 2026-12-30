@@ -1,5 +1,5 @@
 use crate::audio::{Choice, Picked};
-use crate::models::{self, Recogniser};
+use crate::models::{self, Model, Recogniser, Way};
 use crate::pitch;
 use crate::system;
 use crate::voices::{self, Tuned, Voice};
@@ -46,19 +46,41 @@ pub struct Settings {
     pub recordings: Option<PathBuf>,
     /// Whether your original voice is recorded too.
     pub original: bool,
+    pub model: Model,
+    /// The one that the standard model speaks with.
     pub voice: &'static Voice,
     /// By the id of each voice that does not speak at its usual one.
     pub pitches: BTreeMap<String, i8>,
     /// Names and other words to listen out for, each on its own line.
     pub words: String,
     pub recogniser: &'static Recogniser,
-    pub next: Option<&'static Recogniser>,
+    /// What is used once it has been downloaded.
+    pub next: Option<Way>,
 }
 
 impl Settings {
     pub fn load() -> Self {
         let text = fs::read_to_string(folder().join("settings.json")).unwrap_or_default();
         Self::from_json(&serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    pub fn way(&self) -> Way {
+        Way {
+            model: self.model,
+            recogniser: self.recogniser,
+        }
+    }
+
+    pub fn use_way(&mut self, way: Way) {
+        (self.model, self.recogniser) = (way.model, way.recogniser);
+    }
+
+    /// The voice that others hear.
+    pub fn heard(&self) -> &'static Voice {
+        match self.model {
+            Model::Starling => &voices::STARLING,
+            Model::Standard => self.voice,
+        }
     }
 
     /// How many half tones higher than usual this voice speaks, or lower if below 0.
@@ -131,11 +153,15 @@ impl Settings {
             },
             recordings: saved["recordings"].as_str().map(PathBuf::from),
             original: saved["original"].as_bool().unwrap_or(false),
+            model: Model::find(saved["model"].as_str()),
             voice: voices::find(saved["voice"].as_str().unwrap_or_default()),
             pitches: pitches.collect(),
             words: saved["words"].as_str().unwrap_or(EXAMPLES).into(),
             recogniser: models::find(saved["recogniser"].as_str(), &models::folder()),
-            next: models::known(saved["next"].as_str()),
+            next: models::known(saved["next"].as_str()).map(|recogniser| Way {
+                model: Model::find(saved["next_model"].as_str()),
+                recogniser,
+            }),
         }
     }
 
@@ -154,11 +180,13 @@ impl Settings {
             "headset": device(&self.devices.headset),
             "recordings": self.recordings.as_ref().map(|folder| folder.to_string_lossy()),
             "original": self.original,
+            "model": self.model.id(),
             "voice": self.voice.id,
             "pitches": self.pitches,
             "words": self.words,
             "recogniser": self.recogniser.id,
-            "next": self.next.map(|next| next.id),
+            "next": self.next.map(|next| next.recogniser.id),
+            "next_model": self.next.map(|next| next.model.id()),
         })
     }
 }
@@ -187,6 +215,10 @@ mod tests {
         settings.recordings = Some(home.clone());
         assert_eq!(settings.recordings_name(), home.display().to_string());
         settings.hear = false;
+        assert_eq!(settings.model, Model::Standard);
+        assert_eq!(settings.heard().id, settings.voice.id);
+        settings.model = Model::Starling;
+        assert_eq!(settings.heard().id, voices::STARLING.id);
         (settings.volume, settings.sensitivity) = (0.5, 0.25);
         assert_eq!(settings.words, EXAMPLES);
         settings.words = String::new();
@@ -198,7 +230,9 @@ mod tests {
         settings.set_pitch(second, 0);
         assert_eq!((settings.pitch(first), settings.pitches.len()), (-3, 1));
         for recogniser in models::RECOGNISERS {
-            (settings.recogniser, settings.next) = (recogniser, Some(recogniser));
+            let way = |model| Way { model, recogniser };
+            settings.use_way(way(Model::Standard));
+            settings.next = Some(way(Model::Starling));
             assert_eq!(Settings::from_json(&settings.to_json()), settings);
         }
         let name = "Desk microphone".to_string();

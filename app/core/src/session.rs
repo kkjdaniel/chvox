@@ -1,8 +1,9 @@
 use crate::audio::{Choice, Devices, Missing, Player};
-use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest};
+use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest, loudness};
 use crate::keys::Pause;
-use crate::models::Recogniser;
+use crate::models::{Model, Way};
 use crate::recording::{Recording, Tap};
+use crate::starling::{Converter, Cushion};
 use crate::streamer::{Piece, Streamer, least};
 use crate::voices::Tuned;
 use crate::{logbook, vox};
@@ -167,8 +168,8 @@ impl Live {
 }
 
 pub struct Setup {
+    pub way: Way,
     pub models: PathBuf,
-    pub recogniser: &'static Recogniser,
     pub voice: Tuned,
     pub hear: bool,
     pub volume: f32,
@@ -230,19 +231,23 @@ fn run(
         })
     };
     find()?;
-    let news = events.clone();
-    let tell = move |step| drop(news.send(Event::Loading(step)));
-    vox::start(&setup.models, setup.voice, tell).map_err(Stop::Problem)?;
-    let _ = events.send(Event::Loading(RECOGNITION));
-    let engine = Arc::new(Engine::new(&setup.models, setup.recogniser).map_err(Stop::Problem)?);
-    logbook::about("Recognition", setup.recogniser.name);
+    let changer = Changer::load(&setup, events).map_err(Stop::Problem)?;
+    logbook::about("Model", setup.way.model.name());
 
     let mut before = Before::default();
     while !live.stop.load(Relaxed) {
         live.reopen.store(false, Relaxed);
         let players = [live.voice.clone(), live.headset.clone()];
         let ended = find().and_then(|devices| {
-            use_devices(&engine, &devices, players, pause, live, events, &mut before)
+            use_devices(
+                &changer,
+                &devices,
+                players,
+                pause,
+                live,
+                events,
+                &mut before,
+            )
         });
         match ended {
             Ok(End::Asked) => {}
@@ -259,6 +264,27 @@ fn run(
         }
     }
     Ok(())
+}
+
+/// What turns your voice into the new one, loaded and ready.
+enum Changer {
+    Starling(Converter),
+    Standard(Arc<Engine>),
+}
+
+impl Changer {
+    fn load(setup: &Setup, events: &Sender<Event>) -> Result<Self, String> {
+        let news = events.clone();
+        let tell = move |step| drop(news.send(Event::Loading(step)));
+        if setup.way.model == Model::Starling {
+            return Converter::start(&setup.models, tell).map(Self::Starling);
+        }
+        vox::start(&setup.models, setup.voice, tell)?;
+        let _ = events.send(Event::Loading(RECOGNITION));
+        let engine = Engine::new(&setup.models, setup.way.recogniser)?;
+        logbook::about("Recognition", setup.way.recogniser.name);
+        Ok(Self::Standard(Arc::new(engine)))
+    }
 }
 
 #[derive(Default)]
@@ -282,7 +308,7 @@ impl Before {
 }
 
 fn use_devices(
-    engine: &Arc<Engine>,
+    changer: &Changer,
     devices: &Devices,
     players: [Arc<Player>; 2],
     pause: &Arc<Pause>,
@@ -324,15 +350,84 @@ fn use_devices(
         lost_at: None,
         names,
     };
-    Ok(listen(
-        engine.clone(),
-        &mic,
-        players,
-        pause,
-        live,
-        events,
-        &broken,
-    ))
+    match changer {
+        Changer::Starling(converter) => {
+            convert(converter, &mic, players, pause, live, &broken).map_err(Stop::Problem)
+        }
+        Changer::Standard(engine) => Ok(listen(
+            engine.clone(),
+            &mic,
+            players,
+            pause,
+            live,
+            events,
+            &broken,
+        )),
+    }
+}
+
+/// Sends the microphone through our model, and what comes back to the others.
+fn convert(
+    converter: &Converter,
+    mic: &Receiver<Vec<f32>>,
+    players: [Arc<Player>; 2],
+    pause: &Pause,
+    live: &Arc<Live>,
+    broken: &Receiver<String>,
+) -> Result<End, String> {
+    let [cable, headset] = players;
+    let (to_cable, to_headset, state) = (cable.clone(), headset.clone(), live.clone());
+    let mut cushions = [(); 2].map(|()| Cushion::default());
+    converter.play_to(move |sound| {
+        cushions[0].add(&to_cable, sound);
+        if state.hear.load(Relaxed) && !state.shared.load(Relaxed) {
+            cushions[1].add(&to_headset, sound);
+        }
+    });
+    converter.reset()?;
+    live.passing.store(false, Relaxed);
+    let mut paused = pause.on();
+    let mut since = Instant::now();
+    let mut faint = usize::MAX;
+    let end = loop {
+        if live.stop.load(Relaxed) || live.reopen.load(Relaxed) {
+            break End::Asked;
+        }
+        if broken.try_recv().is_ok() {
+            break End::Broken;
+        }
+        let chunk = match mic.recv_timeout(Duration::from_millis(200)) {
+            Ok(chunk) => chunk,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break End::Asked,
+        };
+        let before = std::mem::replace(&mut paused, pause.on());
+        if paused != before {
+            if paused {
+                converter.reset()?;
+                since = Instant::now();
+            }
+            headset.beep(if paused { 330.0 } else { 660.0 });
+        }
+        if paused {
+            live.talking.store(false, Relaxed);
+            let over = cable.seconds() == 0.0 || since.elapsed() > LAST_WORDS;
+            if over && live.passes.load(Relaxed) {
+                live.passing.store(true, Relaxed);
+            }
+            continue;
+        }
+        live.passing.store(false, Relaxed);
+        let least = f32::from_bits(live.least.load(Relaxed));
+        faint = match loudness(&chunk) >= least.max(0.001) {
+            true => 0,
+            false => faint.saturating_add(chunk.len()),
+        };
+        live.talking.store(faint < MIC_RATE * 3 / 10, Relaxed);
+        converter.feed(least, chunk)?;
+    };
+    live.talking.store(false, Relaxed);
+    Ok(end)
 }
 
 pub enum End {

@@ -1,12 +1,13 @@
 use crate::clip;
 use crate::field::{Field, Typed};
+use crate::models::Model;
 use crate::pitch::MOST;
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, rgb};
 use crate::ui::App;
 use crate::voices::{self, VOICES, Voice};
 use crate::widgets::{
-    BIN, PLAY, STOP, Scrollbar, Slid, Slider, TICK, TITLE, button, frame, icon, pressable, spinner,
-    tab_key,
+    BIN, PLAY, STOP, Scrollbar, Slid, Slider, TICK, TITLE, button, fit, frame, icon, pressable,
+    spinner, tab_key,
 };
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
@@ -21,7 +22,13 @@ const EDGE: f32 = 12.0;
 const FOOT: f32 = 130.0;
 /// Fits Chvox's own voices and half a row, so that one cut in two shows that there are more.
 const LIST: f32 = EDGE + (VOICES.len() as f32 + 0.5) * (ROW + GAP);
-pub const SIZE: (f32, f32) = (360.0, TITLE + LIST + FOOT);
+
+pub fn size(model: Model) -> (f32, f32) {
+    match model {
+        Model::Starling => (360.0, TITLE + EDGE + ROW + FOOT),
+        Model::Standard => (360.0, TITLE + LIST + FOOT),
+    }
+}
 
 pub struct VoicesView {
     app: Entity<App>,
@@ -31,6 +38,8 @@ pub struct VoicesView {
     /// Asked to be removed, which takes a second press.
     removing: Option<&'static str>,
     problem: Option<String>,
+    /// What the window is as high as it should be for.
+    fits: Model,
     scroll: ScrollHandle,
     bar: Entity<Scrollbar>,
 }
@@ -67,6 +76,7 @@ impl VoicesView {
         let middle = EDGE + row * (ROW + GAP) + ROW / 2.0;
         scroll.set_offset(point(px(0.), px((LIST / 2.0 - middle).min(0.0))));
         let bar = cx.new(|_| Scrollbar::new(scroll.clone()));
+        let fits = app.read(cx).settings.model;
         let mut view = Self {
             app,
             pitch,
@@ -74,6 +84,7 @@ impl VoicesView {
             adding: Adding::No,
             removing: None,
             problem: None,
+            fits,
             scroll,
             bar,
         };
@@ -252,6 +263,19 @@ impl VoicesView {
             .pb(px(EDGE))
             .flex()
             .flex_col();
+        let model = self.app.read(cx).settings.model;
+        if model == Model::Starling {
+            let change = button("model", "Change the voice model", false)
+                .justify_center()
+                .on_click(cx.listener(|view, _, _, cx| {
+                    view.app.update(cx, |app, cx| app.open_settings(cx));
+                }));
+            let name = model.name();
+            let about = format!(
+                "{name} has one voice for now. The standard model has more, and you can add your own to it."
+            );
+            return foot.child(small(&about)).child(change.mt(px(14.)));
+        }
         if !matches!(self.adding, Adding::Naming(_)) {
             let choose = button("add", "Add a voice", false)
                 .justify_center()
@@ -282,7 +306,7 @@ impl VoicesView {
 
     fn row(&self, voice: &'static Voice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let app = self.app.read(cx);
-        let used = voice.id == app.settings.voice.id;
+        let used = voice.id == app.settings.heard().id;
         let changing = used && app.changing;
         let playing = app.playing.is_some_and(|(id, ..)| id == voice.id);
         let sign = match playing {
@@ -361,8 +385,16 @@ fn pitch_at(place: f32) -> i8 {
 }
 
 impl Render for VoicesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows: Vec<_> = (VOICES.iter().chain(voices::added()))
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.app.read(cx).settings.model;
+        if std::mem::replace(&mut self.fits, model) != model {
+            fit(window, size(model), cx);
+        }
+        let all: Vec<_> = match model {
+            Model::Starling => vec![&voices::STARLING],
+            Model::Standard => VOICES.iter().chain(voices::added()).collect(),
+        };
+        let rows: Vec<_> = (all.into_iter())
             .map(|voice| self.row(voice, cx).into_any_element())
             .collect();
         let list = div()

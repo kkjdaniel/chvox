@@ -1,8 +1,8 @@
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
-//! interrupted changing unplugged recording saved
+//! interrupted changing unplugged recording saved starling fetching
 use chvox::audio::{Lists, Picked};
-use chvox::models::{FULL, LIGHT};
+use chvox::models::{FULL, LIGHT, Model, Way};
 use chvox::session::{Event, Live, Step};
 use chvox::ui::{App, Download, Ended, Stage, Update, application, open, open_part};
 use chvox::update::Release;
@@ -105,13 +105,28 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
         app.playing = Some((VOICES[0].id, Instant::now(), Duration::from_secs(6)));
     }
     app.settings.recogniser = &LIGHT;
-    if screen == "switching" {
-        app.wanted = Some(&FULL);
-        app.fetching = Some((&FULL, Arc::default(), 45));
+    let way = |model| Way {
+        model,
+        recogniser: if model == Model::Standard {
+            &FULL
+        } else {
+            &LIGHT
+        },
+    };
+    if let Some(way) = match screen {
+        "switching" => Some(way(Model::Standard)),
+        "fetching" => Some(way(Model::Starling)),
+        _ => None,
+    } {
+        app.wanted = Some(way);
+        app.fetching = Some((way, Arc::default(), 45));
     }
     if screen == "interrupted" {
-        app.settings.next = Some(&FULL);
+        app.settings.next = Some(way(Model::Standard));
         app.models = "nowhere".into();
+    }
+    if screen == "starling" {
+        app.settings.model = Model::Starling;
     }
     app.changing = screen == "changing";
     if screen == "problem" {
@@ -138,7 +153,9 @@ fn main() {
         let shown = screen.clone();
         let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
         match screen.as_str() {
-            "settings" | "switching" | "interrupted" => open_part(cx, false, build),
+            "settings" | "switching" | "interrupted" | "starling" | "fetching" => {
+                open_part(cx, false, build)
+            }
             "voices" | "playing" | "changing" => open_part(cx, true, build),
             _ => open(cx, build),
         }

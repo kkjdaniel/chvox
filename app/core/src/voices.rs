@@ -106,6 +106,15 @@ pub static VOICES: &[Voice] = &[
     },
 ];
 
+/// The only voice of our own model, so it is not in the list. Its sample is what the model made of a man's recording.
+pub static STARLING: Voice = Voice {
+    id: "starling",
+    name: "Storyteller",
+    about: "Medium pitch",
+    colour: 0x8f9bff,
+    files: chvox_voice::STARLING,
+};
+
 /// How the ids begin of voices that people added themselves.
 const OWN: &str = "own-";
 const COLOURS: [u32; 6] = [0xff9b7a, 0xc6e36b, 0x9fb4ff, 0xf0a6e4, 0x86dcc0, 0xe6bf8b];
