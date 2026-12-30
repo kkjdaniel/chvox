@@ -11,6 +11,8 @@ const ALMOST_ALIKE: f32 = 0.12;
 const FEW: usize = 3;
 /// How many words one name can be heard as, as "Mordenkainen" is as "more Denk Anon".
 const MOST_SPLIT: usize = 3;
+/// What it takes to leave out a sound that is hard to miss, such as an "n".
+const CLEAR: f32 = 0.9;
 const MARKS: [char; 6] = ['.', ',', '?', '!', ';', ':'];
 
 /// The most common English words, from SCOWL. They are what was said, however much they sound like a name.
@@ -26,6 +28,14 @@ struct Name {
     sounds: Vec<char>,
     /// Whether it is about more than one.
     several: bool,
+}
+
+impl Name {
+    /// Whether the other is the same name, or more than one of it.
+    fn is_also(&self, other: &Name) -> bool {
+        let more = other.letters.strip_prefix(&self.letters);
+        more.is_some_and(|more| more.is_empty() || other.several && more == "s")
+    }
 }
 
 #[derive(Default)]
@@ -80,6 +90,7 @@ impl Names {
                     (i + 1..i + count).filter_map(|from| self.closest(&words[from..i + count]));
                 later.map(|(other, ..)| other).all(|other| *score < other)
             });
+            let best = best.map(|best| self.without_the_next(best, &words[i..]));
             let (count, instead) = match best {
                 Some((_, count, name)) => (count, dressed(name, &words[i + count - 1])),
                 None => (1, vec![words[i].clone()]),
@@ -91,6 +102,24 @@ impl Names {
             i += count;
         }
         (new, new_starts)
+    }
+
+    /// In "Fenria are", only the first word is Fenrir, though the two together sound more like it. A common word after
+    /// a name was said, unless the name lacks a clear sound without it, as in "Tams in" for Tamsin.
+    fn without_the_next<'a>(
+        &'a self,
+        mut found: (f32, usize, &'a Name),
+        words: &[String],
+    ) -> (f32, usize, &'a Name) {
+        while found.1 > 1 && is_common(&words[found.1 - 1]) {
+            let fewer = &words[..found.1 - 1];
+            let lacks = difference(&sounds(&letters(&fewer.concat())), &found.2.sounds);
+            match self.closest(fewer) {
+                Some(shorter) if shorter.2.is_also(found.2) && lacks < CLEAR => found = shorter,
+                _ => break,
+            }
+        }
+        found
     }
 
     /// The one that these words together sound most like, if any does: how different it is, and how many words it is
@@ -256,7 +285,7 @@ fn left_out(sound: char) -> f32 {
     match sound {
         _ if is_vowel(sound) => 0.5,
         'h' | 'r' | 'd' | 't' | 'w' => 0.6,
-        _ => 0.9,
+        _ => CLEAR,
     }
 }
 
@@ -295,6 +324,26 @@ mod tests {
             ("Ask more Denkanin about it", "Ask Mordenkainen about it"),
             ("I cast Eldridge Blast twice", "I cast Eldritch Blast twice"),
             ("I cast Eldridge", "I cast Eldritch"),
+        ] {
+            assert_eq!(put(names, heard), wanted);
+        }
+    }
+
+    #[test]
+    fn the_word_after_a_name_stays() {
+        let names = "Fenrir\nKaelith\nTamsin\nWaterdeep\nMordenkainen";
+        for (heard, wanted) in [
+            (
+                "Keleth and Fenria are with me",
+                "Kaelith and Fenrir are with me",
+            ),
+            ("Fenria, are you there?", "Fenrir, are you there?"),
+            ("Fenria or Keleth", "Fenrir or Kaelith"),
+            ("Get Tams in and run", "Get Tamsin and run"),
+            (
+                "In Water Deep are more Denkanin",
+                "In Waterdeep are Mordenkainen",
+            ),
         ] {
             assert_eq!(put(names, heard), wanted);
         }
