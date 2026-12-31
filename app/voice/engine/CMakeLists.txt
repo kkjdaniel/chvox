@@ -52,8 +52,8 @@ ExternalProject_Add(audiocpp
     # The ceiling hides Chvox's own repository: inside one, git would skip these files without a word.
     PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}
         ${GIT} apply ${CMAKE_SOURCE_DIR}/chvox.patch
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/starling.h <SOURCE_DIR>/include/engine/chvox/starling.h
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/starling.cpp <SOURCE_DIR>/src/chvox/starling.cpp
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/storyteller.h <SOURCE_DIR>/include/engine/chvox/storyteller.h
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/storyteller.cpp <SOURCE_DIR>/src/chvox/storyteller.cpp
     CMAKE_ARGS ${OPTIONS}
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp --parallel
     INSTALL_COMMAND ${CMAKE_COMMAND} -E copy

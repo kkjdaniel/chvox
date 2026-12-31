@@ -18,7 +18,7 @@ use std::time::Duration;
 /// Only as high as what there is to set.
 pub fn size(model: Model) -> (f32, f32) {
     match model {
-        Model::Starling => (600.0, 624.0),
+        Model::Storyteller => (600.0, 624.0),
         Model::Standard => (600.0, 762.0),
     }
 }
@@ -58,6 +58,7 @@ struct Shown {
 impl SettingsView {
     pub fn new(app: Entity<App>, cx: &mut Context<Self>) -> Self {
         let (settings, lists) = (app.read(cx).settings.clone(), app.read(cx).lists.clone());
+        let used = settings.used_sensitivity();
         let devices = settings.devices;
         let mic = cx.new(|_| Dropdown::new(system::DEFAULT, devices.mic));
         let output = cx.new(|_| Dropdown::new(system::CABLES[0], devices.cable));
@@ -75,7 +76,7 @@ impl SettingsView {
         })
         .detach();
 
-        let sensitivity = cx.new(|_| Slider::new(settings.sensitivity, 1.0));
+        let sensitivity = cx.new(|_| Slider::new(used, 1.0));
         cx.subscribe(&sensitivity, |view, _, slid, cx| {
             cx.notify();
             view.app.update(cx, |app, _| match slid {
@@ -472,6 +473,9 @@ impl Render for SettingsView {
         let model = self.app.read(cx).settings.model;
         if std::mem::replace(&mut self.fits, model) != model {
             fit(window, size(model), cx);
+            let sensitivity = self.app.read(cx).settings.used_sensitivity();
+            self.sensitivity
+                .update(cx, |slider, _| slider.set(sensitivity));
         }
         let feedback = div()
             .flex()
@@ -486,7 +490,7 @@ impl Render for SettingsView {
             .items_center()
             .gap(px(18.))
             .child(div().flex_1().child(self.sensitivity.clone()))
-            .child(percent(app.settings.sensitivity));
+            .child(percent(app.settings.used_sensitivity()));
         let light = div()
             .size(px(8.))
             .rounded_full()

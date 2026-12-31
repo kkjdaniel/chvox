@@ -12,7 +12,7 @@ pub mod pitch;
 pub mod recording;
 pub mod session;
 pub mod settings;
-pub mod starling;
+pub mod storyteller;
 pub mod streamer;
 pub mod system;
 pub mod update;

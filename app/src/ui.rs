@@ -253,10 +253,11 @@ impl App {
             way: self.settings.way(),
             models: self.models.clone(),
             voice: self.settings.tuned(self.settings.voice),
+            storyteller: voices::storyteller(self.settings.storyteller.id).unwrap_or(0),
             hear: self.settings.hear,
             volume: self.settings.volume,
             feedback: self.settings.feedback,
-            sensitivity: self.settings.sensitivity,
+            sensitivity: self.settings.used_sensitivity(),
             words: self.settings.words.clone(),
             devices: self.settings.devices.clone(),
         };
@@ -267,7 +268,7 @@ impl App {
         self.stage = Stage::Loading(STARTING);
     }
 
-    /// An update can come with a newer Starling. Until that is here, the standard model is used if it can be.
+    /// An update can come with a newer Storyteller. Until that is here, the standard model is used if it can be.
     fn make_do(&mut self) -> bool {
         let wanted = self.settings.way();
         let standard = Way {
@@ -652,7 +653,7 @@ impl App {
     }
 
     pub fn set_sensitivity(&mut self, sensitivity: f32) {
-        self.settings.sensitivity = sensitivity;
+        self.settings.set_sensitivity(sensitivity);
         if let Some(live) = &self.live {
             live.set_sensitivity(sensitivity);
         }
@@ -683,7 +684,13 @@ impl App {
     }
 
     pub fn use_voice(&mut self, voice: &'static Voice, cx: &mut Context<Self>) {
-        if voice.id == voices::STARLING.id {
+        if let Some(place) = voices::storyteller(voice.id) {
+            self.settings.storyteller = &voices::STORYTELLERS[place];
+            self.save();
+            if let Some(live) = &self.live {
+                live.storyteller.store(place, Relaxed);
+            }
+            cx.notify();
             return;
         }
         self.settings.voice = voice;

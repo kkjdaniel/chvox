@@ -1,4 +1,4 @@
-#include "engine/chvox/starling.h"
+#include "engine/chvox/storyteller.h"
 
 #include "engine/framework/assets/gguf_metadata.h"
 #include "engine/framework/assets/tensor_source.h"
@@ -76,16 +76,28 @@ void describe_pitch(float pitch, float * out) {
 
 }  // namespace
 
-struct Starling::Parts {
+struct Storyteller::Shared {
+    core::ExecutionContext execution;
+    Source source;
+    modules::Wav2Vec2EncoderRuntime encoder;
+    modules::VocosVocoder vocoder;
+
+    Shared(const std::string & file, const core::BackendConfig & backend)
+        : execution(backend),
+          source(assets::open_tensor_source(file)),
+          encoder(load_encoder(source, backend)),
+          vocoder(assets::make_prefixed_tensor_source(source, "vocos"), execution, {}) {
+        source->release_storage();
+    }
+};
+
+struct Storyteller::Voice {
     struct Block {
         ggml_tensor *norm_attention, *norm_attention_bias, *make, *join;
         ggml_tensor *norm_think, *norm_think_bias, *widen, *widen_bias, *narrow, *narrow_bias;
     };
 
-    core::ExecutionContext execution;
-    Source source;
-    modules::Wav2Vec2EncoderRuntime encoder;
-    modules::VocosVocoder vocoder;
+    core::ExecutionContext & execution;
     core::BackendWeightStore store;
     int64_t width, heads, memory, delay;
     float usual_pitch, pitch_spread;
@@ -97,28 +109,25 @@ struct Starling::Parts {
     ggml_tensor *features, *pitch, *places, *mask, *mel;
     int64_t frames = 0;
 
-    Parts(const std::string & file, const core::BackendConfig & backend)
-        : execution(backend),
-          source(assets::open_tensor_source(file)),
-          encoder(load_encoder(source, backend)),
-          vocoder(assets::make_prefixed_tensor_source(source, "vocos"), execution, {}),
-          store(execution.backend(), execution.backend_type(), "starling", 1 << 20) {
+    Voice(const std::string & file, core::ExecutionContext & execution)
+        : execution(execution), store(execution.backend(), execution.backend_type(), "storyteller", 1 << 20) {
+        const Source source = assets::open_tensor_source(file);
         const assets::GgufMetadata about(file);
-        width = about.require_int("starling.width");
-        heads = about.require_int("starling.heads");
-        memory = about.require_int("starling.memory");
-        delay = about.require_int("starling.delay");
-        usual_pitch = about.require_f32("starling.usual_pitch");
-        pitch_spread = about.require_f32("starling.pitch_spread");
+        width = about.require_int("storyteller.width");
+        heads = about.require_int("storyteller.heads");
+        memory = about.require_int("storyteller.memory");
+        delay = about.require_int("storyteller.delay");
+        usual_pitch = about.require_f32("storyteller.usual_pitch");
+        pitch_spread = about.require_f32("storyteller.pitch_spread");
         const auto get = [&](const std::string & name) {
-            const auto full = "starling/" + name;
+            const auto full = "storyteller/" + name;
             return store.load_tensor(*source, full, assets::TensorStorageType::Native,
                                      source->require_metadata(full).shape).tensor;
         };
         norm_in = get("norm_in.weight"), norm_in_bias = get("norm_in.bias");
         read = get("read.weight"), read_bias = get("read.bias");
         read_pitch = get("read_pitch.weight"), read_pitch_bias = get("read_pitch.bias");
-        for (int64_t i = 0; i < about.require_int("starling.blocks"); ++i) {
+        for (int64_t i = 0; i < about.require_int("storyteller.blocks"); ++i) {
             const auto of = [&](const char * name) { return get("blocks." + std::to_string(i) + "." + name); };
             blocks.push_back({of("norm_attention.weight"), of("norm_attention.bias"), of("make.weight"),
                               of("join.weight"), of("norm_think.weight"), of("norm_think.bias"), of("widen.weight"),
@@ -136,7 +145,7 @@ struct Starling::Parts {
         frames = wanted;
         const int64_t length = frames + delay;
         graph = std::make_unique<core::PreparedGraph>(execution,
-            core::PreparedGraphConfig{"starling", 4 << 20, 2048});
+            core::PreparedGraphConfig{"storyteller", 4 << 20, 2048});
         ggml_context * ctx = graph->build_context().ggml;
         const auto input = [&](ggml_type type, int64_t across, int64_t down) {
             auto * tensor = ggml_new_tensor_2d(ctx, type, across, down);
@@ -223,21 +232,23 @@ struct Starling::Parts {
     }
 };
 
-Starling::Starling(const std::string & file, core::BackendConfig backend)
-    : parts_(std::make_unique<Parts>(file, backend)) {}
-Starling::~Starling() = default;
-float Starling::usual_pitch() const { return parts_->usual_pitch; }
-float Starling::pitch_spread() const { return parts_->pitch_spread; }
+Storyteller::Storyteller(const std::string & file, core::BackendConfig backend)
+    : shared_(std::make_unique<Shared>(file, backend)) {}
+Storyteller::~Storyteller() = default;
+void Storyteller::speak_as(const std::string & file) { voice_ = std::make_unique<Voice>(file, shared_->execution); }
+float Storyteller::usual_pitch() const { return voice_ ? voice_->usual_pitch : 0; }
+float Storyteller::pitch_spread() const { return voice_ ? voice_->pitch_spread : 0; }
 
-std::vector<float> Starling::convert(const std::vector<float> & sound, const std::vector<float> & pitch, size_t first) {
+std::vector<float> Storyteller::convert(const std::vector<float> & sound, const std::vector<float> & pitch, size_t first) {
+    if (!voice_) throw std::logic_error("There is no voice to speak with yet.");
     const auto frames = static_cast<int64_t>(pitch.size());
     if (sound.empty() || first + 2 > pitch.size()) throw std::invalid_argument("There is nothing to convert.");
     std::vector<float> padded(kBefore + sound.size() + kAfter);
     std::copy(sound.begin(), sound.end(), padded.begin() + kBefore);
-    const auto heard = parts_->encoder.encode(padded, 1, static_cast<int64_t>(padded.size()));
-    auto mel = parts_->spectrogram(in_frames(heard.hidden_states, heard.tokens, frames), pitch);
+    const auto heard = shared_->encoder.encode(padded, 1, static_cast<int64_t>(padded.size()));
+    auto mel = voice_->spectrogram(in_frames(heard.hidden_states, heard.tokens, frames), pitch);
     mel.erase(mel.begin(), mel.begin() + static_cast<std::ptrdiff_t>(first) * kBands);
-    return parts_->vocoder.decode(mel);
+    return shared_->vocoder.decode(mel);
 }
 
 }  // namespace chvox

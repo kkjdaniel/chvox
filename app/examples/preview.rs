@@ -1,6 +1,6 @@
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
-//! interrupted changing unplugged recording saved starling fetching
+//! interrupted changing unplugged recording saved storyteller fetching
 use chvox::audio::{Lists, Picked};
 use chvox::models::{FULL, LIGHT, Model, Way};
 use chvox::session::{Event, Live, Step};
@@ -115,7 +115,7 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
     };
     if let Some(way) = match screen {
         "switching" => Some(way(Model::Standard)),
-        "fetching" => Some(way(Model::Starling)),
+        "fetching" => Some(way(Model::Storyteller)),
         _ => None,
     } {
         app.wanted = Some(way);
@@ -125,8 +125,8 @@ fn pretend(screen: &str, cx: &mut gpui::Context<App>) -> App {
         app.settings.next = Some(way(Model::Standard));
         app.models = "nowhere".into();
     }
-    if screen == "starling" {
-        app.settings.model = Model::Starling;
+    if screen == "storyteller" {
+        app.settings.model = Model::Storyteller;
     }
     app.changing = screen == "changing";
     if screen == "problem" {
@@ -153,7 +153,7 @@ fn main() {
         let shown = screen.clone();
         let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
         match screen.as_str() {
-            "settings" | "switching" | "interrupted" | "starling" | "fetching" => {
+            "settings" | "switching" | "interrupted" | "storyteller" | "fetching" => {
                 open_part(cx, false, build)
             }
             "voices" | "playing" | "changing" => open_part(cx, true, build),

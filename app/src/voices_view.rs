@@ -4,7 +4,7 @@ use crate::models::Model;
 use crate::pitch::MOST;
 use crate::theme::{DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, rgb};
 use crate::ui::App;
-use crate::voices::{self, VOICES, Voice};
+use crate::voices::{self, STORYTELLERS, VOICES, Voice};
 use crate::widgets::{
     BIN, PLAY, STOP, Scrollbar, Slid, Slider, TICK, TITLE, button, fit, frame, icon, pressable,
     spinner, tab_key,
@@ -22,10 +22,12 @@ const EDGE: f32 = 12.0;
 const FOOT: f32 = 130.0;
 /// Fits Chvox's own voices and half a row, so that one cut in two shows that there are more.
 const LIST: f32 = EDGE + (VOICES.len() as f32 + 0.5) * (ROW + GAP);
+/// Fits all voices of our own model.
+const OURS: f32 = EDGE + STORYTELLERS.len() as f32 * (ROW + GAP) - GAP;
 
 pub fn size(model: Model) -> (f32, f32) {
     match model {
-        Model::Starling => (360.0, TITLE + EDGE + ROW + FOOT),
+        Model::Storyteller => (360.0, TITLE + OURS + FOOT),
         Model::Standard => (360.0, TITLE + LIST + FOOT),
     }
 }
@@ -264,7 +266,7 @@ impl VoicesView {
             .flex()
             .flex_col();
         let model = self.app.read(cx).settings.model;
-        if model == Model::Starling {
+        if model == Model::Storyteller {
             let change = button("model", "Change the voice model", false)
                 .justify_center()
                 .on_click(cx.listener(|view, _, _, cx| {
@@ -391,7 +393,7 @@ impl Render for VoicesView {
             fit(window, size(model), cx);
         }
         let all: Vec<_> = match model {
-            Model::Starling => vec![&voices::STARLING],
+            Model::Storyteller => STORYTELLERS.iter().collect(),
             Model::Standard => VOICES.iter().chain(voices::added()).collect(),
         };
         let rows: Vec<_> = (all.into_iter())

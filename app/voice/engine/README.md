@@ -35,14 +35,12 @@ Our changes are marked `CHVOX`:
 - `voxtream3/phonemes.cpp`: reads words together with the one that will probably follow, as "the" sounds different
   before "apple".
 - `voxtream3/session.cpp`: passes those two things on.
-- `audiocpp.h` and `audiocpp.cpp`: `audiocpp_starling_load`, `_voice`, `_convert` and `_free`.
+- `audiocpp.h` and `audiocpp.cpp`: `audiocpp_storyteller_load`, `_voice`, `_convert` and `_free`.
 - `espeak_static.cmake`: builds eSpeak NG with the same C runtime as the rest, and fit for a shared library.
 
-`starling.h` and `starling.cpp` are ours, and are copied in beside them. They are the three networks of Storyteller,
-which is still called Starling in the code: the encoder ContentVec turns sound into features, our transformer turns
-those and the pitch into a mel spectrogram, and the vocoder Vocos turns that into sound. audio.cpp has code for the
-first and the last already. All three are in one file, which the app downloads. The rest, such as following
-your pitch and joining the pieces, is in `core/src/starling.rs`.
+`storyteller.h` and `storyteller.cpp` are ours, and are copied in beside them. They run Storyteller: one file has what all
+of its voices share, and each voice has one of its own. The app downloads them, and `core/src/storyteller.rs` does the
+rest.
 
 The eSpeak NG version must match the pronunciation data inside the voice model.
 

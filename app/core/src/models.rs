@@ -6,46 +6,45 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 pub const VOICE: &str = "voxtream3-q8_0.gguf";
 pub const DETECTOR: &str = "silero_vad.onnx";
-pub const STARLING: &str = "starling-6.gguf";
+pub const STORYTELLER: &str = "storyteller-1.gguf";
 
 /// What changes your voice.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Model {
     /// The recogniser and the voice engine.
     Standard,
-    /// Our own, called Storyteller. It came out as Starling, which is still its name in the code, in the settings and
-    /// in its file. It never turns what you say into text.
-    Starling,
+    /// Our own. It never turns what you say into text.
+    Storyteller,
 }
 
 impl Model {
     /// The first is used until another is chosen.
-    pub const ALL: [Self; 2] = [Self::Standard, Self::Starling];
+    pub const ALL: [Self; 2] = [Self::Standard, Self::Storyteller];
 
     /// Kept in the settings, so it must not change.
     pub fn id(self) -> &'static str {
         match self {
             Self::Standard => "standard",
-            Self::Starling => "starling",
+            Self::Storyteller => "storyteller",
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Standard => "Standard",
-            Self::Starling => "Storyteller",
+            Self::Storyteller => "Storyteller",
         }
     }
 
     /// Whether it is still being tested.
     pub fn is_beta(self) -> bool {
-        self == Self::Starling
+        self == Self::Storyteller
     }
 
     pub fn about(self) -> &'static str {
         match self {
             Self::Standard => "Recognises your words, then says them in another voice",
-            Self::Starling => "Still being tested. Changes your voice as you speak",
+            Self::Storyteller => "Still being tested. Changes your voice as you speak",
         }
     }
 
@@ -66,7 +65,10 @@ impl Way {
     pub fn files(self) -> Files {
         match self.model {
             Model::Standard => self.recogniser.files(),
-            Model::Starling => Files(vec![&DETECTOR_FILE, &STARLING_FILE]),
+            Model::Storyteller => {
+                let shared = [&DETECTOR_FILE, &STORYTELLER_FILE].into_iter();
+                Files(shared.chain(&STORYTELLER_VOICES).collect())
+            }
         }
     }
 
@@ -74,7 +76,7 @@ impl Way {
     pub fn percent(self, done: u64) -> u64 {
         match self.model {
             Model::Standard => self.recogniser.percent(done),
-            Model::Starling => share(done, STARLING_FILE.size),
+            Model::Storyteller => share(done, self.files().total() - DETECTOR_FILE.size),
         }
     }
 }
@@ -210,15 +212,58 @@ static VOICE_FILE: Remote = Remote {
     sha256: "573e7cbc0d1820256a3ae36313ca15669745500113a6bfcd737bcfcb2aaaaaaf",
 };
 
-/// Our own model, with ContentVec and Vocos (both MIT) in the same file. Its voice was learnt from Hi-Fi TTS, and how
-/// different people speak from VCTK (both CC-BY-4.0). It is in the same release as the light recogniser.
-static STARLING_FILE: Remote = Remote {
-    name: STARLING,
-    url: "https://github.com/kkjdaniel/chvox/releases/download/models-1/starling-6.gguf",
-    spare: None,
-    size: 255_024_096,
-    sha256: "21fd015bfcf4ad7edcf71c58abb81144a840852238a1aa4769862f4dbc3e3422",
-};
+/// In the same release as the light recogniser.
+macro_rules! storyteller {
+    ($file:literal, $size:literal, $sha256:literal) => {
+        Remote {
+            name: $file,
+            url: concat!(
+                "https://github.com/kkjdaniel/chvox/releases/download/models-1/",
+                $file
+            ),
+            spare: None,
+            size: $size,
+            sha256: $sha256,
+        }
+    };
+}
+
+/// What all voices of our own model share: ContentVec and Vocos (both MIT).
+static STORYTELLER_FILE: Remote = storyteller!(
+    "storyteller-1.gguf",
+    216_151_008,
+    "f4ae517618ba91e60e0382b7bd00dd92fb2ca4b1fd6e429b569aec1bc77d2d01"
+);
+
+/// Our own model, one file for each voice, in the order of `voices::STORYTELLERS`. `licenses/Storyteller.txt` has its
+/// terms, and `THIRD-PARTY.md` whose recordings it learnt from.
+static STORYTELLER_VOICES: [Remote; 4] = [
+    storyteller!(
+        "storyteller-first-1.gguf",
+        38_873_568,
+        "06234fdb2a7d60803c1709d19070487fd929fcca3a10e9bde0ed663478583140"
+    ),
+    storyteller!(
+        "storyteller-irish-man-1.gguf",
+        38_873_568,
+        "994a5da4c3e20135abc92293fb1e5045ef737a1e1a2aadfd41f602c20c4e0da9"
+    ),
+    storyteller!(
+        "storyteller-indian-man-1.gguf",
+        38_873_568,
+        "cd41fa400e691ee2c829efee25ac6ee977ea02bac70f2f177ad16943459eb907"
+    ),
+    storyteller!(
+        "storyteller-new-zealand-woman-1.gguf",
+        38_873_568,
+        "46d9efc6c738c1fc0466c4213d275c104a05f637dfbb5452b1899bb8f82cbf84"
+    ),
+];
+
+/// The file of one of our own model's voices, by its place in `voices::STORYTELLERS`.
+pub fn storyteller_voice(place: usize) -> &'static str {
+    STORYTELLER_VOICES[place].name
+}
 
 const PLENTY: usize = 16;
 
@@ -334,6 +379,7 @@ fn complete(folder: &Path, file: &Remote) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::voices;
 
     fn folder_with(name: &str, here: &[&Recogniser]) -> PathBuf {
         let folder =
@@ -386,14 +432,14 @@ mod tests {
     }
 
     #[test]
-    fn starling_needs_no_recogniser() {
+    fn storyteller_needs_no_recogniser() {
         let way = Way {
-            model: Model::Starling,
+            model: Model::Storyteller,
             recogniser: &FULL,
         };
-        let folder = folder_with("starling", &[]);
+        let folder = folder_with("storyteller", &[]);
         assert_eq!(way.files().missing(&folder), way.files().total());
-        for file in [&DETECTOR_FILE, &STARLING_FILE] {
+        for file in way.files().0 {
             let made = fs::File::create(folder.join(file.name)).unwrap();
             made.set_len(file.size).unwrap();
         }
@@ -401,6 +447,14 @@ mod tests {
         assert_eq!(way.percent(DETECTOR_FILE.size), 0);
         assert_eq!(way.percent(way.files().total()), 100);
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn storyteller_has_a_file_for_each_voice() {
+        for (voice, file) in voices::STORYTELLERS.iter().zip(&STORYTELLER_VOICES) {
+            assert_eq!(file.name, format!("{}-1.gguf", voice.id));
+        }
+        assert_eq!(voices::STORYTELLERS.len(), STORYTELLER_VOICES.len());
     }
 
     #[test]

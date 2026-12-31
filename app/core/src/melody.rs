@@ -1,7 +1,6 @@
-//! How high a voice speaks, moment by moment. Starling has to be told, or it would make up a melody of its own.
+//! How high a voice speaks, moment by moment. Storyteller has to be told, or it would make up a melody of its own.
 //!
-//! This is the autocorrelation method of Paul Boersma (1993), as in the phonetics program Praat, which Starling learnt
-//! with. A voiced sound repeats itself: how soon tells its pitch. Often several answers fit nearly as well, such as an
+//! This is the autocorrelation method of Paul Boersma (1993), as in the phonetics program Praat. A voiced sound repeats itself: how soon tells its pitch. Often several answers fit nearly as well, such as an
 //! octave lower. So all of them are kept, and the melody is the path through them that jumps the least.
 use crate::engine::{CHUNK, MIC_RATE, loudest};
 use rustfft::num_complex::Complex;

@@ -7,7 +7,7 @@ index 64e64d1..16a327d 100644
  add_library(engine_runtime STATIC
      src/framework/runtime/registry.cpp
 +    # CHVOX: its own voice to voice model.
-+    src/chvox/starling.cpp
++    src/chvox/storyteller.cpp
      ${AUDIOCPP_RUNTIME_OBJECTS}
  )
  if (ENGINE_ENABLE_ANE AND ENGINE_ENABLE_METAL AND
@@ -30,7 +30,7 @@ diff --git a/include/audiocpp.h b/include/audiocpp.h
 index 307966d..f48fb5f 100644
 --- a/include/audiocpp.h
 +++ b/include/audiocpp.h
-@@ -630,6 +630,32 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -630,6 +630,33 @@ AUDIOCPP_API audiocpp_status audiocpp_stream_push(audiocpp_session * session,
                                                    int64_t start_sample,
                                                    audiocpp_event ** out_event);
  
@@ -46,16 +46,17 @@ index 307966d..f48fb5f 100644
 +                                                       float speaking_rate,
 +                                                       int is_final);
 +
-+/* CHVOX: Starling, Chvox's own voice to voice model. engine/chvox/starling.h says what goes in and comes out.
++/* CHVOX: Storyteller, Chvox's own voice to voice model. engine/chvox/storyteller.h says what goes in and comes out.
 + * pitch has one number for each of `frames`, and out has room for (frames - first - 1) * 256. The usual pitch
 + * of its voice and how much that varies are in octaves. Use one from one thread at a time. */
-+typedef struct audiocpp_starling audiocpp_starling;
-+AUDIOCPP_API audiocpp_status audiocpp_starling_load(const char * file, const audiocpp_backend_config * backend,
-+                                                    audiocpp_starling ** out_starling);
-+AUDIOCPP_API void audiocpp_starling_free(audiocpp_starling * starling);
-+AUDIOCPP_API void audiocpp_starling_voice(const audiocpp_starling * starling, float * usual_pitch,
-+                                          float * pitch_spread);
-+AUDIOCPP_API audiocpp_status audiocpp_starling_convert(audiocpp_starling * starling,
++typedef struct audiocpp_storyteller audiocpp_storyteller;
++AUDIOCPP_API audiocpp_status audiocpp_storyteller_load(const char * file, const audiocpp_backend_config * backend,
++                                                    audiocpp_storyteller ** out_storyteller);
++AUDIOCPP_API void audiocpp_storyteller_free(audiocpp_storyteller * storyteller);
++/* Speaks with the voice in this file from now on. It needs one before it can convert anything. */
++AUDIOCPP_API audiocpp_status audiocpp_storyteller_voice(audiocpp_storyteller * storyteller, const char * file,
++                                                        float * usual_pitch, float * pitch_spread);
++AUDIOCPP_API audiocpp_status audiocpp_storyteller_convert(audiocpp_storyteller * storyteller,
 +                                                       const float * sound, size_t samples,
 +                                                       const float * pitch, size_t frames,
 +                                                       size_t first, float * out);
@@ -102,7 +103,7 @@ index f0259db..e45925b 100644
  
  #include <ggml.h>
  
-+#include "engine/chvox/starling.h"
++#include "engine/chvox/storyteller.h"
  #include "engine/framework/runtime/task_vocabulary.h"
  
  #include "engine/framework/debug/trace.h"
@@ -114,7 +115,7 @@ index f0259db..e45925b 100644
  #include <cstddef>
  #include <cstdint>
  #include <exception>
-@@ -1600,6 +1602,69 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
+@@ -1600,6 +1602,77 @@ audiocpp_status audiocpp_stream_push(audiocpp_session * session,
      });
  }
  
@@ -140,42 +141,50 @@ index f0259db..e45925b 100644
 +    });
 +}
 +
-+struct audiocpp_starling {
-+    chvox::Starling model;
++struct audiocpp_storyteller {
++    chvox::Storyteller model;
 +};
 +
-+audiocpp_status audiocpp_starling_load(const char * file, const audiocpp_backend_config * backend,
-+                                       audiocpp_starling ** out_starling) {
-+    if (file == nullptr || backend == nullptr || out_starling == nullptr) {
-+        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "file, backend and out_starling must be non-null");
++audiocpp_status audiocpp_storyteller_load(const char * file, const audiocpp_backend_config * backend,
++                                       audiocpp_storyteller ** out_storyteller) {
++    if (file == nullptr || backend == nullptr || out_storyteller == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "file, backend and out_storyteller must be non-null");
 +    }
-+    *out_starling = nullptr;
++    *out_storyteller = nullptr;
 +    return guard([&] {
 +#ifdef GGML_BACKEND_DL
 +        load_library_backends();
 +#endif
-+        *out_starling = new audiocpp_starling{
++        *out_storyteller = new audiocpp_storyteller{
 +            {file, {parse_backend_type(backend->backend), backend->device, backend->threads}}};
 +        return AUDIOCPP_OK;
 +    });
 +}
 +
-+void audiocpp_starling_free(audiocpp_starling * starling) {
-+    delete starling;
++void audiocpp_storyteller_free(audiocpp_storyteller * storyteller) {
++    delete storyteller;
 +}
 +
-+void audiocpp_starling_voice(const audiocpp_starling * starling, float * usual_pitch, float * pitch_spread) {
-+    *usual_pitch = starling->model.usual_pitch();
-+    *pitch_spread = starling->model.pitch_spread();
-+}
-+
-+audiocpp_status audiocpp_starling_convert(audiocpp_starling * starling, const float * sound, size_t samples,
-+                                          const float * pitch, size_t frames, size_t first, float * out) {
-+    if (starling == nullptr || sound == nullptr || pitch == nullptr || out == nullptr) {
-+        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "starling, sound, pitch and out must be non-null");
++audiocpp_status audiocpp_storyteller_voice(audiocpp_storyteller * storyteller, const char * file,
++                                           float * usual_pitch, float * pitch_spread) {
++    if (storyteller == nullptr || file == nullptr || usual_pitch == nullptr || pitch_spread == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "storyteller, file and the pitches must be non-null");
 +    }
 +    return guard([&] {
-+        const auto made = starling->model.convert({sound, sound + samples}, {pitch, pitch + frames}, first);
++        storyteller->model.speak_as(file);
++        *usual_pitch = storyteller->model.usual_pitch();
++        *pitch_spread = storyteller->model.pitch_spread();
++        return AUDIOCPP_OK;
++    });
++}
++
++audiocpp_status audiocpp_storyteller_convert(audiocpp_storyteller * storyteller, const float * sound, size_t samples,
++                                          const float * pitch, size_t frames, size_t first, float * out) {
++    if (storyteller == nullptr || sound == nullptr || pitch == nullptr || out == nullptr) {
++        return fail(AUDIOCPP_ERR_INVALID_ARGUMENT, "storyteller, sound, pitch and out must be non-null");
++    }
++    return guard([&] {
++        const auto made = storyteller->model.convert({sound, sound + samples}, {pitch, pitch + frames}, first);
 +        std::copy(made.begin(), made.end(), out);
 +        return AUDIOCPP_OK;
 +    });

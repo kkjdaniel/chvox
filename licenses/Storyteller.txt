@@ -4,11 +4,10 @@ Copyright (c) 2026 kkjdaniel. All rights reserved.
 
 1. What this covers
 
-"The model" is Storyteller, the voice model made for Chvox, in any version and under any file name. It was called
-Starling when it first came out.
+"The model" is Storyteller, the voice model made for Chvox, with all of its voices, in any version and under any file name.
 
-The same file also contains ContentVec and Vocos, which other people made. Those stay under the MIT License, and nothing
-here limits what the MIT License allows you to do with them. The recordings that the model learnt from, Hi-Fi TTS and the
+ContentVec and Vocos, which other people made, come with it. Those stay under the MIT License, and nothing here limits
+what the MIT License allows you to do with them. The recordings that the model learnt from, Hi-Fi TTS and the
 CSTR VCTK Corpus, are not part of the model and stay under CC BY 4.0. The source code of Chvox, including the code that
 runs the model, stays under the GNU AGPL 3.0.
 
@@ -31,12 +30,7 @@ Everything else, including to:
 
 To ask for permission, open an issue at https://github.com/kkjdaniel/chvox/issues.
 
-4. The first version
-
-The file starling-6.gguf was first released under the GNU AGPL 3.0. Anyone who received it under that licence keeps the
-rights that it gave them.
-
-5. No warranty, and ending
+4. No warranty, and ending
 
 The model is provided as it is, without warranty of any kind. As far as the law allows, the copyright holder is not
 liable for any claim or damage that comes from using it. Your permission ends if you break these terms, and you must then

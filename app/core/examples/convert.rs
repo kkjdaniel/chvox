@@ -1,7 +1,8 @@
-//! convert OUT FILE...     what Starling makes of recordings when it hears them bit by bit, as it does live, and what
-//!                         is heard in that. They have to be WAV files with one channel, 16 kHz and 16 bits.
+//! convert OUT VOICE FILE...   what Storyteller makes of recordings when it hears them bit by bit, as it does live, and what
+//!                             is heard in that. They have to be WAV files with one channel, 16 kHz and 16 bits. VOICE is
+//!                             the place of one of its voices, from 0.
 use chvox_core::engine::{CHUNK, Engine, MIC_RATE, RATE, between};
-use chvox_core::{models, starling::Live};
+use chvox_core::{models, storyteller::Live};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -11,10 +12,12 @@ const TOGETHER: usize = 2;
 fn main() {
     let mut files = std::env::args().skip(1).map(PathBuf::from);
     let out = files.next().expect("a folder to write to");
+    let voice = files.next().and_then(|voice| voice.to_str()?.parse().ok());
     std::fs::create_dir_all(&out).unwrap();
     let begun = Instant::now();
     let tell = |step: chvox_core::session::Step| println!("{}", step.title);
-    let mut live = Live::load(&models::folder(), tell).expect("Starling loads");
+    let mut live =
+        Live::load(&models::folder(), voice.expect("a voice"), tell).expect("Storyteller loads");
     println!("loaded in {:.1} s", begun.elapsed().as_secs_f64());
     let hears = [&models::FULL, &models::LIGHT].into_iter();
     let mut hears = hears.filter(|r| r.files().ready(&models::folder()));

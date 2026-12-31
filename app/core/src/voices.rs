@@ -106,14 +106,43 @@ pub static VOICES: &[Voice] = &[
     },
 ];
 
-/// The only voice of our own model, so it is not in the list. Its sample is what the model made of a man's recording.
-pub static STARLING: Voice = Voice {
-    id: "starling",
-    name: "Storyteller",
-    about: "Medium pitch",
-    colour: 0x8f9bff,
-    files: chvox_voice::STARLING,
-};
+/// The voices of our own model. The first is used until another is chosen. Each sample is what it made of the same
+/// recording of a man.
+pub static STORYTELLERS: [Voice; 4] = [
+    Voice {
+        id: "storyteller-first",
+        name: "American man",
+        about: "Medium pitch",
+        colour: 0x8f9bff,
+        files: chvox_voice::STORYTELLER_FIRST,
+    },
+    Voice {
+        id: "storyteller-irish-man",
+        name: "Irish man",
+        about: "Deep",
+        colour: 0x7fd9a4,
+        files: chvox_voice::STORYTELLER_IRISH_MAN,
+    },
+    Voice {
+        id: "storyteller-indian-man",
+        name: "Indian man",
+        about: "Medium pitch",
+        colour: 0xffc25c,
+        files: chvox_voice::STORYTELLER_INDIAN_MAN,
+    },
+    Voice {
+        id: "storyteller-new-zealand-woman",
+        name: "New Zealand woman",
+        about: "Higher pitch",
+        colour: 0xff9ec4,
+        files: chvox_voice::STORYTELLER_NEW_ZEALAND_WOMAN,
+    },
+];
+
+/// The place of a voice among those of our own model, if it is one.
+pub fn storyteller(id: &str) -> Option<usize> {
+    STORYTELLERS.iter().position(|voice| voice.id == id)
+}
 
 /// How the ids begin of voices that people added themselves.
 const OWN: &str = "own-";

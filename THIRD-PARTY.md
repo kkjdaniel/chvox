@@ -34,9 +34,9 @@ And if you choose the voice model Storyteller:
 | | Licence |
 |---|---|
 | Storyteller itself, made for Chvox | [Its own](licenses/Storyteller.txt), all rights reserved: free to use in Chvox, also for speech that you earn money from, but **not open source** |
-| [ContentVec](https://github.com/auspicious3000/contentvec), which hears what you say for it, in the same file | [MIT](licenses/ContentVec-MIT.txt) |
-| [Vocos](https://github.com/gemelo-ai/vocos), which turns what it makes into sound, in the same file | [MIT](licenses/Vocos-MIT.txt) |
-| [Hi-Fi TTS](https://www.openslr.org/109/) by NVIDIA, from LibriVox: the recordings of one reader that its voice was learnt from, and a piece of them that plays in the app | CC BY 4.0 |
-| [CSTR VCTK Corpus](https://doi.org/10.7488/ds/2645), University of Edinburgh, which it learnt how different people speak from | CC BY 4.0 |
+| [ContentVec](https://github.com/auspicious3000/contentvec), which comes with it | [MIT](licenses/ContentVec-MIT.txt) |
+| [Vocos](https://github.com/gemelo-ai/vocos), which comes with it | [MIT](licenses/Vocos-MIT.txt) |
+| [Hi-Fi TTS](https://www.openslr.org/109/) by NVIDIA, from LibriVox: recordings that it learnt from, and a piece of them that plays in the app | CC BY 4.0 |
+| [CSTR VCTK Corpus](https://doi.org/10.7488/ds/2645), University of Edinburgh: recordings that it learnt from, and speakers that some of its voices are modelled on | CC BY 4.0 |
 
 Chvox is not made or endorsed by any of them, or by VB-Audio, whose VB-CABLE it works with.

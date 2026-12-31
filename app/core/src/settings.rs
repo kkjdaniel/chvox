@@ -41,6 +41,8 @@ pub struct Settings {
     pub feedback: f32,
     /// How quiet a sound still counts as you talking, from 0 to 1. At 1 any does.
     pub sensitivity: f32,
+    /// The same for our own model. It has no words to mishear, so it can take in much fainter sounds.
+    pub storyteller_sensitivity: f32,
     pub devices: Choice,
     /// Where recordings go, if not the usual folder.
     pub recordings: Option<PathBuf>,
@@ -49,6 +51,8 @@ pub struct Settings {
     pub model: Model,
     /// The one that the standard model speaks with.
     pub voice: &'static Voice,
+    /// The one that our own model speaks with.
+    pub storyteller: &'static Voice,
     /// By the id of each voice that does not speak at its usual one.
     pub pitches: BTreeMap<String, i8>,
     /// Names and other words to listen out for, each on its own line.
@@ -78,8 +82,23 @@ impl Settings {
     /// The voice that others hear.
     pub fn heard(&self) -> &'static Voice {
         match self.model {
-            Model::Starling => &voices::STARLING,
+            Model::Storyteller => self.storyteller,
             Model::Standard => self.voice,
+        }
+    }
+
+    /// The sensitivity of the model in use.
+    pub fn used_sensitivity(&self) -> f32 {
+        match self.model {
+            Model::Standard => self.sensitivity,
+            Model::Storyteller => self.storyteller_sensitivity,
+        }
+    }
+
+    pub fn set_sensitivity(&mut self, sensitivity: f32) {
+        match self.model {
+            Model::Standard => self.sensitivity = sensitivity,
+            Model::Storyteller => self.storyteller_sensitivity = sensitivity,
         }
     }
 
@@ -146,6 +165,7 @@ impl Settings {
             volume: number("volume", 1.0, 2.0),
             feedback: number("feedback", 1.0, 2.0),
             sensitivity: number("sensitivity", 0.8, 1.0),
+            storyteller_sensitivity: number("storyteller_sensitivity", 1.0, 1.0),
             devices: Choice {
                 mic: device("mic"),
                 cable: device("cable"),
@@ -155,6 +175,10 @@ impl Settings {
             original: saved["original"].as_bool().unwrap_or(false),
             model: Model::find(saved["model"].as_str()),
             voice: voices::find(saved["voice"].as_str().unwrap_or_default()),
+            storyteller: {
+                let place = saved["storyteller"].as_str().and_then(voices::storyteller);
+                &voices::STORYTELLERS[place.unwrap_or(0)]
+            },
             pitches: pitches.collect(),
             words: saved["words"].as_str().unwrap_or(EXAMPLES).into(),
             recogniser: models::find(saved["recogniser"].as_str(), &models::folder()),
@@ -175,6 +199,7 @@ impl Settings {
             "volume": self.volume,
             "feedback": self.feedback,
             "sensitivity": self.sensitivity,
+            "storyteller_sensitivity": self.storyteller_sensitivity,
             "mic": device(&self.devices.mic),
             "cable": device(&self.devices.cable),
             "headset": device(&self.devices.headset),
@@ -182,6 +207,7 @@ impl Settings {
             "original": self.original,
             "model": self.model.id(),
             "voice": self.voice.id,
+            "storyteller": self.storyteller.id,
             "pitches": self.pitches,
             "words": self.words,
             "recogniser": self.recogniser.id,
@@ -217,8 +243,16 @@ mod tests {
         settings.hear = false;
         assert_eq!(settings.model, Model::Standard);
         assert_eq!(settings.heard().id, settings.voice.id);
-        settings.model = Model::Starling;
-        assert_eq!(settings.heard().id, voices::STARLING.id);
+        settings.model = Model::Storyteller;
+        assert_eq!(settings.heard().id, voices::STORYTELLERS[0].id);
+        settings.storyteller = &voices::STORYTELLERS[2];
+        assert_eq!(settings.heard().id, voices::STORYTELLERS[2].id);
+        assert_eq!(settings.used_sensitivity(), 1.0);
+        settings.set_sensitivity(0.75);
+        assert_eq!(
+            (settings.sensitivity, settings.used_sensitivity()),
+            (0.8, 0.75)
+        );
         (settings.volume, settings.sensitivity) = (0.5, 0.25);
         assert_eq!(settings.words, EXAMPLES);
         settings.words = String::new();
@@ -232,7 +266,7 @@ mod tests {
         for recogniser in models::RECOGNISERS {
             let way = |model| Way { model, recogniser };
             settings.use_way(way(Model::Standard));
-            settings.next = Some(way(Model::Starling));
+            settings.next = Some(way(Model::Storyteller));
             assert_eq!(Settings::from_json(&settings.to_json()), settings);
         }
         let name = "Desk microphone".to_string();

@@ -3,13 +3,13 @@ use crate::engine::{CHUNK, Engine, MIC_RATE, RATE, loudest, loudness};
 use crate::keys::Pause;
 use crate::models::{Model, Way};
 use crate::recording::{Recording, Tap};
-use crate::starling::{Converter, Cushion};
+use crate::storyteller::{Converter, Cushion};
 use crate::streamer::{Piece, Streamer, least};
 use crate::voices::Tuned;
 use crate::{logbook, vox};
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -71,6 +71,8 @@ pub struct Live {
     columns: Mutex<Columns>,
     pub hear: AtomicBool,
     pub talking: AtomicBool,
+    /// Which voice of our own model speaks, by its place in `voices::STORYTELLERS`.
+    pub storyteller: AtomicUsize,
     least: AtomicU32,
     /// Until the recogniser has been told.
     words: Mutex<Option<String>>,
@@ -171,6 +173,8 @@ pub struct Setup {
     pub way: Way,
     pub models: PathBuf,
     pub voice: Tuned,
+    /// The voice of our own model, by its place in `voices::STORYTELLERS`.
+    pub storyteller: usize,
     pub hear: bool,
     pub volume: f32,
     pub feedback: f32,
@@ -188,6 +192,7 @@ impl Session {
     pub fn start(setup: Setup, pause: Arc<Pause>, events: Sender<Event>) -> Self {
         let live = Arc::new(Live {
             hear: setup.hear.into(),
+            storyteller: setup.storyteller.into(),
             choice: Mutex::new(setup.devices.clone()),
             ..Default::default()
         });
@@ -268,7 +273,7 @@ fn run(
 
 /// What turns your voice into the new one, loaded and ready.
 enum Changer {
-    Starling(Converter),
+    Storyteller(Converter),
     Standard(Arc<Engine>),
 }
 
@@ -276,8 +281,8 @@ impl Changer {
     fn load(setup: &Setup, events: &Sender<Event>) -> Result<Self, String> {
         let news = events.clone();
         let tell = move |step| drop(news.send(Event::Loading(step)));
-        if setup.way.model == Model::Starling {
-            return Converter::start(&setup.models, tell).map(Self::Starling);
+        if setup.way.model == Model::Storyteller {
+            return Converter::start(&setup.models, setup.storyteller, tell).map(Self::Storyteller);
         }
         vox::start(&setup.models, setup.voice, tell)?;
         let _ = events.send(Event::Loading(RECOGNITION));
@@ -351,7 +356,7 @@ fn use_devices(
         names,
     };
     match changer {
-        Changer::Starling(converter) => {
+        Changer::Storyteller(converter) => {
             convert(converter, &mic, players, pause, live, &broken).map_err(Stop::Problem)
         }
         Changer::Standard(engine) => Ok(listen(
@@ -401,6 +406,7 @@ fn convert(
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => break End::Asked,
         };
+        converter.speak_as(live.storyteller.load(Relaxed))?;
         let before = std::mem::replace(&mut paused, pause.on());
         if paused != before {
             if paused {

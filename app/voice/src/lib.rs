@@ -20,8 +20,18 @@ macro_rules! voices {
         ];)*
     };
 }
-/// Our own model learnt its voice from recordings, so there is nothing for it to copy here.
-pub static STARLING: [&[u8]; 2] = [&[], include_bytes!("../files/starling-sample.wav")];
+/// The voices of our own model, which has nothing to copy here, so there is only a sample of each.
+macro_rules! storytellers {
+    ($($name:ident $file:literal,)*) => {
+        $(pub static $name: [&[u8]; 2] = [&[], include_bytes!(concat!("../files/storyteller-", $file, "-sample.wav"))];)*
+    };
+}
+storytellers! {
+    STORYTELLER_FIRST "first",
+    STORYTELLER_IRISH_MAN "irish-man",
+    STORYTELLER_INDIAN_MAN "indian-man",
+    STORYTELLER_NEW_ZEALAND_WOMAN "new-zealand-woman",
+}
 voices! {
     P226 "p226",
     P245 "p245",

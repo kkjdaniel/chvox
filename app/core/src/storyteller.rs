@@ -1,4 +1,4 @@
-//! Starling, our own voice model. It turns your voice straight into another one, without any text in between.
+//! Storyteller, our own voice model. It turns your voice straight into another one, without any text in between.
 //!
 //! A finished recording could be converted in one go. Live, the end is always missing. So for every bit of new sound,
 //! the last 3 seconds are converted all over again, and only a short piece from just before the end is kept. The very
@@ -8,13 +8,14 @@ use crate::audio::Player;
 use crate::engine::{CHUNK, LOUDNESS, MIC_RATE, RATE, loudest};
 use crate::library::{self, BACKEND, Backend, LastError};
 use crate::melody::{Melody, PER_CHUNK};
-use crate::models::{DETECTOR, STARLING};
+use crate::models::{DETECTOR, STORYTELLER, storyteller_voice};
 use crate::session::Step;
 use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
 use std::collections::VecDeque;
 use std::ffi::{CString, c_char, c_float, c_int, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -45,8 +46,9 @@ const SEARCH: usize = 256;
 /// The loudness that the model knows. Yours is brought to this, and back again afterwards.
 const LEVEL: f32 = 0.06;
 const LOUDEST: f32 = 0.15;
-/// How sure the detector has to be that there is speech. It takes a moment, so some frames before it count too.
-const SURE: f32 = 0.4;
+/// How sure the detector has to be that there is speech. It takes a moment, so some frames before it count too. At 0.4 it
+/// now and then noticed the first word too late and its start was lost, and at 0.1 much more typing comes through.
+const SURE: f32 = 0.2;
 const NOTICED_LATE: usize = 16;
 /// Soft beginnings and endings are kept: so many frames before and after what is loud enough.
 const BEFORE: usize = 10;
@@ -65,29 +67,37 @@ type Play = Box<dyn FnMut(&[f32]) + Send>;
 enum Job {
     /// How loud sound has to be to count as you talking, and a chunk of it.
     Hear(f32, Vec<f32>),
+    SpeakAs(usize),
     Reset,
 }
 
-/// Starling, loaded and at work on its own thread. Dropping it stops it.
+/// Storyteller, loaded and at work on its own thread. Dropping it stops it.
 pub struct Converter {
     jobs: Sender<Job>,
+    voice: AtomicUsize,
     play: Arc<Mutex<Option<Play>>>,
     trouble: Arc<Mutex<Option<String>>>,
 }
 
 impl Converter {
-    pub fn start(models: &Path, tell: impl Fn(Step) + Send + 'static) -> Result<Self, String> {
+    /// `voice` is its place in `voices::STORYTELLERS`.
+    pub fn start(
+        models: &Path,
+        voice: usize,
+        tell: impl Fn(Step) + Send + 'static,
+    ) -> Result<Self, String> {
         let models = models.to_path_buf();
         let (jobs, work) = channel();
         let (ready, started) = channel();
         let converter = Self {
             jobs,
+            voice: voice.into(),
             play: Arc::default(),
             trouble: Arc::default(),
         };
         let (play, trouble) = (converter.play.clone(), converter.trouble.clone());
         std::thread::spawn(move || {
-            let loaded = Live::load(&models, tell);
+            let loaded = Live::load(&models, voice, tell);
             let mut live = match loaded.and_then(|live| live.keeps_up().map(|()| live)) {
                 Ok(live) => live,
                 Err(problem) => return drop(ready.send(Err(problem))),
@@ -108,6 +118,14 @@ impl Converter {
     /// `least`: how loud sound has to be to count as you talking. `chunk` is `CHUNK` samples from the microphone.
     pub fn feed(&self, least: f32, chunk: Vec<f32>) -> Result<(), String> {
         self.send(Job::Hear(least, chunk))
+    }
+
+    /// Speaks with another voice from now on.
+    pub fn speak_as(&self, voice: usize) -> Result<(), String> {
+        match self.voice.swap(voice, Relaxed) == voice {
+            true => Ok(()),
+            false => self.send(Job::SpeakAs(voice)),
+        }
     }
 
     /// Forgets what it heard.
@@ -132,6 +150,7 @@ fn run(live: &mut Live, work: &Receiver<Job>, play: &Mutex<Option<Play>>) -> Res
                     live.hear(least, &chunk);
                     new += 1;
                 }
+                Job::SpeakAs(voice) => live.speak_as(voice)?,
                 Job::Reset => {
                     live.reset();
                     new = 0;
@@ -151,6 +170,7 @@ fn run(live: &mut Live, work: &Receiver<Job>, play: &Mutex<Option<Play>>) -> Res
 }
 
 pub struct Live {
+    models: PathBuf,
     model: Model,
     detector: VoiceActivityDetector,
     melody: Melody,
@@ -169,7 +189,7 @@ pub struct Live {
 }
 
 impl Live {
-    pub fn load(models: &Path, tell: impl Fn(Step)) -> Result<Self, String> {
+    pub fn load(models: &Path, voice: usize, tell: impl Fn(Step)) -> Result<Self, String> {
         tell(LOADING);
         let config = VadModelConfig {
             silero_vad: SileroVadModelConfig {
@@ -186,8 +206,9 @@ impl Live {
         };
         let detector = VoiceActivityDetector::create(&config, 30.0)
             .ok_or("The speech detector could not be loaded.")?;
-        let live = Self {
-            model: Model::load(&models.join(STARLING), tell)?,
+        let mut live = Self {
+            models: models.into(),
+            model: Model::load(&models.join(STORYTELLER), tell)?,
             detector,
             melody: Melody::new(FRAMES),
             heard: vec![0.0; HEARD],
@@ -199,9 +220,16 @@ impl Live {
             gain: 1.0,
             worked: Instant::now(),
         };
+        live.speak_as(voice)?;
         // The first time is slow, as the graphics card has to be prepared.
         live.practise()?;
         Ok(live)
+    }
+
+    /// What it knows of how you speak stays, as you are still the same person.
+    pub fn speak_as(&mut self, voice: usize) -> Result<(), String> {
+        self.model
+            .speak_as(&self.models.join(storyteller_voice(voice)))
     }
 
     fn keeps_up(&self) -> Result<(), String> {
@@ -454,6 +482,8 @@ impl Cushion {
     }
 }
 
+type ChooseVoice =
+    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_float, *mut c_float) -> c_int;
 type Convert = unsafe extern "C" fn(
     *mut c_void,
     *const c_float,
@@ -464,12 +494,13 @@ type Convert = unsafe extern "C" fn(
     *mut c_float,
 ) -> c_int;
 
-/// The model on the graphics card. `voice/engine/starling.h` says what goes in and comes out.
+/// The model on the graphics card. `voice/engine/storyteller.h` says what goes in and comes out.
 struct Model {
     model: *mut c_void,
     /// The pitch of its voice, and how much that varies, in octaves.
     usual: f32,
     spread: f32,
+    voice: ChooseVoice,
     convert: Convert,
     free: unsafe extern "C" fn(*mut c_void),
     last_error: LastError,
@@ -485,25 +516,32 @@ impl Model {
             };
         }
         let load: unsafe extern "C" fn(*const c_char, *const Backend, *mut *mut c_void) -> c_int =
-            call!("audiocpp_starling_load");
-        let voice: unsafe extern "C" fn(*const c_void, *mut c_float, *mut c_float) =
-            call!("audiocpp_starling_voice");
+            call!("audiocpp_storyteller_load");
         let mut model = Self {
             model: null_mut(),
             usual: 0.0,
             spread: 0.0,
-            convert: call!("audiocpp_starling_convert"),
-            free: call!("audiocpp_starling_free"),
+            voice: call!("audiocpp_storyteller_voice"),
+            convert: call!("audiocpp_storyteller_convert"),
+            free: call!("audiocpp_storyteller_free"),
             last_error: call!("audiocpp_last_error"),
         };
-        let file = CString::new(file.to_string_lossy().as_ref()).map_err(|e| e.to_string())?;
-        // SAFETY: the texts live until the call ends, and the numbers have room for one each.
+        let file = path(file)?;
+        // SAFETY: the texts live until the call ends.
         unsafe {
             let status = load(file.as_ptr(), &BACKEND, &mut model.model);
             library::check(model.last_error, status)?;
-            voice(model.model, &mut model.usual, &mut model.spread);
         }
         Ok(model)
+    }
+
+    /// Speaks with the voice in this file.
+    fn speak_as(&mut self, file: &Path) -> Result<(), String> {
+        let file = path(file)?;
+        // SAFETY: the text lives until the call ends, and the numbers have room for one each.
+        let status =
+            unsafe { (self.voice)(self.model, file.as_ptr(), &mut self.usual, &mut self.spread) };
+        library::check(self.last_error, status)
     }
 
     /// The sound of the frames from `FIRST` on, in the new voice.
@@ -523,6 +561,10 @@ impl Model {
         };
         library::check(self.last_error, status).map(|()| made)
     }
+}
+
+fn path(file: &Path) -> Result<CString, String> {
+    CString::new(file.to_string_lossy().as_ref()).map_err(|e| e.to_string())
 }
 
 impl Drop for Model {
