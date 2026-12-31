@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://chvox.app/sitemap.xml

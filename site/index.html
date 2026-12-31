@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Free real-time AI voice changer for PC, Mac and Linux | Chvox</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Free, open source AI voice changer. Speak and be heard in a new voice in real time, on Discord, in games, on streams and calls. Runs on your own computer.">
+<meta name="description" content="Free, open source, real-time AI voice changer for Discord, gaming, OBS, Zoom and D&amp;D. Runs locally and offline on Windows, Mac and Linux. No subscription.">
 <link rel="canonical" href="https://chvox.app/">
 <link rel="icon" href="icon.ico" sizes="any"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#ffd23f">
@@ -14,202 +14,15 @@
 <meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://chvox.app/">
 <meta property="og:title" content="Chvox: free real-time AI voice changer for Windows, Mac and Linux">
-<meta property="og:description" content="Free, open source AI voice changer. Speak and be heard in a new voice in real time, on Discord, in games, on streams and calls. Runs on your own computer.">
+<meta property="og:description" content="Free, open source, real-time AI voice changer for Discord, gaming, OBS, Zoom and D&amp;D. Runs locally and offline on Windows, Mac and Linux. No subscription.">
 <meta property="og:image" content="https://chvox.app/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Change your voice in real time with AI. Sound bars go into a smiling speech bubble and come out bolder on the other side.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Chvox","url":"https://chvox.app/"},{"@type":"SoftwareApplication","name":"Chvox","description":"Free, open source AI voice changer. Speak and be heard in a new voice in real time, on Discord, in games, on streams and calls. Runs on your own computer.","url":"https://chvox.app/","image":"https://chvox.app/share.png","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11, macOS 13.3, Linux","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://chvox.app/#download","license":"https://www.gnu.org/licenses/agpl-3.0.html","sameAs":"https://github.com/kkjdaniel/chvox"}]}</script>
-<style>
-@font-face{font-family:Gabarito;src:url(fonts/gabarito.woff2)format("woff2");font-weight:400 900;font-display:swap}
-@font-face{font-family:Figtree;src:url(fonts/figtree.woff2)format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light;--dark:#1c1a17;--sun:#ffd23f;
---bg:#fff;--tint:#f4f1ea;--panel:#fff;
---ink:#1c1a17;--soft:#5d584f;--voice:#23803f;--line:#e2ddd2}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;font-weight:700;margin:0;text-wrap:balance}
-h1{font-size:clamp(2.6rem,7vw,4.4rem);line-height:1;letter-spacing:-.02em}
-h2{font-size:clamp(2rem,4.6vw,2.9rem);line-height:1.06;letter-spacing:-.015em}
-h3{font-size:1.35rem;line-height:1.2}
-p{margin:0}
-a{color:inherit;text-decoration-thickness:2px;text-underline-offset:5px}
-:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-button{font:inherit;color:inherit;cursor:pointer}
-svg{flex:none}.i{fill:currentColor}
-.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px 16px;z-index:9}
-
-.band{padding:clamp(56px,8vw,104px) max(20px,calc(50vw - 560px))}
-.sun{background:var(--sun);color:var(--dark)}
-.tint{background:var(--tint)}
-.night{background:#1c1a17;color:#f6f3ec}
-.lead{margin-top:16px;max-width:36rem;font-size:1.15rem}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.btn{gap:10px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border:2px solid currentColor;border-radius:25px;background:none;font-weight:700;text-decoration:none}
-.btn.main{background:var(--dark);color:#fff;border-color:var(--dark)}
-.night .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
-.btn{transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.btn:hover{transform:scale(1.05)}}.btn:active{transform:scale(.95)}
-.btn.soon{border-style:dashed}.btn.soon:is(:hover,:active){transform:none}
-.note{font-size:.95rem;margin-top:14px}
-.size{font-size:.85rem;font-weight:500;opacity:.7;white-space:nowrap}
-
-.get{position:relative}
-.split{display:flex;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.split:not(:has([aria-expanded=true])):hover{transform:scale(1.03)}.split .btn:hover{background:#38342d}}
-.split .btn:is(:hover,:active){transform:none}
-#get{border-radius:25px 0 0 25px;border-right:0;padding-right:18px}
-#more{border-radius:0 25px 25px 0;border-left:0;padding:0 18px 0 16px;box-shadow:inset 1px 0 #57524a}
-#more svg{transition:transform .2s}#more[aria-expanded=true] svg{transform:rotate(180deg)}
-#all{position:absolute;z-index:2;top:calc(100% + 8px);left:0;width:25rem;margin:0;padding:8px;list-style:none;background:#fff;color:var(--dark);border-radius:20px;box-shadow:0 12px 36px #1c1a1740;animation:appear .15s}
-#all[hidden]{display:none}
-#all a{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 14px;border-radius:12px;line-height:1.35;text-decoration:none}
-#all a:hover{background:#f4f1ea}#all small{display:block;color:#5d584f;font-size:.88rem}
-@media(min-width:641px){.every{display:none}}
-
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:14px max(20px,calc(50vw - 560px))}
-.logo{display:flex;align-items:center;gap:10px;font:700 1.6rem/44px Gabarito,sans-serif;text-decoration:none}
-.logo svg{transform-origin:33% 92%}.logo .eyes,.logo .lips{transform-box:fill-box;transform-origin:50% 50%}.logo .lips{transform-origin:50% 0}
-@media(prefers-reduced-motion:no-preference){.hi svg{animation:rock .8s ease-in-out}.hi .eyes{animation:blink .8s}.hi .lips{animation:talk .8s ease-in-out}}
-@keyframes rock{20%{transform:rotate(-10deg) scale(1.06)}45%{transform:rotate(7deg) scale(1.06)}70%{transform:rotate(-3deg)}}
-@keyframes blink{8%,30%{transform:none}19%{transform:scaleY(.1)}}
-@keyframes talk{15%{transform:scaleY(.35)}32%{transform:scaleY(1.15)}48%{transform:scaleY(.4)}66%{transform:scaleY(1.1)}82%{transform:scaleY(.7)}}
-nav{display:flex;flex-wrap:wrap;gap:0 20px;margin-left:auto;font-weight:600}nav a{position:relative;line-height:44px;text-decoration:none}
-nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height:3px;border-radius:2px;background:currentColor}
-.hub{display:grid;place-items:center;width:44px;height:44px;margin:0 -8px 0 -12px;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.hub:hover{transform:scale(1.12)}}
-@media(max-width:640px){nav{order:1;width:100%}}
-
-.hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
-.hero .tag{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-weight:700;margin-bottom:14px}
-.new{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px 0 5px;border-radius:18px;background:#fff;text-decoration:none;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.new:hover{transform:scale(1.05)}}.new b{padding:0 11px;border-radius:13px;background:var(--dark);color:var(--sun);font:800 1rem/26px Gabarito,sans-serif}
-#star svg{display:block;width:100%;max-width:380px;margin-inline:auto;overflow:visible;transform-origin:50% 88%;rotate:calc(var(--puzzled,0)*-7deg + var(--sway,0deg));user-select:none;-webkit-user-select:none}
-#star g{cursor:pointer}#star :is(.brows,.huh,.heart,.orbit){pointer-events:none}
-#star .brows,#star .huh{opacity:calc(var(--puzzled,0)*1.4)}#star .brows{translate:0 calc((1 - var(--puzzled,0))*10px)}#star .huh{transform-origin:187px 16px;scale:min(.75,var(--puzzled,0))}
-#star .blush{opacity:0;transition:opacity .25s}#star.glad .blush{opacity:.55}
-#star :is(.smile,.daze),#star.glad .eye,#star.dazed :is(.eye,.mouth){display:none}#star.glad .smile,#star.dazed .daze{display:block}
-
-.demo{width:min(1120px,100% - 40px);margin:calc(-1*clamp(100px,12vw,160px)) auto 0;display:grid;grid-template-columns:minmax(0,1fr) 20rem;border-radius:28px;background:#1c1a17;color:#f6f3ec;overflow:hidden}
-.stage{display:grid;place-items:center;padding:clamp(20px,5vw,60px) clamp(12px,4vw,44px)}
-/* Firefox can only work out the scale when the width is registered as a length. */
-@property --fit{syntax:'<length>';inherits:false;initial-value:600px}
-.fit{width:100%;max-width:600px;aspect-ratio:600/284;min-height:0;container-type:inline-size}
-.app{--card:#fff;--mine:#f4f1ea;--text:#1c1a17;
---fit:100cqw;width:600px;height:284px;transform:scale(tan(atan2(var(--fit),600px)));transform-origin:0 0;background:var(--card);color:var(--text);font-size:15px;line-height:20px;border-radius:20px;overflow:hidden}
-.bar{display:flex;align-items:center;justify-content:flex-end;gap:9px;height:44px;background:var(--sun);color:var(--dark)}
-.bar svg{margin:0 16px 0 6px}
-.strip{position:relative;height:164px;background:var(--mine)}
-.strip canvas{position:absolute;inset:0;width:100%;height:100%}
-#disc{position:absolute;left:calc(50% - 64px);top:18px;width:128px;height:128px;padding:0;border:0;border-radius:36px;background:none}
-#disc>svg{display:block;width:100%;height:100%}
-#disc i{position:absolute;right:-6px;bottom:18px;width:42px;height:42px;border-radius:50%;background:var(--dark);border:3px solid #fff;color:#fff;display:grid;place-items:center;opacity:0}
-#disc:hover i,#disc:focus-visible i,#disc[aria-pressed=true] i{opacity:1}@media(hover:none){#disc i{opacity:1}}
-#disc[aria-pressed=true] i{background:#d9403a}
-#disc .stop,#disc[aria-pressed=true] .go{display:block}#disc .go,#disc[aria-pressed=true] .stop{display:none}
-.skin{fill:#ff8f6b}.shut{display:none}#disc[aria-pressed=true] .eye{display:none}#disc[aria-pressed=true] .shut{display:block}
-#disc[aria-pressed=true] .skin{fill:#d8d2c5}
-.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px}
-.vol{flex:1 1 170px;display:flex;align-items:center;gap:10px;font-weight:600}
-.vol output{width:44px;text-align:right}
-.vol input{--v:50%;flex:1;width:0;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
-.vol input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--text) var(--v),var(--mine) var(--v))}
-.vol input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--text) var(--v),var(--mine) var(--v))}
-.vol input::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--sun);border:4px solid var(--text)}
-.vol input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--sun);border:4px solid var(--text)}
-.pill{height:44px;border-radius:22px;background:var(--mine);display:flex;align-items:center;justify-content:center;width:44px}
-.pill.v{flex:1 0 226px;max-width:236px;position:relative}
-.pill.v>svg{position:absolute;right:16px;pointer-events:none}
-.pill select{appearance:none;width:100%;height:44px;padding:0 38px 0 18px;border:0;border-radius:22px;background:var(--mine);color:inherit;font:700 1.1rem Gabarito,sans-serif;cursor:pointer}
-.side{background:#2d2b27;padding:28px;display:flex;flex-direction:column;justify-content:center;gap:16px}
-.side blockquote{margin:0;font:600 1.25rem/1.35 Gabarito,sans-serif}
-.line{display:flex;align-items:center;gap:18px}
-.side .btn{flex:none;width:64px;height:64px;padding:0;border-radius:50%;background:var(--sun);color:var(--dark);border-color:var(--sun)}
-.side .note{margin:0;color:#c9c3b7}
-.pick{--n:2;--at:0;--on:#4a463f;--onink:#fff;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);border-radius:22px;background:#1c1a17;padding:3px}
-.pick::before{content:'';position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:20px;background:var(--on);transform:translateX(calc(var(--at)*100%));transition:transform .28s cubic-bezier(.3,.9,.3,1)}
-.pick:has(:nth-child(2)[aria-pressed=true]){--at:1}.pick:has(:nth-child(3)[aria-pressed=true]){--at:2}
-.pick button{position:relative;transition:color .2s;min-height:42px;border:0;border-radius:20px;background:none;font-size:.9rem;font-weight:600;color:#c9c3b7}
-.pick button[aria-pressed=true]{color:var(--onink)}
-
-.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
-.who{border-radius:28px;background:var(--card);color:var(--dark);padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
-.who canvas{grid-column:1/-1;display:block;width:100%;height:92px;margin-bottom:22px}
-.who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
-.who .btn{width:50px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
-#smooth{display:block;width:100%;height:110px;margin-top:34px}
-.extras .box{padding:24px 28px 26px;border-radius:22px}.extras h3{font-size:1.15rem}.extras .box>p{margin-top:4px;font-size:.98rem}
-.tune canvas{display:block;width:100%;height:78px;margin-top:16px}.tune>div{display:flex;align-items:center;gap:16px;margin-top:16px;font-weight:700}.tune output{width:1.8rem;text-align:right}
-.rail{position:relative;flex:1;margin:0 8px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--v,50%),var(--tint) var(--v,50%))}.rail i{position:absolute;top:-8px;left:var(--v,50%);width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--sun);border:4px solid var(--ink)}
-.words{margin-top:16px}.sheet{padding:8px 16px;border:2px solid var(--ink);border-radius:16px;background:var(--tint)}.box .sheet p{margin:0;height:1.75em;line-height:1.75}.sheet p:last-child::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-.18em;background:currentColor}
-.words blockquote{margin:14px 0 0;font:600 1.25rem/1.4 Gabarito,sans-serif}.words b{display:inline-block;font-weight:600;text-decoration:underline wavy #d9403a 2px;text-underline-offset:5px}
-.words.known b{color:var(--voice);text-decoration:none;animation:pop .35s cubic-bezier(.3,1.9,.6,1)}@keyframes pop{from{transform:scale(.8)}}
-
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
-.box{background:var(--panel);border-radius:28px;padding:clamp(24px,4vw,44px)}
-.box p{margin-top:10px;max-width:38rem}
-.own{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);grid-template-rows:auto auto;gap:18px clamp(32px,6vw,80px);margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:var(--sun);color:var(--dark)}
-.own>:first-child{align-self:end}.own>div>h3{font-size:clamp(1.6rem,3vw,2.1rem)}.own>div>p{margin-top:12px;max-width:30rem;font-size:1.08rem}.own>small{font-size:.82rem;opacity:.7;text-wrap:balance}
-.turn{grid-area:1/2/3/3;align-self:center;position:relative;display:grid;border-radius:28px;background:#fff;overflow:hidden}
-.clip{padding:18px 22px 30px;background:var(--tint)}.clip p{display:flex;justify-content:space-between;font-weight:600;font-size:.95rem}.clip canvas{display:block;width:100%;height:60px;margin-top:10px}
-.turn>.i{position:absolute;z-index:1;left:calc(50% - 20px);bottom:116px;width:40px;height:40px;padding:10px;border-radius:50%;background:#d8d2c5;color:#fff;transition:background .25s,transform .35s cubic-bezier(.3,1.7,.6,1)}.turn.go>.i{background:var(--dark);transform:translateY(4px)}
-.made{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:16px;height:136px;padding:14px 22px 0}.made::before{content:"";position:absolute;inset:0;background:var(--card);clip-path:circle(0 at 60px 55%);transition:clip-path .55s ease-out}.done .made::before{clip-path:circle(120% at 60px 55%)}.made>*{position:relative}
-.made h3{white-space:nowrap}.made h3:empty::before{content:"Give it a name";opacity:.45}.turn.go:not(.done) h3::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;vertical-align:-.12em;background:currentColor}.made p{font-weight:500;margin-top:2px;white-space:nowrap}
-.made .face{display:block;width:100%;transform:scale(.88);transition:transform .4s cubic-bezier(.3,1.9,.6,1)}.done .face{transform:none}.made .skin{fill:#d8d2c5;transition:fill .3s}.done .skin{fill:#fff}.turn:not(.done) :is(.eye,.mouth){display:none}.turn:not(.done) .shut{display:block}
-.wave{margin-top:26px}
-.track{display:grid;grid-template-columns:4.4rem minmax(0,1fr);align-items:center;font-weight:700}
-.track canvas{display:block;width:100%;height:76px}
-
-.meet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px clamp(24px,4vw,56px);align-items:center;margin-bottom:clamp(40px,5vw,64px)}
-.fresh{display:inline-block;margin:0 0 16px -3px;padding:7px 14px 8px;border-radius:12px;background:var(--dark);color:#fff;font:800 1.15rem/1 Gabarito,sans-serif;rotate:-3deg}.fresh b{color:var(--sun);font-weight:900}
-@media(prefers-reduced-motion:no-preference){.fresh.wait{opacity:0}.fresh.in{animation:stick .7s cubic-bezier(.3,1.6,.5,1)}}@keyframes stick{from{opacity:0;transform:scale(1.7) rotate(10deg)}50%{opacity:1;transform:scale(.94) rotate(-2deg)}}
-.meet h2{font-size:clamp(2.2rem,5vw,3.3rem);line-height:1.06}.name{white-space:nowrap;padding-bottom:.05em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.500C50 4 130 1.500 197 3c3 .1 3 3.600 0 3.800C130 6.500 62 9 5 13.500c-4 .3-5-3.500-2-4z' fill='%23fff'/%3E%3C/svg%3E") 0 100%/100% .24em no-repeat;text-shadow:0.03em 0em var(--sun),-0.03em 0em var(--sun),0em 0.03em var(--sun),0em -0.03em var(--sun),0.022em 0.022em var(--sun),-0.022em 0.022em var(--sun)}
-#lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 clamp(14px,2.4vw,30px);align-items:center;margin-bottom:16px;padding:clamp(14px,2.2vw,28px)}
-#sing{width:92px;height:92px;min-width:0;padding:0;border-radius:50%}#lines>p{grid-column:2;margin:10px 0 0 20px;color:var(--soft);font-size:.98rem}
-.lane{display:grid;grid-template-columns:6rem minmax(0,1fr);align-items:center;width:100%;padding:8px 20px;border:0;border-radius:20px;background:none;color:var(--soft);font:700 1.2rem Gabarito,sans-serif;text-align:left;transition:background .2s,color .2s}
-.lane+.lane{margin-top:6px}.lane canvas{display:block;width:100%;height:72px}.lane[aria-pressed=true]{background:var(--tint);color:var(--ink)}@media(hover:hover){.lane:not([aria-pressed=true]):hover{background:#faf8f3}}
-.meet .lead{text-wrap:balance}#wings{cursor:pointer}#wings>svg{display:block;width:100%;overflow:visible}
-#starling .pair{margin-top:0}#starling .track{grid-template-columns:5rem minmax(0,1fr)}.said{margin-top:26px;font:600 1.5rem/1.4 Gabarito,sans-serif}.box .said{margin-top:24px}.said span{animation:appear .5s}#tone{display:block;width:100%;height:112px;margin-top:6px}
-.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);gap:28px clamp(32px,6vw,80px);align-items:center;margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:#1c1a17;color:#f6f3ec}
-.try h3{font-size:clamp(1.6rem,3vw,2.1rem)}.try p{margin-top:12px;max-width:32rem;font-size:1.08rem}.try .row{margin-top:24px}.try .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
-.model{padding:20px;border-radius:24px;background:#fff;color:var(--dark)}.model>span{display:block;margin:0 8px 12px;font-size:.95rem;font-weight:600}
-.model div{display:flex;align-items:center;gap:12px;height:60px;padding:0 18px;border-radius:18px;background:var(--tint);font:700 1.2rem Gabarito,sans-serif}.model div+div{margin-top:8px;background:var(--sun)}
-.model small{padding:0 7px;border-radius:5px;background:var(--dark);color:#fff;font:700 .72rem/1.3rem Figtree,sans-serif}.model .i{margin-left:auto}
-
-.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;margin-top:44px}
-.list svg{display:block;margin:0 0 14px -3px}.list p{margin-top:6px;color:var(--soft);text-wrap:balance}
-
-.steps{list-style:none;padding:0;margin:40px 0 0;counter-reset:n;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.steps li{counter-increment:n;background:var(--panel);border-radius:28px;padding:28px}
-.steps li::before{content:counter(n);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sun);color:var(--dark);font:700 1.3rem Gabarito,sans-serif;margin-bottom:16px}
-.steps p{margin-top:8px}.steps p code{white-space:nowrap}.steps .row+p{margin-top:14px}
-#setup:not([data-os=windows]) .windows,#setup:not([data-os=mac]) .mac,#setup:not([data-os=linux]) .linux{display:none}
-#pickos{--n:3;--on:var(--sun);--onink:var(--dark);max-width:26rem;margin-top:26px}#pickos button{font-size:1rem;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 4px}
-#setup .windows,#setup .mac,#setup .linux{animation:appear .3s}@keyframes appear{from{opacity:0}}
-.run{display:block;margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--tint);font-size:.85rem;line-height:1.5}
-.steps .row{margin-top:18px}
-
-.builds{list-style:none;margin:36px 0 0;padding:6px 28px;background:#fff;color:var(--dark);border-radius:28px}
-.builds li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:18px 0}
-.builds li+li{border-top:1px solid #e2ddd2}
-.builds .btn{min-width:196px}.builds b{font-size:1.1rem}.builds small{display:block;color:#5d584f;font-size:.95rem}
-.you{background:var(--sun);border-radius:12px;padding:2px 10px;font-size:.85rem;font-weight:700;margin-left:8px;white-space:nowrap}
-details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;line-height:44px}
-
-footer{padding:32px max(20px,calc(50vw - 560px)) 48px;font-size:.92rem;color:var(--soft);display:grid;gap:10px}
-footer p{max-width:52rem}
-
-@media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
-@media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.hero,.pair,.steps,.own,.meet,.try{grid-template-columns:minmax(0,1fr)}.meet{gap:36px}#wings{width:min(100%,330px);margin-inline:auto}.try{border-radius:22px;padding:24px}.model{padding:14px;border-radius:20px}
-  #lines{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}#lines>div{width:100%}#lines>p{grid-column:1;margin:0;text-align:center}#sing{width:76px;height:76px}.lane{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 14px}.lane canvas{height:56px}
-.list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.own{grid-template-rows:none;margin-top:12px;border-radius:22px;padding:24px;gap:22px}.turn{grid-area:auto;border-radius:22px}.own>small{margin-top:-10px;text-align:center}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}
-.builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
-.track{grid-template-columns:3.8rem minmax(0,1fr)}}
-@media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.new,.hub,.split,#more svg,.pick::before,.pick button,.lane{transition:none}.turn *,.made::before{transition:none!important}.words b,.said span{animation:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
-</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Chvox","url":"https://chvox.app/"},{"@type":"SoftwareApplication","name":"Chvox","description":"Free, open source, real-time AI voice changer for Discord, gaming, OBS, Zoom and D&D. Runs locally and offline on Windows, Mac and Linux. No subscription.","url":"https://chvox.app/","image":"https://chvox.app/share.png","applicationCategory":"MultimediaApplication","applicationSubCategory":"Voice changer","featureList":["Real-time speech to speech","Runs locally and offline","Works with any app that lets you choose a microphone","Add your own voices","Adjustable pitch","Dictionary for names and unusual words"],"operatingSystem":"Windows 10, Windows 11, macOS 13.3, Linux","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://chvox.app/#download","license":"https://www.gnu.org/licenses/agpl-3.0.html","sameAs":"https://github.com/kkjdaniel/chvox"}]}</script>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -226,32 +39,47 @@ footer p{max-width:52rem}
 <symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></symbol>
 <symbol id="i-mic" viewBox="0 0 256 256"><path d="M128,180a52.06,52.06,0,0,0,52-52V64A52,52,0,0,0,76,64v64A52.06,52.06,0,0,0,128,180ZM100,64a28,28,0,0,1,56,0v64a28,28,0,0,1-56,0Zm40,155.22V240a12,12,0,0,1-24,0V219.22A92.14,92.14,0,0,1,36,128a12,12,0,0,1,24,0,68,68,0,0,0,136,0,12,12,0,0,1,24,0A92.14,92.14,0,0,1,140,219.22Z"/></symbol>
-<symbol id="i-chat" viewBox="0 0 256 256"><path d="M120,128a16,16,0,1,1-16-16A16,16,0,0,1,120,128Zm32-16a16,16,0,1,0,16,16A16,16,0,0,0,152,112Zm84,16A108,108,0,0,1,78.77,224.15L46.34,235A20,20,0,0,1,21,209.66l10.81-32.43A108,108,0,1,1,236,128Zm-24,0A84,84,0,1,0,55.27,170.06a12,12,0,0,1,1,9.81l-9.93,29.79,29.79-9.93a12.1,12.1,0,0,1,3.8-.62,12,12,0,0,1,6,1.62A84,84,0,0,0,212,128Z"/></symbol>
 <symbol id="i-shield" viewBox="0 0 256 256"><path d="M208,36H48A20,20,0,0,0,28,56v56c0,54.29,26.32,87.22,48.4,105.29,23.71,19.39,47.44,26,48.44,26.29a12.1,12.1,0,0,0,6.32,0c1-.28,24.73-6.9,48.44-26.29,22.08-18.07,48.4-51,48.4-105.29V56A20,20,0,0,0,208,36Zm-4,76c0,35.71-13.09,64.69-38.91,86.15A126.28,126.28,0,0,1,128,219.38a126.14,126.14,0,0,1-37.09-21.23C65.09,176.69,52,147.71,52,112V60H204ZM79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0Z"/></symbol>
 <mask id="cut"><path fill="#fff" d="M0 0h256v256H0z"/><path d="M48 32l160 192" stroke="#000" stroke-width="60" stroke-linecap="round"/></mask>
 <symbol id="i-nocard" viewBox="0 0 256 256"><path mask="url(#cut)" d="M224,44H32A20,20,0,0,0,12,64V192a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V64A20,20,0,0,0,224,44Zm-4,24V88H36V68ZM36,188V112H220v76Z"/><path d="M48 32l160 192" stroke="currentColor" stroke-width="24" stroke-linecap="round"/></symbol>
 <symbol id="i-hold" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM116,96v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Z"/></symbol>
 <symbol id="i-headphones" viewBox="0 0 256 256"><path d="M204.73,51.85A108.07,108.07,0,0,0,20,128v56a28,28,0,0,0,28,28H64a28,28,0,0,0,28-28V144a28,28,0,0,0-28-28H44.84A84.05,84.05,0,0,1,128,44h.64a83.7,83.7,0,0,1,82.52,72H192a28,28,0,0,0-28,28v40a28,28,0,0,0,28,28h16a28,28,0,0,0,28-28V128A107.34,107.34,0,0,0,204.73,51.85ZM64,140a4,4,0,0,1,4,4v40a4,4,0,0,1-4,4H48a4,4,0,0,1-4-4V140Zm148,44a4,4,0,0,1-4,4H192a4,4,0,0,1-4-4V144a4,4,0,0,1,4-4h20Z"/></symbol>
-<symbol id="i-person" viewBox="0 0 256 256"><path d="M152.5,164.53a72,72,0,1,0-89,0,124.08,124.08,0,0,0-48.69,35.75,12,12,0,0,0,18.38,15.44C46.88,199.42,71,180,108,180s61.12,19.42,74.81,35.72a12,12,0,1,0,18.38-15.44A124,124,0,0,0,152.5,164.53ZM60,108a48,48,0,1,1,48,48A48.05,48.05,0,0,1,60,108Zm192,0a143.09,143.09,0,0,1-11.61,56.73,12,12,0,1,1-22-9.46,120.48,120.48,0,0,0,0-94.54,12,12,0,1,1,22-9.46A143.09,143.09,0,0,1,252,108ZM207,64.76a108.26,108.26,0,0,1,0,86.48,12,12,0,0,1-22-9.62,84.35,84.35,0,0,0,0-67.24,12,12,0,1,1,22-9.62Z"/></symbol>
-<symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 256 256"><path d="M40,92H70.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24H137.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24Zm64-24A12,12,0,1,1,92,80,12,12,0,0,1,104,68Zm112,96H201.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24h94.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24Zm-48,24a12,12,0,1,1,12-12A12,12,0,0,1,168,188Z"/></symbol>
+<symbol id="i-book" viewBox="0 0 256 256"><path d="M232,44H160a43.86,43.86,0,0,0-32,13.85A43.86,43.86,0,0,0,96,44H24A12,12,0,0,0,12,56V200a12,12,0,0,0,12,12H96a20,20,0,0,1,20,20,12,12,0,0,0,24,0,20,20,0,0,1,20-20h72a12,12,0,0,0,12-12V56A12,12,0,0,0,232,44ZM96,188H36V68H96a20,20,0,0,1,20,20V192.81A43.79,43.79,0,0,0,96,188Zm124,0H160a43.71,43.71,0,0,0-20,4.83V88a20,20,0,0,1,20-20h60ZM164,96h32a12,12,0,0,1,0,24H164a12,12,0,0,1,0-24Zm44,52a12,12,0,0,1-12,12H164a12,12,0,0,1,0-24h32A12,12,0,0,1,208,148Z"/></symbol>
 <symbol id="i-windows" viewBox="0 0 256 256"><path d="M104,144v51.64a8,8,0,0,1-8,8,8.54,8.54,0,0,1-1.43-.13l-64-11.64A8,8,0,0,1,24,184V144a8,8,0,0,1,8-8H96A8,8,0,0,1,104,144Zm-2.87-89.78a8,8,0,0,0-6.56-1.73l-64,11.64A8,8,0,0,0,24,72v40a8,8,0,0,0,8,8H96a8,8,0,0,0,8-8V60.36A8,8,0,0,0,101.13,54.22ZM208,136H128a8,8,0,0,0-8,8v57.45a8,8,0,0,0,6.57,7.88l80,14.54A7.61,7.61,0,0,0,208,224a8,8,0,0,0,8-8V144A8,8,0,0,0,208,136Zm5.13-102.14a8,8,0,0,0-6.56-1.73l-80,14.55A8,8,0,0,0,120,54.55V112a8,8,0,0,0,8,8h80a8,8,0,0,0,8-8V40A8,8,0,0,0,213.13,33.86Z"/></symbol>
 <symbol id="i-mac" viewBox="0 0 256 256"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></symbol>
 <symbol id="i-linux" viewBox="0 0 256 256"><path d="M161.22,209.74a4,4,0,0,1-3.31,6.26H98.1a4,4,0,0,1-3.31-6.26,40,40,0,0,1,66.43,0Zm68.93,3.37a8.29,8.29,0,0,1-6.43,2.89H184.56a4,4,0,0,1-3.76-2.65,56,56,0,0,0-105.59,0A4,4,0,0,1,71.45,216H32.23a8.2,8.2,0,0,1-6.42-2.93A8,8,0,0,1,25.75,203c.06-.07,7.64-9.78,15.12-28.72C47.77,156.8,56,127.64,56,88a72,72,0,0,1,144,0c0,39.64,8.23,68.8,15.13,86.28,7.48,18.94,15.06,28.65,15.13,28.74A8,8,0,0,1,230.15,213.11ZM88,100a12,12,0,1,0,12-12A12,12,0,0,0,88,100Zm79.16,32.42a8,8,0,0,0-10.73-3.58L128,143.06,99.58,128.84a8,8,0,0,0-7.15,14.32l32,16a8,8,0,0,0,7.15,0l32-16A8,8,0,0,0,167.16,132.42ZM168,100a12,12,0,1,0-12,12A12,12,0,0,0,168,100Z"/></symbol>
+<symbol id="i-discord" viewBox="0 0 256 256"><path d="M247.51,174.39,218,58a16.08,16.08,0,0,0-13-11.88l-36.06-5.92a16.22,16.22,0,0,0-18.26,11.88l-.21.85a4,4,0,0,0,3.27,4.93,155.62,155.62,0,0,1,24.41,5.62,8.2,8.2,0,0,1,5.62,9.7,8,8,0,0,1-10.19,5.64,155.4,155.4,0,0,0-90.8-.1,8.22,8.22,0,0,1-10.28-4.81,8,8,0,0,1,5.08-10.33,156.85,156.85,0,0,1,24.72-5.72,4,4,0,0,0,3.27-4.93l-.21-.85A16.21,16.21,0,0,0,87.08,40.21L51,46.13A16.08,16.08,0,0,0,38,58L8.49,174.39a15.94,15.94,0,0,0,9.06,18.51l67,29.71a16.17,16.17,0,0,0,21.71-9.1l3.49-9.45a4,4,0,0,0-3.27-5.35,158.13,158.13,0,0,1-28.63-6.2,8.2,8.2,0,0,1-5.61-9.67,8,8,0,0,1,10.2-5.66,155.59,155.59,0,0,0,91.12,0,8,8,0,0,1,10.19,5.65,8.19,8.19,0,0,1-5.61,9.68,157.84,157.84,0,0,1-28.62,6.2,4,4,0,0,0-3.27,5.35l3.49,9.45a16.18,16.18,0,0,0,21.71,9.1l67-29.71A15.94,15.94,0,0,0,247.51,174.39ZM92,152a12,12,0,1,1,12-12A12,12,0,0,1,92,152Zm72,0a12,12,0,1,1,12-12A12,12,0,0,1,164,152Z"/></symbol>
+<symbol id="i-obs" viewBox="-.4 -.4 24.8 24.8" stroke="currentColor" stroke-width=".8"><path d="M12,24C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12S18.617,24,12,24z M12,1.109 C5.995,1.109,1.11,5.995,1.11,12C1.11,18.005,5.995,22.89,12,22.89S22.89,18.005,22.89,12C22.89,5.995,18.005,1.109,12,1.109z M6.182,5.99c0.352-1.698,1.503-3.229,3.05-3.996c-0.269,0.273-0.595,0.483-0.844,0.78c-1.02,1.1-1.48,2.692-1.199,4.156 c0.355,2.235,2.455,4.06,4.732,4.028c1.765,0.079,3.485-0.937,4.348-2.468c1.848,0.063,3.645,1.017,4.7,2.548 c0.54,0.799,0.962,1.736,0.991,2.711c-0.342-1.295-1.202-2.446-2.375-3.095c-1.135-0.639-2.529-0.802-3.772-0.425 c-1.56,0.448-2.849,1.723-3.293,3.293c-0.377,1.25-0.216,2.628,0.377,3.772c-0.825,1.429-2.315,2.449-3.932,2.756 c-1.244,0.261-2.551,0.059-3.709-0.464c1.036,0.302,2.161,0.355,3.191-0.011c1.381-0.457,2.522-1.567,3.024-2.935 c0.556-1.49,0.345-3.261-0.591-4.54c-0.7-1.007-1.803-1.717-3.002-1.969c-0.38-0.068-0.764-0.098-1.148-0.134 c-0.611-1.231-0.834-2.66-0.528-3.996L6.182,5.99z"/></symbol>
+<symbol id="i-steam" viewBox="0 0 24 24"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></symbol>
+<symbol id="i-zoom" viewBox="0 0 24 24"><path d="M5.033 14.649H.743a.74.74 0 0 1-.686-.458.74.74 0 0 1 .16-.808L3.19 10.41H1.06A1.06 1.06 0 0 1 0 9.35h3.957c.301 0 .57.18.686.458a.74.74 0 0 1-.161.808L1.51 13.59h2.464c.585 0 1.06.475 1.06 1.06zM24 11.338c0-1.14-.927-2.066-2.066-2.066-.61 0-1.158.265-1.537.686a2.061 2.061 0 0 0-1.536-.686c-1.14 0-2.066.926-2.066 2.066v3.311a1.06 1.06 0 0 0 1.06-1.06v-2.251a1.004 1.004 0 0 1 2.013 0v2.251c0 .586.474 1.06 1.06 1.06v-3.311a1.004 1.004 0 0 1 2.012 0v2.251c0 .586.475 1.06 1.06 1.06zM16.265 12a2.728 2.728 0 1 1-5.457 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0zm-4.82 0a2.728 2.728 0 1 1-5.458 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0z"/></symbol>
+<symbol id="i-teams" viewBox="0 0 256 256"><path d="M219.26,80h-7.57A31.71,31.71,0,0,0,216,64a32,32,0,0,0-45.88-28.85A40,40,0,0,0,96.81,64H40A16,16,0,0,0,24,80v96a16,16,0,0,0,16,16H76.67a64,64,0,0,0,118.7-.15A40,40,0,0,0,232,152V92.74A12.76,12.76,0,0,0,219.26,80ZM136,32a24,24,0,0,1,15.07,42.68A16,16,0,0,0,136,64H113.38A24,24,0,0,1,136,32ZM88,160a8,8,0,0,1-8-8V112H72a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16H96v40A8,8,0,0,1,88,160Zm96,8a48,48,0,0,1-89.56,24H136a16,16,0,0,0,16-16V96h32Zm0-88H168a39.89,39.89,0,0,0,7.6-29.6A16,16,0,1,1,184,80Zm32,72a24,24,0,0,1-16.36,22.75A62.76,62.76,0,0,0,200,168V96h16Z"/></symbol>
+<symbol id="i-meet" viewBox="0 0 24 24"><path d="M5.53 2.13 0 7.75h5.53zm.398 0v5.62h7.608v3.65l5.47-4.45c-.014-1.22.031-2.25-.025-3.46-.148-1.09-1.287-1.47-2.236-1.36zM23.1 4.32c-.802.295-1.358.995-2.047 1.49-2.506 2.05-4.982 4.12-7.468 6.19 3.025 2.59 6.04 5.18 9.065 7.76 1.218.671 1.428-.814 1.328-1.64v-13a.828.828 0 0 0-.877-.825zM.038 8.15v7.7h5.53v-7.7zm13.577 8.1H6.008v5.62c3.864-.006 7.737.011 11.58-.009 1.02-.07 1.618-1.12 1.468-2.07v-2.51l-5.47-4.68v3.65zm-13.577 0c.02 1.44-.041 2.88.033 4.31.162.948 1.158 1.43 2.047 1.31h3.464v-5.62z"/></symbol>
+<symbol id="i-whatsapp" viewBox="0 0 256 256"><path d="M152.58,145.23l23,11.48A24,24,0,0,1,152,176a72.08,72.08,0,0,1-72-72A24,24,0,0,1,99.29,80.46l11.48,23L101,118a8,8,0,0,0-.73,7.51,56.47,56.47,0,0,0,30.15,30.15A8,8,0,0,0,138,155ZM232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-40,24a8,8,0,0,0-4.42-7.16l-32-16a8,8,0,0,0-8,.5l-14.69,9.8a40.55,40.55,0,0,1-16-16l9.8-14.69a8,8,0,0,0,.5-8l-16-32A8,8,0,0,0,104,64a40,40,0,0,0-40,40,88.1,88.1,0,0,0,88,88A40,40,0,0,0,192,152Z"/></symbol>
+<symbol id="i-slack" viewBox="0 0 256 256"><path d="M221.13,128A32,32,0,0,0,184,76.31V56a32,32,0,0,0-56-21.13A32,32,0,0,0,76.31,72H56a32,32,0,0,0-21.13,56A32,32,0,0,0,72,179.69V200a32,32,0,0,0,56,21.13A32,32,0,0,0,179.69,184H200a32,32,0,0,0,21.13-56ZM88,56a16,16,0,0,1,32,0V72H104A16,16,0,0,1,88,56ZM40,104A16,16,0,0,1,56,88h48a16,16,0,0,1,16,16v16H56A16,16,0,0,1,40,104Zm128,96a16,16,0,0,1-32,0V184h16A16,16,0,0,1,168,200Zm32-32H152a16,16,0,0,1-16-16V136h64a16,16,0,0,1,0,32Z"/></symbol>
+<symbol id="i-telegram" viewBox="0 0 256 256"><path d="M228.88,26.19a9,9,0,0,0-9.16-1.57L17.06,103.93a14.22,14.22,0,0,0,2.43,27.21L72,141.45V200a15.92,15.92,0,0,0,10,14.83,15.91,15.91,0,0,0,17.51-3.73l25.32-26.26L165,220a15.88,15.88,0,0,0,10.51,4,16.3,16.3,0,0,0,5-.79,15.85,15.85,0,0,0,10.67-11.63L231.77,35A9,9,0,0,0,228.88,26.19ZM175.53,208,92.85,135.5l119-85.29Z"/></symbol>
+<symbol id="i-teamspeak" viewBox="0 0 24 24"><path d="M12.005.605h-.09l-.028.001h-.064l-.03.001-.07.001-.02.001-.09.003h-.022l-.07.003-.03.001-.063.003L11.4.62l-.09.005-.09.006h-.015l-.01.001-.064.005-.03.002-.07.005-.02.002-.088.008-.02.001-.07.007-.027.003-.065.006-.025.003-.088.01-.09.01-.023.003-.066.008-.008.002-.015.002h-.003l-.073.01-.015.002-.05.007-.04.006-.014.002-.073.01-.024.005-.07.01-.02.004-.088.015-.035.006-.018.004-.035.006-.02.003-.07.013-.02.004-.08.015h-.003l-.004.001-.005.001-.087.018-.007.002H9.57l-.034.008-.043.01-.018.002L9.4.89l-.013.003-.09.02-.09.02-.01.003-.08.02-.011.003-.087.022-.092.024-.088.024-.01.002-.084.024h-.003l-.09.026-.091.027H8.56l-.073.023-.01.003-.005.002h-.003l-.028.01a6.02 6.02 0 0 0-.19.062l-.08.025-.257.091-.075.027a8.04 8.04 0 0 0-.305.12c-.02.007-.041.014-.061.023l-.144.06a12.574 12.574 0 0 0-.53.24l-.07.034-.08.04c-.17.085-.34.174-.506.267-.154.18-.304.362-.45.548l-.06.08-.036.043.005-.003c-.037.048-.072.098-.11.146-.077.103-.156.205-.231.31-.057.08-.112.162-.167.243-.081.118-.163.234-.24.355-.054.083-.105.168-.158.25-.074.12-.15.24-.22.362-.051.085-.1.172-.148.258-.07.126-.141.25-.21.38-.044.086-.09.174-.132.26a16.1 16.1 0 0 0-.187.379c-.045.096-.088.193-.132.29a16.02 16.02 0 0 0-.433 1.063l-.05.128.009-.012c-.127.357-.245.717-.348 1.084l-.107.049a4.673 4.673 0 0 0-.015.006 4.75 4.75 0 0 0-.56.307 4.673 4.673 0 0 0-.035.022 4.693 4.693 0 0 0-.493.37 4.673 4.673 0 0 0-.045.038 4.705 4.705 0 0 0-.427.427 4.673 4.673 0 0 0-.044.05 4.692 4.692 0 0 0-.366.488 4.673 4.673 0 0 0-.025.04 4.663 4.663 0 0 0-.302.553 4.673 4.673 0 0 0-.01.024 4.638 4.638 0 0 0-.227.606 4.673 4.673 0 0 0-.003.013c-.06.208-.108.42-.14.64a4.673 4.673 0 0 0 0 .01 4.7 4.7 0 0 0 0 1.318 4.673 4.673 0 0 0 0 .01c.032.218.08.432.14.64a4.673 4.673 0 0 0 .004.014c.061.208.137.41.226.605a4.673 4.673 0 0 0 .01.024c.09.192.19.377.303.554a4.673 4.673 0 0 0 .024.038c.112.172.235.336.368.49a4.673 4.673 0 0 0 .041.049c.133.15.275.293.426.426a4.673 4.673 0 0 0 .048.04c.155.134.318.256.49.367a4.673 4.673 0 0 0 .04.027c.178.113.364.215.557.304a4.673 4.673 0 0 0 .015.006c.197.09.4.166.61.228a4.673 4.673 0 0 0 .017.005c.207.06.42.107.637.138a4.673 4.673 0 0 0 .012.002 4.698 4.698 0 0 0 1.315 0 4.673 4.673 0 0 0 .012-.002c.218-.031.43-.078.637-.138a4.673 4.673 0 0 0 .017-.005 4.67 4.67 0 0 0 .609-.227 4.673 4.673 0 0 0 .017-.008c.192-.09.378-.19.555-.303a4.673 4.673 0 0 0 .042-.027c.17-.111.335-.234.49-.366a4.673 4.673 0 0 0 .045-.04c.152-.133.295-.277.429-.43a4.673 4.673 0 0 0 .039-.044c.134-.156.257-.32.37-.493a4.673 4.673 0 0 0 .02-.035 4.62 4.62 0 0 0 .306-.557 4.673 4.673 0 0 0 .01-.021c.089-.197.165-.4.227-.61a4.673 4.673 0 0 0 .002-.008c.06-.208.108-.421.14-.64a4.673 4.673 0 0 0 0-.02 4.698 4.698 0 0 0 .04-.881 4.673 4.673 0 0 0 0-.002c0-.05-.005-.098-.01-.147a4.673 4.673 0 0 0-.006-.085 4.176 4.176 0 0 0-.028-.222 4.673 4.673 0 0 0 0-.005 4.606 4.606 0 0 0-.304-1.098 4.673 4.673 0 0 0 0-.001c-.03-.07-.061-.14-.094-.21a4.673 4.673 0 0 0-.002-.003 4.528 4.528 0 0 0-.083-.165 4.673 4.673 0 0 0-.02-.04l-.07-.123a4.673 4.673 0 0 0-.05-.085l-.037-.06a4.673 4.673 0 0 0-.087-.137l-.012-.016A4.673 4.673 0 0 0 7.14 8.635c-.018-.011-.035-.023-.053-.033a4.673 4.673 0 0 0-.096-.055c-.036-.021-.072-.043-.11-.063a4.673 4.673 0 0 0-.044-.022 4.636 4.636 0 0 0-1.368-.464 13.673 13.673 0 0 1 3.39-5.233 10.301 10.301 0 0 1 3.147-.493c5.7 0 10.329 4.629 10.33 10.329v.002c0 2.13-.647 4.11-1.753 5.756l-.013.018C18.5 21.46 14.682 23.57 9.503 23.02l.02.016c5.2 1.138 9.375-.545 11.882-3.46l-.018.026a10.7 10.7 0 0 0 .308-.372c.018-.023.035-.048.054-.071.094-.122.186-.245.275-.37l.1-.146a10.726 10.726 0 0 0 .506-.816l.076-.133c.173-.32.329-.647.469-.981l.062-.158a10.68 10.68 0 0 0 .314-.901c.016-.053.033-.105.047-.157a9.7 9.7 0 0 0 .136-.527l.003-.018c.039-.17.072-.343.103-.516l.025-.16a10.6 10.6 0 0 0 .108-.95c.004-.06.01-.118.012-.177.009-.181.015-.363.015-.545C24.001 5.982 18.626.605 12.005.605zm.232 3.277c1.363 1.373 2.135 3.205 2.41 5.229.104.765-.046 1.61-.77 2.13-.058.333.115.696.267 1.055.388.92.98 1.757 1.408 2.642.384.798-.632 1.388-1.374 1.63a6.24 6.24 0 0 1-.275.084c.048.383.274.67.215 1.003a.98.98 0 0 1-.372.6s.28.878-.38 1.26c-.152.087-.33.104-.364.34-.064.468-.134.926-.504 1.307-.056.057-.115.11-.177.159 4.326-.152 7.97-3.507 8.372-7.93.435-4.794-3.104-9.04-7.9-9.476a8.865 8.865 0 0 0-.556-.034zm-1.973.17a8.68 8.68 0 0 0-2.003.672c.388.134.736.316.97.534 1.09 1.01 1.629 2.003 1.93 3.383.267 1.218.395 1.809-.245 2.253-.865.6.923 3.164 1.272 3.906-.46.592-1.062.579-1.38.743-.176.09-.103.426-.074.685.028.254.26.413.133.61-.114.175-.55.188-.737.31.182.2.585.399.53.658-.04.2-.492.166-.666.622-.093.245-.045.698-.238.927-.448.53-.917.62-1.85.517a15.94 15.94 0 0 1-.908-.127 8.61 8.61 0 0 0 2.263 1.137c.25.082.517.11.78.082.492-.046.834-.226 1.166-.62.22-.26.165-.776.27-1.054.199-.52.713-.478.76-.706.06-.296-.398-.523-.604-.75.214-.138.707-.153.838-.353.145-.223-.12-.404-.152-.693-.032-.294-.115-.676.085-.78.36-.186 1.045-.172 1.569-.844-.397-.844-2.43-3.76-1.447-4.442.728-.506.583-1.177.28-2.563-.344-1.57-.957-2.698-2.195-3.847a2.214 2.214 0 0 0-.347-.26Z"/></symbol>
+<symbol id="i-mumble" viewBox="0 0 24 24"><path d="M12 .08A12 11.92 0 000 12a12 11.92 0 0012 11.92A12 11.92 0 0024 12 12 11.92 0 0012 .08zM9.463 1.56c.393 0 .763.21.944.57-.013 1.409-.007 2.819-.008 4.23v.001c.013.303-.019.633.004.951.023.318.102.627.341.88.357.447.942.468 1.45.446h-.003.003c.736.093 1.468-.476 1.519-1.225v-.001c.013-1.74.008-3.479 0-5.218.115-.387.562-.669.973-.617h.006c1.457-.108 3.002.616 3.661 1.953l.001.002c.252.448.328 1.023.381 1.496v4.258a3.401 3.401 0 00-.757-.174l-.037-.004V9.389h-.022v-.193c0-.148-.13-.265-.285-.265h-.36a.305.305 0 00-.102.018c-.002-1.298.007-2.592-.01-3.895v-.001a2.212 2.212 0 00-.571-1.358c-.337-.368-.801-.606-1.33-.567l-.03.002v3.995c.104 1.115-.673 2.259-1.791 2.469-.742.09-1.498.028-2.252.047h-.002c-1.184.1-2.306-.88-2.39-2.06-.027-1.475-.004-2.952-.012-4.428v-.032h-.032c-.508-.006-.945.241-1.26.606a2.247 2.247 0 00-.534 1.319C6.94 6.383 6.95 7.71 6.948 9.04a.291.291 0 00-.156-.045H6.44c-.154 0-.28.118-.28.265v.122h-.007v-.217l-.036.004a3.394 3.394 0 00-.733.166V5.273c.007-.371.045-.734.139-1.117.401-1.573 2.014-2.627 3.604-2.588l.082.003.08.001h.003c.057-.01.114-.013.17-.013zM17.275 9h.36c.122 0 .217.088.217.196v10.736c0 .107-.095.196-.218.196h-.36c-.122 0-.217-.089-.217-.196V9.196c0-.108.095-.196.218-.196zM6.44 9.064h.353c.04 0 .079.011.11.03l.013.007a.186.186 0 01.035.028c.034.035.054.08.054.131v10.737c0 .108-.093.196-.212.196H6.44c-.12 0-.212-.088-.212-.196V9.26c0-.108.093-.196.212-.196zm11.567.118c.055.007.11.016.164.025 2.061.356 3.662 2.656 3.662 5.452 0 2.869-1.686 5.217-3.826 5.476zM6.09 9.241v10.952c-2.14-.259-3.826-2.607-3.826-5.476 0-2.775 1.578-5.063 3.618-5.444l.011-.002.034-.006c.054-.009.108-.017.163-.024zM17.92 19.883h.022v.326l.036-.004a3.35 3.35 0 00.371-.062.195.195 0 01-.09.173l-.002.001v.001s-.618.496-.947.707c-.314.187-.49.338-.758.455a1.718 1.718 0 01-.19.067.858.858 0 01-.14.032h-2.206a.134.134 0 01-.02-.002.68.68 0 00.052-.456h2.068s.127-.011.28-.085c.19-.091.39-.225.577-.347.209-.137.403-.283.607-.435.026-.02.05-.04.072-.06.148-.008.268-.12.268-.263zm-5.684.39c.487 0 .928.115 1.244.299.317.184.506.433.506.705 0 .271-.19.52-.506.705-.316.183-.757.299-1.244.299-.488 0-.93-.116-1.245-.3-.317-.183-.506-.433-.506-.704 0-.272.19-.521.506-.705.316-.184.757-.3 1.245-.3z"/></symbol>
+<symbol id="i-audacity" viewBox="0 0 24 24"><path d="M12 2.145c-2.487 0-4.755.776-6.428 2.08-1.673 1.303-2.76 3.169-2.76 5.244v.75C1.153 11.06 0 13.268 0 15.856c0 3.312 1.884 6 4.312 6V9.468c0-1.554.805-2.984 2.186-4.06C7.879 4.331 9.829 3.643 12 3.643c2.17 0 4.12.688 5.502 1.764 1.38 1.077 2.186 2.507 2.186 4.06v12.387c2.428 0 4.312-2.687 4.312-6 0-2.587-1.152-4.795-2.813-5.636v-.75c0-2.075-1.086-3.94-2.76-5.244-1.672-1.304-3.94-2.08-6.427-2.08zm0 6.153l-1.125 8.683L9.75 9.105l-.562 6.75-.376-.75-.375-4.5-.187 4.5-.563 1.313-.374-4.5-.376 3.562-.562-.937v2.625l-.563-2.11v-4.64a1.432 1.432 0 0 0-.937-.375v11.812c.375 0 .75-.187.937-.562v-3.375l.188.187.563 1.875.187-2.25.563 2.813v-3.562l.374.937.563 2.625v-3.562l.375.374.563 3.188.562-4.313 1.24 4.86.072-2.985.375-1.124.376 4.687 1.124-4.687.375 3.937.938-4.125.938 4.5.187-3.375.562-1.125.188 4.313.938-4.125.562 1.875.188-1.688.374.75v3.375c.188.375.563.562.938.562V10.043c-.375 0-.75.188-.938.375v4.813l-.374 1-.188-3.188-.375 2.437-.375-.75-.188-2.625-.937 3.563-.188-.75L15 9.293l-.562 4.875-.376 1.5-.75-5.062-.75 4.312-.375 1.125Z"/></symbol>
+<symbol id="i-roll20" viewBox="0 0 24 24"><path d="M11.383 0c-.02 0-.04.007-.06.014H11.286l-7.256 3.64a.247.247 0 0 0-.129.211c0 .136.11.239.239.239l-.008.013a.219.219 0 0 0 .096-.021l7.181-1.567a.245.245 0 0 0 .21-.236V.225A.238.238 0 0 0 11.382 0zm1.22.008c-.128 0-.23.1-.236.222V2.3c0 .122.094.217.21.23l-.007-.013 7.182 1.574a.236.236 0 0 0 .203-.428L12.7.02h-.008l-.027-.012h-.06zm.57 3.404a.24.24 0 0 0-.237.242c0 .048.013.09.04.123l6.749 11.868c.04.06.108.101.19.101.128 0 .229-.1.235-.223l2.428-9.921c0-.014.008-.02.008-.034a.239.239 0 0 0-.203-.23l-9.121-1.9.013-.006s-.027-.001-.04-.008l-.061-.012zm-2.38.012-.06.008c-.014 0-.028-.001-.042.006l-9.12 1.9a.239.239 0 0 0-.204.23c0 .014 0 .02.006.034h.014l2.427 9.921a.24.24 0 0 0 .239.23c.081 0 .148-.04.19-.1l6.747-11.87c.02-.04.041-.073.041-.12a.238.238 0 0 0-.238-.24zm1.193.306a.24.24 0 0 0-.195.108L4.676 16.404h.008a.224.224 0 0 0-.041.13c0 .135.109.237.238.237H19.1c.136 0 .237-.109.237-.238 0-.047-.02-.088-.041-.129L12.184 3.838a.244.244 0 0 0-.198-.108zM1.543 9.305a.239.239 0 0 0-.23.209v.035l.298 8.062v.008c0 .136.108.236.237.236.04 0 .075-.012.109-.033l1.268-.754h.005a.025.025 0 0 0 .008-.006l.014-.007a.236.236 0 0 0 .115-.203.09.09 0 0 0-.008-.041L1.773 9.514a.239.239 0 0 0-.23-.21zm20.908.006a.24.24 0 0 0-.23.21l-1.588 7.297c0 .014-.006.028-.006.041 0 .089.047.156.115.203l.02.014s.007 0 .013.006l1.268.76a.234.234 0 0 0 .346-.209v-.008l.299-8.063v-.007l-.006-.006V9.52a.24.24 0 0 0-.23-.21zm-12.105.828c1.064 0 1.492.698 1.492 1.35 0 .86-.611 1.193-1.317 1.58-.311.169-.671.393-.746.63h1.995s.054.028.054.055v.766s-.027.054-.054.054H8.799s-.053-.027-.053-.054v-.368h-.014c0-.99.638-1.465 1.323-1.838.786-.42.847-.603.847-.834 0-.142-.054-.474-.556-.474-.38 0-.623.279-.623.713a.054.054 0 0 1-.055.054h-.82s-.055-.027-.055-.054c0-.76.488-1.58 1.553-1.58zm3.431.013c.794 0 1.641.59 1.641 2.252s-.847 2.25-1.64 2.25c-.794 0-1.65-.588-1.65-2.25 0-1.661.856-2.252 1.65-2.252zm-.002.854c-.657 0-.724.97-.724 1.39 0 .326.053 1.383.724 1.383.672 0 .727-1.057.727-1.383 0-.413-.069-1.39-.727-1.39zM5.4 17.523a.236.236 0 0 0-.236.239c0 .074.04.142.094.19l6.578 5.993a.24.24 0 0 0 .15.055c.055 0 .108-.02.149-.055l6.578-5.994c.054-.047.096-.109.096-.183l.005-.006a.24.24 0 0 0-.23-.239H5.4zm-1.662.143c-.054 0-.1.02-.134.047H3.59l-1.235.74a.245.245 0 0 0-.12.21c0 .087.046.162.12.202l5.975 3.522c.034.013.075.033.115.033.136 0 .239-.11.239-.238a.243.243 0 0 0-.063-.155l.022-.007-4.748-4.307H3.88a.255.255 0 0 0-.143-.047zm16.496.006a.24.24 0 0 0-.136.049h-.014l-4.746 4.306a.282.282 0 0 0-.063.162c0 .136.11.237.239.237.04 0 .081-.013.115-.033l5.975-3.514a.245.245 0 0 0 .12-.21.228.228 0 0 0-.12-.202l.013-.008-1.234-.738h-.014a.252.252 0 0 0-.135-.05z"/></symbol>
+<symbol id="i-foundry" viewBox="-.3 -.3 24.6 24.6" stroke="currentColor" stroke-width=".5"><path d="m11.391 23.879-9.386-5.5c-.269-.158-.492-.546-.492-.86V6.48c0-.314.223-.7.494-.857L11.506.116c.274-.157.717-.154.988.003l9.499 5.561c.271.16.494.546.494.86v10.979c0 .314-.223.7-.494.857l-9.613 5.509c-.271.154-.717.154-.989-.006m1.221-.934 6.929-3.958c.274-.157.471-.354.443-.443-.029-.088-.309-.125-.62-.085l-6.684.877c-.311.04-.566.331-.566.646v2.674c0 .315.226.446.498.289M9.714 1.951l-6.766 3.92c-.272.158-.272.418 0 .575l2.208 1.288c.272.158.652.086.846-.162l4.075-5.204c.194-.248.306-.508.243-.577s-.335.003-.606.16m2.429 16.222 5.212-9.064c.157-.272.028-.494-.286-.494H6.725c-.314 0-.443.222-.289.497l5.141 9.058c.154.274.409.274.566.003m1.489-7.247s-.949.28-.952.958c0 .674 1.129 1.025 1.129 1.025v.669h-1.12c-.232-.151-.483-.237-.752-.237-.268 0-.523.086-.751.237H10.12v-.669c.36 0 1.086-.591 1.086-1.02 0-.428-.683-.517-.683-.517h-.54c-1.258 0-1.749-1.186-1.749-1.186h2.08v-.228h4.824v.731c-.646 0-1.506.237-1.506.237m-3.052-.58h4.303c.026 0 .049-.02.049-.048v-.029c0-.026-.02-.048-.049-.048H10.58c-.026 0-.049.02-.049.048v.029c0 .025.02.048.049.048m-.297.2v-.097c0-.014-.012-.023-.023-.023H8.868c-.02 0-.028.032-.008.043.211.112.351.1.351.1h1.049c.014 0 .023-.011.023-.023M2.17 7.166v7.972c0 .315.075.589.166.606s.266-.203.386-.494l2.617-6.252a.655.655 0 0 0-.28-.803L2.67 6.872c-.274-.152-.5-.02-.5.294m11.459-5.375c-.06.071.048.329.243.577l4.072 5.204c.194.248.574.32.845.162l2.209-1.288c.272-.157.272-.417 0-.575l-6.763-3.92c-.272-.157-.546-.229-.606-.16m8.172 13.347V7.166c0-.314-.226-.446-.5-.294l-2.389 1.323a.652.652 0 0 0-.28.803l2.618 6.252c.123.291.294.511.385.494.092-.02.166-.291.166-.606m-8.895 3.652 8.218-1.083c.311-.04.466-.311.346-.6l-3.201-7.644c-.123-.288-.348-.303-.505-.031l-5.141 8.938c-.154.271-.029.46.283.42m4.317-11.144-4.88-6.444c-.189-.251-.503-.254-.697-.005L6.594 7.649c-.195.248-.095.451.22.451h10.184c.314 0 .414-.203.225-.454M2.759 17.71l8.055 1.077c.314.043.44-.146.286-.42L6.036 9.44c-.157-.274-.38-.26-.5.032L2.41 17.104c-.12.292.037.563.349.606m8.841 4.946h-.003v-2.669c0-.314-.254-.605-.566-.648l-6.54-.878c-.312-.042-.592-.002-.621.083-.028.086.169.289.441.446l6.795 3.949c.271.16.494.032.494-.283"/></symbol>
+<symbol id="i-vrchat" viewBox="0 0 24 24"><path d="M22.732 6.767H1.268A1.27 1.27 0 0 0 0 8.035v5.296c0 .7.57 1.268 1.268 1.268h18.594l1.725 2.22c.215.275.443.415.68.415.153 0 .296-.06.403-.167.128-.129.193-.308.193-.536l-.002-1.939A1.27 1.27 0 0 0 24 13.331V8.035c0-.7-.569-1.269-1.268-1.269Zm.8 6.564a.8.8 0 0 1-.8.801h-.34v.031l.004 2.371c0 .155-.05.233-.129.233s-.19-.079-.31-.235l-1.866-2.4H1.268a.8.8 0 0 1-.8-.8V8.064a.8.8 0 0 1 .8-.8h21.464a.8.8 0 0 1 .8.8v5.266ZM4.444 8.573c-.127 0-.225.041-.254.15l-.877 3.129-.883-3.128c-.03-.11-.127-.15-.254-.15-.202 0-.473.126-.473.311 0 .012.005.035.011.058l1.114 3.63c.058.173.265.254.485.254s.433-.08.484-.254l1.109-3.63c.005-.023.011-.04.011-.058 0-.179-.27-.312-.473-.312Zm2.925 2.36c.433-.132.757-.49.757-1.153 0-.918-.612-1.207-1.368-1.207H5.614a.234.234 0 0 0-.242.231v3.752c0 .156.184.237.374.237s.376-.081.376-.237V11.05h.484l.82 1.593c.058.115.156.179.26.179.219 0 .467-.203.467-.393a.155.155 0 0 0-.028-.092l-.756-1.403Zm-.61-.473h-.636V9.231h.635c.375 0 .618.162.618.618s-.242.612-.618.612Zm10.056.826h1.004l-.502-1.772-.502 1.772Zm4.684-3.095H9.366a.8.8 0 0 0-.8.8v3.383a.8.8 0 0 0 .8.8h12.132a.8.8 0 0 0 .8-.8V8.992a.8.8 0 0 0-.8-.801Zm-10.946 3.977c.525 0 .571-.374.589-.617.011-.179.173-.236.369-.236.26 0 .38.075.38.369 0 .698-.57 1.142-1.379 1.142-.727 0-1.327-.357-1.327-1.322v-1.61c0-.963.606-1.322 1.333-1.322.802 0 1.374.427 1.374 1.097 0 .3-.121.37-.375.37-.214 0-.37-.064-.375-.238-.012-.178-.052-.57-.6-.57-.387 0-.606.213-.606.663v1.61c0 .45.219.664.617.664Zm4.703.388c0 .156-.19.237-.375.237s-.375-.081-.375-.237V10.9h-1.299v1.656c0 .156-.19.237-.375.237s-.375-.081-.375-.237V8.804c0-.161.185-.23.375-.23s.375.069.375.23v1.507h1.299V8.804c0-.161.185-.23.375-.23s.375.069.375.23v3.752Zm3.198.236c-.127 0-.225-.04-.254-.15l-.22-.768h-1.322l-.219.768c-.029.11-.127.15-.254.15-.202 0-.473-.127-.473-.311 0-.012.006-.035.012-.058l1.114-3.63c.051-.173.265-.254.478-.254s.433.08.485.254l1.114 3.63c.006.023.012.04.012.058 0 .179-.272.311-.473.311Zm2.989-3.543h-.843v3.306c0 .156-.19.237-.375.237s-.375-.081-.375-.237V9.25h-.848c-.15 0-.237-.157-.237-.34 0-.162.075-.336.237-.336h2.44c.162 0 .238.173.238.335 0 .18-.087.34-.237.34Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-get" viewBox="0 0 256 256"><path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/></symbol>
 <symbol id="i-github" viewBox="0 0 256 256"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></symbol>
 </svg>
 
-<div class="sun">
-<header>
+<header class="sun">
   <a class="logo" href="#main"><svg width="40" height="40" viewBox="0 6 200 200" aria-hidden="true"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round"/><g class="eyes"><ellipse cx="68" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="71.84" cy="68.816" r="4.6" fill="#fff"/><ellipse cx="132" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="135.84" cy="68.816" r="4.6" fill="#fff"/></g><path class="lips" d="M74 106h52q0 26-26 26t-26-26z" fill="#1c1a17" stroke="#1c1a17" stroke-width="5.5" stroke-linejoin="round"/></svg>Chvox</a>
-  <nav aria-label="Main"><a href="#voices">Voices</a><a href="#features">Features</a><a href="#setup">Set up</a><a href="#download">Download</a></nav>
+  <nav aria-label="Main"><a href="#voices">Voices</a><a href="#features">Features</a><a href="setup/">Set up</a><a href="#download">Download</a></nav>
   <a class="hub" href="https://github.com/kkjdaniel/chvox" aria-label="Chvox on GitHub"><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-github"/></svg></a>
 </header>
 <main id="main">
-<div class="band hero">
+<div class="band hero sun">
   <div>
-    <div class="tag">Free and open source <a class="new" href="#starling"><b>New</b>Meet Starling</a></div>
+    <div class="tag">Free and open source <a class="new" href="#storyteller"><b>New</b><span>Meet <i>Storyteller</i> beta</span></a></div>
     <h1>Change your voice in real time with AI</h1>
-    <p class="lead">Chvox is a free AI voice changer for Windows, Mac and Linux. Most voice changers alter the voice you have. Chvox speaks your words in a completely new one, accent and all. It’s easy to set up, runs on your own computer and works with Discord, games, streams and calls.</p>
+    <p class="lead">Chvox is a free AI voice changer for Windows, Mac and Linux. You talk, and everyone hears your words in a new voice. It runs locally on your computer and works with Discord, OBS, Zoom and PC games.</p>
     <div class="row" style="margin-top:28px">
       <div class="get" id="getbox">
         <div class="split"><a class="btn main" id="get" href="#download">Download</a><button class="btn main" id="more" aria-expanded="false" aria-controls="all" aria-label="Choose another platform"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></button></div>
@@ -262,7 +90,10 @@ footer p{max-width:52rem}
     <p class="note" id="getnote"><a class="every" href="#download">See every platform</a></p>
   </div>
   <div id="star"></div>
-</div>
+  <section class="works" id="works">
+    <h2>Works with any app that lets you choose a microphone</h2>
+    <div class="stream"><ul><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-discord"/></svg>Discord</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-obs"/></svg>OBS</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-steam"/></svg>Steam</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-roll20"/></svg>Roll20</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-foundry"/></svg>Foundry VTT</li><li><svg class="i" width="84" height="38" viewBox="0 6.6 24 10.8" role="img" aria-label="VRChat"><use href="#i-vrchat" width="24" height="24"/></svg></li><li><svg class="i" width="76" height="34" viewBox="0 7.500 24 9" role="img" aria-label="Zoom"><use href="#i-zoom" width="24" height="24"/></svg></li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-teams"/></svg>Microsoft Teams</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-meet"/></svg>Google Meet</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-slack"/></svg>Slack</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-telegram"/></svg>Telegram</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-teamspeak"/></svg>TeamSpeak</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-mumble"/></svg>Mumble</li><li><svg class="i" width="34" height="34" aria-hidden="true"><use href="#i-audacity"/></svg>Audacity</li></ul></div>
+  </section>
 </div>
 
 <section class="demo" id="demo" aria-label="Demo">
@@ -287,7 +118,7 @@ footer p{max-width:52rem}
 
 <section class="band" id="voices">
   <h2>Find your new voice</h2>
-  <p class="lead">Chvox comes with lots of AI voices, from deep to bright, with American, English, Scottish, Irish, Indian and New Zealand accents. Switch between them and your own custom voices whenever you like, even mid-call.</p>
+  <p class="lead">Switch voices whenever you like, even in the middle of a call.</p>
   <div class="people" id="people"></div>
   <div class="own">
     <div><h3>…or add your own</h3><p>Choose a clear recording of a voice, at least 5 seconds long. Give it a name and start talking. Your recordings never leave your computer.</p></div>
@@ -302,121 +133,114 @@ footer p{max-width:52rem}
 
 <section class="band tint" id="features">
   <h2>Real-time speech to speech</h2>
-  <p class="lead">Just talk. The AI listens to your words and says them in your new voice. It starts while you are still finishing your sentence, with up to sub-second latency, so the conversation keeps flowing.</p>
+  <p class="lead">Chvox can change your voice in two ways. Standard, the one you start with, recognises your words and says them again in your new voice. It begins while you are still finishing your sentence.</p>
   <div class="box" style="margin-top:36px"><h3>You say it, they hear it</h3><div class="wave" style="margin-top:14px" data-clip="chat"></div></div>
-  <div class="pair">
-    <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="mood"></div></div>
-    <div class="box"><h3>Smooth, natural speech</h3><p>The AI speaks in whole, flowing phrases, so you sound like a person and not a robot reading out words. Laughs are left out, so people don’t hear your own voice.</p><canvas id="smooth" aria-hidden="true"></canvas></div>
-  </div>
-  <div class="pair extras">
-    <div class="box"><h3>Find your perfect pitch</h3><p>Take any voice deeper or brighter, including your own.</p>
-      <div class="tune" id="tune" aria-hidden="true"><canvas></canvas><div><b>Pitch</b><span class="rail"><i></i></span><output>0</output></div></div></div>
-    <div class="box"><h3>Get every name right</h3><p>Add names to your dictionary, then just say them.</p>
-      <div class="words" id="words" aria-hidden="true"><div class="sheet"><p>Eldritch Blast</p><p></p></div><blockquote>“I think <b></b> is waiting.”</blockquote></div></div>
-  </div>
-</section>
-
-<section class="band sun" id="starling">
-  <div class="meet">
-    <div>
-      <p class="fresh"><b>New!</b> Now in beta</p>
-      <h2>Meet <span class="name">Starling</span>, the voice that keeps up with you</h2>
-      <p class="lead">Starling is our own AI voice model, made for live conversation. You speak, and a split second later a new voice says the same words, <b>with all the expression you put into them.</b></p>
-    </div>
-    <div id="wings" aria-hidden="true"></div>
-  </div>
-  <div class="box" id="lines">
-    <button class="btn main" id="sing"></button>
-    <div role="group" aria-label="What to listen to">
-      <button class="lane" id="so"><span>Original</span><canvas aria-hidden="true"></canvas></button>
-      <button class="lane" id="sn"><span>Starling</span><canvas aria-hidden="true"></canvas></button>
-    </div>
-    <p>Pick a line to hear it. Switch at any moment.</p>
-  </div>
-  <div class="pair">
-    <div class="box"><h3>Your performance comes through</h3><p>Starling goes beyond your words and your volume. It follows your rhythm, your pauses and the lift at the end of a question, so every line lands the way you meant it.</p><p class="said" id="said" aria-hidden="true"></p><canvas id="tone" aria-hidden="true"></canvas></div>
-    <div class="box"><h3>No awkward gap</h3><p>Starling is our quickest voice yet, with near-instant, split-second latency. Jump into the conversation, talk over your friends and land the joke on time.</p><div class="wave" data-clip="starling" data-name="Starling"></div></div>
-  </div>
-  <div class="try">
-    <div><h3>It’s one switch away</h3><p>Open Settings, pick Starling and start talking. You’ll be heard as Storyteller, the first Starling voice. Your other voices stay right where you left them.</p>
-      <div class="row"><a class="btn main" href="#download">Get Chvox</a></div></div>
-    <div class="model" aria-hidden="true"><span>Voice model</span><div>Standard</div><div>Starling <small>BETA</small><svg class="i" width="20" height="20"><use href="#i-check"/></svg></div></div>
+  <div class="pair how">
+    <div class="box"><svg viewBox="6 0 100 100" style="background:#ff9ec4" aria-hidden="true"><g stroke="#1c1a17" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M28 24h28a14 14 0 0 1 14 14v18a14 14 0 0 1-14 14H42L28 81l2-11h-2a14 14 0 0 1-14-14V38a14 14 0 0 1 14-14z" fill="#fff"/><path d="M33 41v.1M51 41v.1" stroke-width="5"/><path class="utter" d="M34 52h16q0 9-8 9t-8-9z" fill="#1c1a17" stroke-width="2.5"/><g class="waves"><path d="M79 38q5 9 0 18"/><path d="M88 30q10 17 0 34"/></g></g></svg><div><h3>Follows your mood</h3><p>Speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p></div></div>
+    <div class="box"><svg viewBox="0 0 100 100" style="background:#6fd6d0" aria-hidden="true"><g stroke="#1c1a17" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M30 20h40a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H48L32 86l2-12h-4a16 16 0 0 1-16-16V36a16 16 0 0 1 16-16z" fill="#fff"/><linearGradient id="ends"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="ebb" maskUnits="userSpaceOnUse" x="20" y="24" width="60" height="46"><path d="M20 24h60v46H20z" fill="url(#ends)" stroke="none"/></mask><g mask="url(#ebb)"><path class="flow" d="M-16 47c7-17 15-17 22 0s15 17 22 0 15-17 22 0 15 17 22 0 15-17 22 0 15 17 22 0" stroke="#23803f" stroke-width="4.5"/></g></g></svg><div><h3>Only the new voice</h3><p>Your words are spoken afresh, so none of your own voice or accent comes through. Even laughs are left out.</p></div></div>
   </div>
 </section>
 
 <section class="band">
   <h2>Private, free and simple to use</h2>
   <div class="list">
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs on your computer</h3><p>Your voice is changed on your own device. No third party processes it, and nothing is recorded unless you press record.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs locally</h3><p>Your voice is changed offline, on your own computer. No third party processes it, and nothing is recorded unless you press record.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-nocard"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-chat"/></svg><h3>Works with your apps</h3><p>Use it in Discord, games, streaming software and any other app that lets you choose a microphone.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Find your perfect pitch</h3><p>Take any standard voice deeper or brighter, or one of your own. Chvox remembers the pitch of each voice for next time.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-book"/></svg><h3>Get every name right</h3><p>The standard voices have a dictionary for character names, places and unusual words. Add yours, then just say them.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, or record it and listen back later.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-person"/></svg><h3>Use your own voices</h3><p>Turn a short recording into a new voice. Give it a name, and it is there whenever you open Chvox.</p></div>
   </div>
 </section>
 
-<section class="band night" id="source">
-  <h2>Open source, AGPL licensed</h2>
-  <p class="lead">Chvox is free for everyone to use, look inside and improve. You are welcome to change it, share it and build on it, provided your version remains free and open source.</p>
-  <div class="row" style="margin-top:26px" id="repo"><span class="btn soon">Source code coming soon</span></div>
-  <p class="note" style="color:#c9c3b7;max-width:40rem">Chvox is licensed under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. The standard voice model comes from another project and is free for non-commercial use.</p>
+<section class="band sun" id="storyteller">
+  <div class="meet">
+    <div>
+      <p class="fresh"><b>New!</b> Now in beta</p>
+      <h2>Meet <span class="name">Storyteller</span>, our own AI voice model</h2>
+      <p class="lead">Made for live conversation. You speak, and a split second later a new voice says the same words, <b>with all the expression you put into them.</b></p>
+    </div>
+    <div id="teller" aria-hidden="true"></div>
+  </div>
+  <div class="box" id="lines">
+    <button class="btn main" id="sing"></button>
+    <div role="group" aria-label="What to listen to">
+      <button class="lane" id="so"><span>Original</span><canvas aria-hidden="true"></canvas></button>
+      <button class="lane" id="sn"><span>Storyteller</span><canvas aria-hidden="true"></canvas></button>
+    </div>
+    <p>Pick a line to hear it. Switch at any moment.</p>
+  </div>
+  <div class="pair">
+    <div class="box"><h3>Your performance comes through</h3><p>Storyteller goes beyond your words and your volume. It follows your rhythm, your pauses and the lift at the end of a question, so every line lands the way you meant it.</p><p class="said" id="said" aria-hidden="true"></p><canvas id="tone" aria-hidden="true"></canvas></div>
+    <div class="box"><h3>No awkward gap</h3><p>Storyteller is our quickest voice yet, with near-instant, split-second latency. Jump into the conversation, talk over your friends and land the joke on time.</p><div class="talk" aria-hidden="true"><span>Your friend</span><p>Left or right?</p><span>You</span><p>Left. Go, go, go!</p></div></div>
+  </div>
+  <div class="try">
+    <div><h3>It’s one switch away</h3><p>Open Settings, pick Storyteller and start talking. It follows how you speak, so it keeps your accent, and a hint of your own voice can come through. The standard voices replace both.</p>
+      <div class="row"><a class="btn main" href="#download">Get Chvox</a><a href="setup/#model">Which one is best for you?</a></div></div>
+    <div class="model" aria-hidden="true"><span>Voice model</span><div>Standard</div><div>Storyteller <small>BETA</small><svg class="i" width="20" height="20"><use href="#i-check"/></svg></div></div>
+  </div>
 </section>
 
-<section class="band tint" id="setup" data-os="windows">
+<section class="band tint" id="setup">
   <h2>Easy to set up</h2>
-  <div class="pick" id="pickos" role="group" aria-label="Show the steps for"><button data-os="windows">Windows</button><button data-os="mac">Mac</button><button data-os="linux">Linux</button></div>
-  <ol class="steps">
-    <li>
-      <div class="windows"><h3>Add the virtual cable</h3><p>VB-CABLE is a free tool that carries your new voice into other apps. Unzip it, right-click <code>VBCABLE_Setup_x64</code>, choose “Run as administrator”, then restart your PC.</p>
-        <div class="row"><a class="btn" href="https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip">Download VB-CABLE</a><a href="https://vb-audio.com/Cable/">About VB-CABLE</a></div></div>
-      <div class="mac"><h3>Add the virtual cable</h3><p>VB-CABLE is a free tool that carries your new voice into other apps. Unzip it, open the file ending in <code>Pack108</code>, run the installer, then restart your Mac.</p>
-        <div class="row"><a class="btn" href="https://download.vb-audio.com/Download_MAC/VBCable_MACDriver_Pack108.zip">Download VB-CABLE</a><a href="https://vb-audio.com/Cable/">About VB-CABLE</a></div>
-        <p>Prefer open source? <a href="https://existential.audio/blackhole/">BlackHole</a> works too. Pick <code>BlackHole 2ch</code> in step 4 instead.</p></div>
-      <div class="linux"><h3>Make a virtual microphone</h3><p>Nothing to download: Linux can do this itself. Run this in a terminal, and again whenever you restart.</p>
-        <code class="run" id="cmd">pactl load-module module-null-sink sink_name=chvox sink_properties=device.description=Chvox &amp;&amp; pactl load-module module-remap-source master=chvox.monitor source_name=chvox_mic source_properties=device.description=Chvox-Microphone</code>
-        <div class="row"><button class="btn" id="copy">Copy command</button></div></div>
-    </li>
-    <li><h3>Open Chvox</h3>
-      <p class="windows">There is nothing to install. The first time, Windows may ask if you trust it, because the app is new and not signed. Choose “More info”, then “Run anyway”.</p>
-      <p class="mac">Drag it to your Applications folder and open it. If your Mac blocks it the first time, go to System Settings, then Privacy &amp; Security, and choose “Open Anyway”. Allow the microphone when it asks.</p>
-      <p class="linux">There is nothing to install. In the file’s properties, allow it to run as a program, then open it.</p></li>
-    <li><h3>Let it download the AI models</h3><p>This happens once and is 1 to 1.5 GB, depending on what suits your computer. After that, Chvox works without the internet.</p></li>
-    <li><h3>Pick it as your microphone</h3><p>In your call app’s settings, choose <code class="windows">CABLE Output</code><code class="mac">VB-Cable</code><code class="linux">Chvox-Microphone</code> as the microphone. If your voice sounds chopped to others, turn off noise suppression there. If Chvox picks up people talking behind you, turn down Sensitivity in its settings.</p></li>
+  <p class="lead">Four steps, and your new voice is ready for Discord, games, streams and calls.</p>
+  <ol class="steps short">
+    <li><svg viewBox="40 0 160 130" style="background:#6fd6d0" aria-hidden="true"><g stroke="#1c1a17" stroke-width="5" transform="scale(.94)" stroke-linejoin="round" stroke-linecap="round" fill="none"><path class="cable" d="M94 58h5c5 0 3-16 8-16s4 34 10 34 5-40 10-40 4 22 9 22h10"/><path d="M55 36h26a13 13 0 0 1 13 13v18a13 13 0 0 1-13 13H67L54 90l2-10h-1a13 13 0 0 1-13-13V49a13 13 0 0 1 13-13z" fill="#ff8f6b"/><path d="M60 53v.1M76 53v.1" stroke-width="5.5"/><path d="M60 62h16q0 9-8 9t-8-9z" fill="#1c1a17" stroke-width="2"/><rect x="144" y="35" width="54" height="46" rx="9" fill="#fff"/><path d="M144 48v-4a9 9 0 0 1 9-9h36a9 9 0 0 1 9 9v4z" fill="#ffd23f"/><g class="sound" stroke="#23803f"><path d="M163 61v6"/><path d="M171 57v14"/><path d="M179 59.5v9"/></g></g></svg>
+      <div><h3>Add the virtual cable</h3><p>A free tool that carries your new voice into other apps. Linux can do this by itself.</p></div></li>
+    <li><svg viewBox="40 0 160 130" style="background:#8fc7ff" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="58" y="18" width="124" height="92" rx="16" fill="#fff"/><path d="M58 42v-8a16 16 0 0 1 16-16h92a16 16 0 0 1 16 16v8z" fill="#ffd23f"/><path d="M165 30h.1M151 30h.1"/><g><path d="M107 53h26a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-13l-12 10 2-10h-3a12 12 0 0 1-12-12V65a12 12 0 0 1 12-12z" fill="#ff8f6b" stroke-width="4"/><path d="M112 68v.1M128 68v.1" stroke-width="5"/><path class="talks" d="M113 76h14q0 8-7 8t-7-8z" fill="#1c1a17" stroke-width="2"/></g></g></svg>
+      <div><h3>Open Chvox</h3><p>There is nothing to install. On a Mac, drag it to your Applications folder first.</p></div></li>
+    <li><svg viewBox="40 0 160 130" style="background:#ffc25c" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M72 80v18a12 12 0 0 0 12 12h72a12 12 0 0 0 12-12V80" /><path class="drop" d="M108 18h24v34h20L120 86 88 52h20z" fill="#fff"/></g></svg>
+      <div><h3>Let it download the AI models</h3><p>This happens once. After that, Chvox works without the internet.</p></div></li>
+    <li><svg viewBox="40 0 160 130" style="background:#7fd9a4" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M82 60A38 38 0 0 0 140.700 91.900M120 98v14M98 112h44"/><rect x="101" y="16" width="38" height="64" rx="19" fill="#ff8f6b"/><path d="M103 40h11M103 53h11" stroke-width="4"/><g class="tick"><circle cx="161" cy="78" r="17" fill="#23803f"/><path d="M153.500 78.500l5.500 5.500 9.500-11" stroke="#fff"/></g></g></svg>
+      <div><h3>Pick it as your microphone</h3><p>Choose the cable as the microphone in Discord, your game or your streaming app.</p></div></li>
   </ol>
+  <div class="row"><a class="btn main" href="setup/">See the full guide</a></div>
 </section>
 
 <section class="band" id="questions">
   <h2>Common questions</h2>
-  <div class="list">
-    <div><h3>What does speech to speech mean?</h3><p>You speak, and the AI speaks the same words in another voice. Chvox does it live, so people hear it as you talk.</p></div>
-    <div><h3>Is it a voice modulator?</h3><p>Not quite. A voice modulator changes the pitch of the voice you have. Chvox says your words again in a new one, which you can then make higher or lower.</p></div>
-    <div><h3>Which apps does it work with?</h3><p>Any app that lets you choose a microphone, such as Discord, Zoom, OBS, Steam and most games with voice chat.</p></div>
-    <div><h3>Does it work offline?</h3><p>Yes. After the AI models have downloaded once, your voice is changed without the internet or a cloud service.</p></div>
-    <div><h3>What computer do I need?</h3><p>Windows 10 or 11, or 64-bit Linux, with about 2 GB of free graphics memory. On a Mac, you need Apple silicon.</p></div>
-    <div><h3>Which languages does it speak?</h3><p>Chvox understands and speaks English. You can choose a voice with an accent, or add one of your own.</p></div>
+  <p class="lead">For help with your microphone or your apps, see the <a href="setup/">set up guide</a>.</p>
+  <div class="faqs">
+    <div class="faq">
+    <details><summary><h3>What is a real-time AI voice changer?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>You speak, and the AI says the same words in another voice while you talk. This is also called speech to speech.</p></details>
+    <details><summary><h3>Is it a voice modulator?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>It goes further. A voice modulator alters the voice you have. Chvox speaks your words in a completely new one, with its own sound and accent.</p></details>
+    <details><summary><h3>How do I change my voice on Discord?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Add the free virtual cable, open Chvox, then choose the cable as your microphone in Discord. The <a href="setup/">set up guide</a> shows each step.</p></details>
+    <details><summary><h3>Which apps and games does it work with?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Any app that lets you choose a microphone, such as Discord, OBS, Zoom and VRChat, and PC games with voice chat, such as Valorant, Fortnite and Counter-Strike 2.</p></details>
+    <details><summary><h3>Can I use it for D&amp;D and roleplay?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Yes. Give each of your characters a voice and switch between them as you play, on Discord, Roll20 or Foundry VTT. Add their names to the dictionary, so that the standard voices say them properly.</p></details>
+    <details><summary><h3>Can I use it for streaming?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Yes. Choose the cable as your microphone in OBS, and your new voice goes out live on Twitch, YouTube or wherever you stream. You can earn money from streams with Storyteller, but the standard voices are for non-commercial use.</p></details>
+    </div>
+    <div class="faq">
+    <details><summary><h3>Can it change my accent, or make my voice deeper?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Yes. The standard voices go from deep to bright, with American, English, Scottish, Irish, Indian and New Zealand accents, and you can change the pitch of each one. Storyteller keeps your own accent.</p></details>
+    <details><summary><h3>Is a voice the same as an accent?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>No. Your voice is how you sound: high or deep, soft or rough. Your accent is how you say your words, such as “bath” in London and in Leeds. The standard voices replace both. Storyteller gives you a new voice but keeps your accent, and a hint of your own voice can come through.</p></details>
+    <details><summary><h3>Does it run locally and offline?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Yes. Chvox downloads its AI models once. After that it runs locally on your own computer, without the internet.</p></details>
+    <details id="source"><summary><h3>Is it open source?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>The app is. Use, change and share its code under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. The voice models have licences of their own. The standard one is for non-commercial use, and Storyteller is ours, free to use in Chvox.</p></details>
+    <details><summary><h3>What computer do I need?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>A PC with Windows 10 or 11, or 64-bit Linux, and about 2 GB of free graphics memory. On a Mac, you need Apple silicon. Chvox doesn’t run on phones.</p></details>
+    <details><summary><h3>Which languages does it speak?</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Chvox understands and speaks English.</p></details>
+    </div>
   </div>
 </section>
 
 <section class="band sun" id="download">
-  <h2>Get Chvox</h2><p class="lead" id="found">Pick the version for your device.</p>
+  <h2>Download Chvox</h2><p class="lead" id="found">Pick the version for your device.</p>
   <ul class="builds" id="builds"><li><span></span><div><b>Windows, Mac and Linux</b></div></li></ul>
   <p class="note" id="version"></p>
   <p id="told" class="skip" aria-live="polite"></p>
-  <details id="check" hidden><summary>Check your download</summary></details>
+  <details class="fold" id="check" hidden><summary>Check your download<svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></summary></details>
 </section>
 </main>
 
 <footer>
-  <p>© 2026 Chvox. Open source under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. <a href="https://github.com/kkjdaniel/chvox">See the source code</a></p>
-  <p>Speech recognition by NVIDIA’s Parakeet TDT-CTC 110M and TDT 0.6B v2 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), converted for sherpa-onnx. Voices by <a href="https://huggingface.co/herimor/voxtream3">VoXtream3</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>). The voices here are modelled on speakers from the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). They run on <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> (Apache 2.0) and <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> (GPL 3.0 or later). Window built with <a href="https://gpui.rs/">GPUI</a>.</p>
-  <p>Starling is built with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://github.com/auspicious3000/contentvec">ContentVec</a> and <a href="https://github.com/gemelo-ai/vocos">Vocos</a> (MIT). The original in its sample is from Hi-Fi TTS too.</p>
-  <p>Chvox is not made or endorsed by VB-Audio, Existential Audio, NVIDIA or the makers of VoXtream3.</p>
+  <p>© 2026 Chvox. <a href="https://github.com/kkjdaniel/chvox">Open source</a> under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>.</p>
+  <details class="fold"><summary>Credits and licences<svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></summary>
+    <p>The standard voices are by <a href="https://huggingface.co/herimor/voxtream3">VoXtream3</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>), modelled on speakers from the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Storyteller is our own model, <a href="https://github.com/kkjdaniel/chvox/blob/main/licenses/Storyteller.txt">all rights reserved</a>, made with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The original in its sample is from Hi-Fi TTS too. Icons by <a href="https://phosphoricons.com/">Phosphor</a> (MIT) and <a href="https://simpleicons.org/">Simple Icons</a> (CC0). The app has its own <a href="https://github.com/kkjdaniel/chvox/blob/main/THIRD-PARTY.md">list of credits</a>.</p>
+    <p>Chvox is not made or endorsed by VB-Audio, Existential Audio, NVIDIA, the makers of VoXtream3 or the apps shown here. Their names and logos belong to them.</p>
+  </details>
 </footer>
 
 <audio id="amic" src="audio/you.wav" preload="auto"></audio>
 
 <script src="release.js"></script>
+<script src="shared.js"></script>
 <script>{
 const BUILDS=[
   {os:'windows',name:'Windows',about:'Windows 10 or 11, with a graphics card',sum:'Get-FileHash'},
@@ -425,7 +249,7 @@ const BUILDS=[
 ].map(b=>({...b,...RELEASE[b.os]}));
 const CLIPS={
   chat:[[65,282,290,186,130,88,54,29,22,11,1,0,0,0,7,109,202,140,21,241,109,22,113,132,89,72,144,123,78,32,140,114,100,93,118,125,92,55,31,11,8,4,11,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,227,189,112,28,13,73,174,292,186,159,61,41,111,96,65,36,62,71,50,70,128,111,93,54,61,65,52,90,132,135,142,104,84,76,42,2,5,3,1,19,40,120,242,139,156,214,120,36,8,15,78,77,84,65,46,18,55,36,20,114,142,95,58,55,33,12,11,148,141,88,28,22,54,53,42,10,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,6,98,225,198,170,107,61,43,9,1,2,1,1,1,1,2,1,5,1,1,76,73,17,238,227,162,113,236,139,41,133,155,48,53,180,166,115,110,97,48,25,5,7,2,13,5,3,1,1,1,1,1,1,1,1,0,0,0,0,0,9,63,120,91,21,1,37,214,225,194,234,123,36,68,182,143,135,88,93,120,114,121,118,110,82,53,27,14,36,70,71,47,80,69,87,122,149,122,80,45,17,2,1,2,1,1,1,2,1,2,1,2,2,2,2,1,3,9,75,49,103,168,146,74,7,10,141,130,154,149,122,80,49,72,80,10,8,75,138,103,78,74,73,19,0,73,101,53,14,16,13,6,1,2,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],
-  mood:[[7,33,36,25,18,15,13,10,11,7,1,0,0,0,1,22,36,25,4,51,25,6,32,47,34,29,69,61,41,18,87,81,73,71,106,132,114,79,58,26,41,41,134,19,1,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,60,301,261,163,41,16,88,204,342,227,194,76,67,254,262,176,99,188,197,127,159,282,260,214,123,156,160,115,175,244,247,254,190,160,163,105,5,16,15,5,16,29,64,113,58,53,68,41,12,3,6,36,34,35,26,19,8,24,13,6,33,41,27,16,17,10,3,3,39,37,23,7,7,23,30,23,5],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,19,35,36,24,11,2,0,2,7,21,21,33,44,44,10,17,37,14,10,37,33,22,26,66,55,0,61,74,47,61,55,36,18,3,1,7,6,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,21,92,136,64,24,1,67,246,232,205,157,50,57,175,128,111,92,104,98,122,136,131,116,89,70,55,27,2,13,1,0,0,1,0,1,0,1,0,34,100,83,85,154,148,144,124,90,69,38,11,1,1,0,1,5,10,43,26,60,77,73,20,4,16,51,40,68,67,46,29,44,13,3,40,49,39,29,19,8,1,0,0,0,0,0,0,0,0,25,28,1,6,44,41,20]]};
+};
 const VOICES=[
   {name:'American woman',about:'Medium pitch',file:'audio/american-woman.wav',colour:'#6fd6d0',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,12,97,191,206,172,114,105,73,24,1,11,5,5,5,3,91,127,12,113,209,45,15,184,141,87,90,104,24,135,179,116,73,132,84,142,118,92,37,8,9,6,30,26,7,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,8,121,228,166,122,101,36,118,23,220,194,216,168,40,22,151,170,121,83,106,85,30,22,135,128,112,65,0,0,104,115,62,13,106,68,57,70,72,61,53,56,71,36,4,1,3,5,4,5,5,5,3,2,20,46,133,92,215,148,71,2,9,112,132,111,113,95,96,63,18,98,14,7,47,95,78,66,45,53,3,12,35,32,23,23,53,40,24,5,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {name:'English man',about:'Medium pitch',file:'audio/english-man.wav',colour:'#8fc7ff',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,147,318,342,262,113,79,143,121,58,29,109,225,180,78,10,23,103,147,72,40,31,56,12,35,142,172,174,101,105,105,132,116,62,37,15,4,6,4,6,2,2,3,3,4,3,3,2,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,13,67,75,41,20,2,25,22,171,183,235,149,33,29,78,119,135,93,28,100,49,28,63,111,133,112,88,74,1,67,72,69,57,26,9,3,2,29,53,37,35,76,101,78,48,38,26,17,2,0,0,0,0,0,0,0,0,1,1,1,1,1,2,1,2,1,2,9,41,113,86,238,263,153,19,9,51,111,149,143,90,41,59,12,8,72,138,129,103,88,87,9,19,22,110,81,38,15,9,10,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
@@ -434,50 +258,23 @@ const VOICES=[
   {name:'New Zealand woman',about:'Higher pitch',file:'audio/new-zealand-woman.wav',colour:'#ff9ec4',levels:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,105,180,211,145,103,102,48,177,163,9,7,175,37,21,83,198,87,52,83,53,19,143,180,162,103,85,108,107,96,86,74,48,6,3,3,1,8,4,1,2,2,2,1,2,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,3,0,0,11,156,175,135,69,54,21,50,44,15,239,257,218,130,33,3,4,152,92,95,46,119,119,66,44,124,114,122,122,86,47,98,65,34,70,118,119,100,66,62,68,40,2,1,1,1,1,2,1,2,1,2,1,2,1,2,1,1,2,5,55,62,238,215,56,130,164,127,56,8,2,10,93,114,136,154,135,125,129,107,25,34,116,27,6,3,98,143,117,96,90,96,7,15,16,87,74,64,12,24,29,23,13,6,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {name:'Indian man',about:'Medium pitch',file:'audio/indian-man.wav',colour:'#ffc25c',levels:CLIPS.chat[1],live:true},
 ];
-const $=id=>document.getElementById(id);
-
-const icon=(name,size,cls='')=>`<svg class="i ${cls}" width="${size}" height="${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const OTHER={android:'an Android device',ios:'an iPhone or iPad',cros:'a Chromebook'};
-async function detect(){
-  const ua=navigator.userAgent,data=navigator.userAgentData;
-  if(/Android/i.test(ua))return'android';
-  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))return'ios';
-  if(/CrOS/.test(ua))return'cros';
-  if(/Windows/.test(ua)){
-    try{const more=await data.getHighEntropyValues(['architecture']);if(more.architecture==='arm')return'arm'}catch{}
-    return'windows';
-  }
-  if(/Macintosh/.test(ua))return'mac';
-  return/Linux|X11/.test(ua)?'linux':'';
-}
-function steps(os){
-  $('setup').dataset.os=os;
-  document.querySelectorAll('#pickos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));
-}
-document.querySelectorAll('#pickos button').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.os,20)));
-document.querySelectorAll('#pickos button').forEach(b=>b.onclick=()=>steps(b.dataset.os));
-$('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('cmd').textContent);$('copy').textContent='Copied'}
-  catch{getSelection().selectAllChildren($('cmd'));$('copy').textContent='Press Ctrl+C'}
-  setTimeout(()=>$('copy').textContent='Copy command',2000);
-};
 function show(device){
   const arm=device==='arm',mine=BUILDS.find(b=>b.os===(arm?'windows':device)),what=OTHER[device],get=$('get');
   const needs=b=>arm&&b===mine?'Your PC has an ARM processor, which has not been tested yet':b.about;
   const size=b=>b.file&&b.size?` <span class="size">${b.size}</span>`:'';
   $('builds').innerHTML=BUILDS.map(b=>`<li>${icon(b.os,32)}<div><b>${b.name}</b>${b===mine?'<span class="you">Your device</span>':''}<small>${needs(b)}</small></div>${
-    `<a class="btn${b===mine?' main':''}" ${b.file?`href="${b.file}" download`:'href="#download" data-wait'} aria-label="Download for ${b.name}${b.file&&b.size?`, ${b.size}`:''}">Download${size(b)}</a>`}</li>`).join('');
+    `<a class="btn${b===mine?' main':''}" ${b.file?`href="${b.file}" download`:'href="#download" data-wait'} aria-label="Download for ${b.name}${b.file&&b.size?`, ${b.size}`:''}"><span>Download${size(b)}</span>${icon('get',22)}</a>`}</li>`).join('');
   $('all').innerHTML=BUILDS.map(b=>`<li><a ${b.file?`href="${b.file}" download`:'href="#download"'}>${icon(b.os,28)}<span><b>${b.name}</b><small>${needs(b)}</small></span>${size(b)}</a></li>`).join('');
   get.innerHTML=mine?`${icon(mine.os,22)}Download for ${mine.name}${size(mine)}`:'Get Chvox';
   if(mine&&mine.file){get.href=mine.file;get.download=''}
   $('found').textContent=what?`You seem to be on ${what}. Chvox is for Windows, Mac and Linux computers.`
     :'Pick the version for your device.';
-  steps(mine?mine.os:'windows');
 }
 $('builds').onclick=e=>{
   const b=e.target.closest('[data-wait]');if(!b)return;
-  e.preventDefault();b.textContent='Coming soon';$('told').textContent='Coming soon';
-  setTimeout(()=>{b.textContent='Download';$('told').textContent=''},2000);
+  e.preventDefault();b.firstChild.textContent=matchMedia('(max-width:640px)').matches?'Soon':'Coming soon';b.classList.add('soon');$('told').textContent='Coming soon';
+  setTimeout(()=>{b.firstChild.textContent='Download';b.classList.remove('soon');$('told').textContent=''},2000);
 };
 show('');detect().then(show);
 const drop=on=>{$('all').hidden=!on;$('more').setAttribute('aria-expanded',on)};
@@ -488,27 +285,19 @@ $('getbox').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('getbox').con
 addEventListener('pointerdown',e=>{if(!$('getbox').contains(e.target))drop(false)});
 const sums=BUILDS.filter(b=>b.file&&b.hash);$('check').hidden=!sums.length;
 for(const b of sums)$('check').insertAdjacentHTML('beforeend',`<p>${b.name}: run <code>${b.sum} ${b.file.split('/').pop()}</code>. The SHA-256 should be <code>${b.hash}</code>.</p>`);
-if(RELEASE.repo)$('repo').innerHTML=`<a class="btn main" href="${RELEASE.repo}">See the source code</a>`;
 if(RELEASE.version){
   $('version').innerHTML=`Version ${RELEASE.version}${RELEASE.date?`, ${RELEASE.date}`:''}. <a href="${RELEASE.notes}">What is new</a>`;
   $('getnote').insertAdjacentText('afterbegin',`Version ${RELEASE.version}. `);
 }
 
-const EYES=[72,128],FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${EYES.map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
-// Only the big face at the top can be puzzled, poked or made dizzy.
-const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/><path class="brows" d="M59 62q10-7 23-6M115 48q12-11 25-1"/><path class="huh" d="M176-11q1-10 11-10t10 10q0 6-10 11v4M187 16v.1"/></g><g class="daze" fill="none" stroke="#1c1a17" stroke-linecap="round" stroke-linejoin="round">${EYES.map(()=>'<path class="swirl" stroke-width="4.5" d="M0 0a4 4 0 0 1 8 0a8 8 0 0 1-16 0a12 12 0 0 1 24 0"/>').join('')}<path stroke-width="8" d="M79 115q7-9 14 0t14 0 14 0"/>${'<path class="orbit" fill="#fff" stroke-width="4" d="M0-10l3 6.6 7 .8-5.2 4.8 1.4 7L0 5.8l-6.2 3.4 1.4-7L-10-2.6l7-.8z"/>'.repeat(3)}</g>`;
+const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${EYES.map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
+// Only the big face at the top can blush, be poked or be made dizzy.
+const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/></g><g class="daze" fill="none" stroke="#1c1a17" stroke-linecap="round" stroke-linejoin="round">${EYES.map(()=>'<path class="swirl" stroke-width="4.5" d="M0 0a4 4 0 0 1 8 0a8 8 0 0 1-16 0a12 12 0 0 1 24 0"/>').join('')}<path stroke-width="8" d="M79 115q7-9 14 0t14 0 14 0"/>${'<path class="orbit" fill="#fff" stroke-width="3.5" d="M0-10l3 6.6 7 .8-5.2 4.8 1.4 7L0 5.8l-6.2 3.4 1.4-7L-10-2.6l7-.8z"/>'.repeat(3)}</g>`;
 const HEART='M0 11C-19-2-12-13-6-13q4 0 6 5 2-5 6-5C12-13 19-2 0 11z';
-// The mouth talks, rounds into an "o" when he is curious, and shrinks to a crooked line when he is puzzled.
-function speak(el,level,curious=0,puzzled=0){
-  const to=(talk,o,line)=>mix(mix(talk,o,curious),line,puzzled),open=to(12+30*level,10,3),top=to(0,10,0),half=to(24,8,11),bend=to(12,0,5.5),lean=4*puzzled;
-  el.querySelector('.mouth').setAttribute('d',`M${100+6*puzzled-half} ${to(104,117,112)+lean}q${bend} ${-top-lean*bend/half} ${half} ${-top-lean}t${half} ${top-lean}q0 ${open} ${-half} ${open+lean}t${-half} ${lean-open}z`);
-}
 
-const brand=document.querySelector('.logo');
-brand.onpointerenter=()=>brand.classList.add('hi');
-brand.onanimationend=e=>{if(e.animationName==='rock')brand.classList.remove('hi')};
-
-const RATE=25,calm=matchMedia('(prefers-reduced-motion:reduce)'),phone=matchMedia('(max-width:640px)');
+// A second copy follows the first, so that the row never runs out.
+if(!calm.matches){const row=document.querySelector('.stream ul'),next=row.cloneNode(true);next.setAttribute('aria-hidden','true');row.after(next)}
+const RATE=25,phone=matchMedia('(max-width:640px)');
 const tall=v=>Math.pow(Math.min(1,Math.max(0,(20*Math.log10(Math.max(v,1e-6))+46)/46)),1.3);
 const at=(list,i)=>(list[i]||0)/1000;
 // How tall the sound is at this place, which is mostly between two levels.
@@ -533,25 +322,13 @@ function strip(){
   }
   const level=Math.max(...[0,1,2].map(i=>flow(voice,pos-i)));
   speak($('disc'),paused?0:level);$('disc').style.transform=`scale(${1-swell*.02})`;
-  speak($('star'),$('star').classList.contains('glad')?.6+.25*Math.sin(clock*26):0,curious,puzzled);
+  speak($('star'),$('star').classList.contains('glad')?.6+.25*Math.sin(clock*26):0,curious,fond);
 }
-let mouse=null,rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,puzzled=0,dazed=0,woozy=0,giggle=0;
+let rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,fond=0,dazed=0,woozy=0,giggle=0;
 const gaze=EYES.map(()=>[0,0]);
-addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
-document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
 // Where the cursor is, in the units that this face is drawn in.
 const cursor=el=>{const box=el.getBoundingClientRect(),unit=200/box.height;return mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null};
-// Each eye looks from where it is, so the two cross when the cursor is on the face.
-function follow(face,gaze,to,ease,near=0,lids=[1,1]){
-  face.querySelectorAll('.eye>g').forEach((eye,k)=>{
-    const g=gaze[k],dx=to?to[0]-EYES[k]:0,dy=to?to[1]-78:0,far=Math.max(Math.hypot(dx,dy),30),wide=1+.15*near;
-    g[0]+=(dx/far-g[0])*ease;g[1]+=(dy/far-g[1])*ease;
-    const[x,y]=g,turned=Math.hypot(x,y);
-    eye.setAttribute('transform',`translate(${EYES[k]+x*(9+3*near)} ${78+y*6}) scale(${wide} ${wide*lids[k]})`);
-    eye.lastElementChild.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`);
-  });
-}
-// If the cursor stays on him, he blinks and gets puzzled.
+// If the cursor stays on him, he blinks, tilts his head and smiles.
 function look(gone){
   const star=$('star'),face=star.firstElementChild,ease=1-Math.exp(-gone*12),to=cursor(star);
   const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
@@ -573,10 +350,10 @@ function look(gone){
     face.querySelectorAll('.swirl').forEach((swirl,k)=>swirl.setAttribute('transform',`translate(${EYES[k]} 78) rotate(${(k?-1:1)*clock*420})`));
     face.querySelectorAll('.orbit').forEach((one,k)=>{const a=clock*4+k*2.1;one.setAttribute('transform',`translate(${100+72*Math.cos(a)} ${2+11*Math.sin(a)}) scale(${woozy*(.95+.2*Math.sin(a))})`)});
   }
-  near+=((on?1:0)-near)*ease;curious+=((on&&!glad?1:0)-curious)*ease;puzzled+=((stare>1.5?1:0)-puzzled)*ease*.8;
-  star.style.setProperty('--puzzled',(puzzled*(1+.2*Math.sin(clock*2.5))).toFixed(3));
+  near+=((on?1:0)-near)*ease;curious+=((on&&!glad?1:0)-curious)*ease;fond+=((stare>1.5?1:0)-fond)*ease*.8;
+  star.style.setProperty('--fond',(fond*(1+.2*Math.sin(clock*2.5))).toFixed(3));
   const lid=Math.max(.1,Math.min(1-woozy,...[.8,1.1].map(t=>Math.abs(stare%3.2-t)/.08)));
-  follow(face,gaze,to,ease,near,[lid*(1-.25*puzzled),lid]);
+  follow(face,gaze,to,ease,near,[lid,lid]);
 }
 $('star').onclick=e=>{
   if(!e.target.closest('g'))return;
@@ -586,14 +363,15 @@ $('star').onclick=e=>{
   if(calm.matches)return;
   face.animate({scale:['1','1.12 .84','.94 1.08','1.03 .98','1']},{duration:650,easing:'ease-out'});
   for(const side of[-1,0,1]){
-    face.insertAdjacentHTML('beforeend',`<path class="heart" d="${HEART}" fill="#ff8f6b" stroke="#1c1a17" stroke-width="5" stroke-linejoin="round"/>`);
-    const heart=face.lastElementChild,x=100+side*52+Math.random()*20-10,lean=side*14,size=.8+Math.random()*.4;
+    // However large the heart is, its line is half as thick as his outline.
+    const x=100+side*52+Math.random()*20-10,lean=side*14,size=.92+Math.random()*.46;
+    face.insertAdjacentHTML('beforeend',`<path class="heart" d="${HEART}" fill="#ff8f6b" stroke="#1c1a17" stroke-width="${4/size}" stroke-linejoin="round"/>`);
+    const heart=face.lastElementChild;
     heart.animate([{transform:`translate(${x}px,14px) scale(0)`},{transform:`translate(${x+side*4}px,-4px) rotate(${lean}deg) scale(${size})`,opacity:1,offset:.35},{transform:`translate(${x+side*12}px,-34px) rotate(${lean}deg) scale(${size})`,opacity:0}],
       {duration:1000,delay:60+Math.random()*180,easing:'ease-out',fill:'both'}).onfinish=()=>heart.remove();
   }
 };
 let clock=0;
-const mix=(a,b,p)=>a+(b-a)*p;
 const spring=age=>{const p=Math.min(1,Math.max(0,age/.35))-1;return 1+2.7*p*p*p+1.7*p*p};
 const lit=[];
 function cards(gone=0){
@@ -612,7 +390,7 @@ function cards(gone=0){
 }
 const waves=[...document.querySelectorAll('.wave')];
 for(const el of waves)el.innerHTML=`<div class="track"><span>You</span><canvas role="img" aria-label="Your voice, as bars of sound"></canvas></div>
-  <div class="track"><span>${el.dataset.name||'Chvox'}</span><canvas role="img" aria-label="The new voice, a moment behind"></canvas></div>`;
+  <div class="track"><span>Chvox</span><canvas role="img" aria-label="The new voice, a moment behind"></canvas></div>`;
 const LONG=8,HOLD=2.2,SINK=.5;
 function wave(el){
   const style=getComputedStyle(probe),t=(clock-(el.from||0))%(LONG+HOLD+SINK),sink=calm.matches?1:Math.min(1,Math.max(0,(LONG+HOLD+SINK-t)/SINK));
@@ -624,13 +402,6 @@ function wave(el){
       bar(c,i*8,h/2,5,Math.min(h,Math.max(5,v/.3*(h-8)*up)),k?style.color:style.borderTopColor,v>.004?mix(.25,1,Math.min(1,up)):.25);
     }
   });
-}
-function smooth(){
-  const[c,w,h]=fit($('smooth')),list=VOICES[0].levels.slice(31,185),green=getComputedStyle(probe).color,loop=Math.floor(list.length/3),move=clock*5,first=Math.floor(move);
-  for(let i=0;i<w/8+1;i++){
-    const x=(i-move+first)*8,k=(first+i)%loop*3,edge=calm.matches?1:Math.min(1,Math.max(0,Math.min(x,w-5-x)/48));
-    if(x+5<=w)bar(c,x,h/2,5,Math.max(5,Math.max(...list.slice(k,k+3))/300*h*edge),green,edge);
-  }
 }
 // A recording becomes a voice: it comes in, it gets a name, and the new voice wakes up and talks.
 const OWN=[['Space captain',3,'0:08'],['Narrator',1,'0:12'],['Old wizard',4,'0:06']].map(([name,k,long])=>{const back=[...VOICES[k].levels].reverse();return[name,VOICES[k].colour,long,back.slice(back.findIndex(v=>v>12))]}),TURN=8,NAMED=2;
@@ -647,46 +418,26 @@ function own(){
     bar(c,i*(w-7)/(n-1),h/2,7,Math.min(h,Math.max(7,Math.min(1,Math.max(0,...all.slice(i*4,i*4+4))/300)*h*up)),'#1c1a17',mix(.2,1,Math.min(1,up)));
   }
 }
-// The slider goes to one pitch after another. The higher it is, the closer together the waves of the voice are.
-const PITCHES=[0,4,-3,2,-5];
-function tune(){
-  const el=$('tune'),t=calm.matches?1.9:clock/2.4,k=Math.floor(t),p=Math.min(1,(t-k)*2.6),ease=p*p*(3-2*p);
-  const now=calm.matches?4:mix(PITCHES[k%PITCHES.length],PITCHES[(k+1)%PITCHES.length],ease),shown=Math.round(now);
-  const[c,w,h]=fit(el.querySelector('canvas')),tight=2*Math.PI/30*2**(now/5),move=calm.matches?0:clock*3;
-  c.strokeStyle=getComputedStyle(probe).color;c.lineWidth=5;c.lineCap=c.lineJoin='round';c.beginPath();
-  for(let x=3;x<=w-3;x++){
-    const from=x-w/2,edge=Math.sin(Math.PI*(x-3)/(w-6)),loud=.62+.38*Math.sin(from/38-move*.45)*Math.cos(from/61+move*.3);
-    c.lineTo(x,h/2+Math.sin(from*tight-move)*(h/2-6)*loud*Math.min(1,edge*1.6));
-  }
-  c.stroke();
-  el.style.setProperty('--v',(now+5)*10+'%');el.querySelector('output').textContent=shown<0?`\u2212${-shown}`:shown?`+${shown}`:'0';
-}
-// What Chvox makes of a name before it is in the dictionary, and after.
-const NAMES=[['Fenrir','Fenria'],['Kaelith','Keleth'],['Myrathiel','Mirathil']];
-function words(){
-  const el=$('words'),t=calm.matches?5:(clock%(6*NAMES.length))/6,k=calm.matches?0:Math.floor(t),age=calm.matches?5:(t-k)*6;
-  const[name,heard]=NAMES[k],line=name.slice(0,Math.max(0,Math.floor((age-1.4)*11))),known=age>1.4+name.length/11+.4;
-  el.classList.toggle('known',known);
-  for(const[part,text]of[[el.querySelector('.sheet p:last-child'),line],[el.querySelector('b'),known?name:heard]])if(part.textContent!==text)part.textContent=text;
-}
-// Starling, saying the same as the original.
+// Storyteller, saying the same as the original.
 const SPOKEN=[0,0,0,0,0,103,168,83,115,108,212,154,89,117,78,11,10,9,126,174,156,85,169,189,148,177,131,129,96,92,16,90,209,111,145,93,111,109,43,23,69,70,65,51,37,37,55,74,84,99,114,107,12,15,15,113,174,136,132,139,23,99,119,113,50,32,50,93,101,96,92,87,28,43,86,20,18,93,221,159,25,65,138,55,5,17,40,61,51,37,41,38,90,70,58,26,20,18,19,51,43,47,86,137,164,151,149,149,117,93,82,63,69,104,150,153,129,61,53,69,54,33,17,125,7,17,21,22,18,15,8,2,3,74,98,97,54,69,66,107,170,210,123,61,120,104,73,57,69,90,63,48,95,38,20,21,144,222,180,103,88,112,59,129,147,158,164,164,123,70,41,42,27,12,126,28,3,85,164,125,67,44,62,176,164,125,39,120,85,73,191,47,5,50,57,10,1,30,83,123,99,79,68,79,112,131,134,17,3,2,109,199,75,24,38,0,0,0,0,0,0,0],
   SONG=[0,0,0,0,0,130,177,95,155,100,119,111,131,176,144,31,6,26,171,190,192,68,102,134,120,103,150,165,132,124,30,66,135,72,81,129,182,137,98,7,28,49,127,119,118,147,123,142,147,137,146,99,18,33,74,171,182,199,200,173,29,139,162,132,61,18,67,118,130,131,133,92,18,39,96,18,19,39,28,32,12,8,101,76,6,10,20,67,66,42,69,40,29,115,81,18,12,12,12,13,11,41,103,133,176,116,102,152,148,93,92,106,94,137,139,155,143,71,54,60,57,44,11,9,1,4,6,7,9,7,5,1,5,74,117,129,59,53,64,109,123,84,58,37,140,146,142,118,102,106,65,50,102,30,12,12,133,173,140,118,92,81,33,16,86,111,112,104,96,94,74,39,26,9,18,45,7,100,180,129,73,19,67,153,158,108,55,129,118,111,133,58,7,68,79,10,2,34,84,127,130,139,67,91,135,118,79,23,3,4,32,42,25,11,12,1,0,0,0,0,0,0];
-// Live, it is about a third of a second behind.
-CLIPS.starling=[SPOKEN,[...Array(9).fill(0),...SONG]];
 let singing=false;
-const song=new Audio('audio/starling.wav'),before=new Audio('audio/starling-original.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
-// The face of Chvox, with bars of sound for wings. They beat as it talks.
-const WING=[118,96,70,42],WINGS=`<svg viewBox="-112 -12 424 232"><g fill="#1c1a17">${'<rect width="18" rx="9"/>'.repeat(WING.length*2)}</g><g class="body">${FACE.replace('viewBox','x="0" y="6" width="200" height="200" viewBox')}</g></svg>`,peeks=EYES.map(()=>[0,0]);
-function wings(gone=1){
-  const el=$('wings'),face=el.querySelector('.face'),his=before.muted,pos=(his?song:before).currentTime*RATE,heard=his?SONG:SPOKEN,level=singing?flow(heard,pos):0;
-  const beat=calm.matches?.5:Math.sin(clock*(singing?7:2.2)),rise=calm.matches?0:-6*Math.sin(clock*(singing?7:2.2)-1.1)*(singing?.6:1);
+const song=new Audio('audio/storyteller.wav'),before=new Audio('audio/storyteller-original.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
+// The face of Chvox as a bard, with the sound of the story on both sides of him.
+const SIDES=[112,92,68,44],BARD=`<svg viewBox="-126 -88 452 292"><g fill="#1c1a17">${'<rect width="16" rx="8"/>'.repeat(SIDES.length*2)}</g><g class="body">${FACE.replace('viewBox','y="6" width="200" height="200" viewBox')}<g class="cap" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><g class="plume"><path d="M146-6C142-46 176-82 234-80 240-42 214-2 164 6z" fill="#fff"/><path d="M156-4C168-28 188-46 212-58" fill="none" stroke-width="5"/></g><path d="M20 38C22-6 62-38 122-34c36 2 54 30 58 66z" fill="#7fd9a4"/><path d="M-10 26C50 34 130 30 190 8c14-4 20 14 8 22C140 58 50 62-8 48c-14-4-14-22-2-22z" fill="#7fd9a4"/></g></g></svg>`,peeks=EYES.map(()=>[0,0]);
+let nod=0;
+function teller(gone=1){
+  const el=$('teller'),face=el.querySelector('.face'),his=before.muted,pos=(his?song:before).currentTime*RATE,heard=his?SONG:SPOKEN,level=singing?flow(heard,pos):0,still=calm.matches;
+  const rise=still?0:-4*Math.sin(clock*(singing?4:2.2));nod+=((still?0:level)-nod)*(1-Math.exp(-gone*14));
   el.querySelectorAll('rect').forEach((one,k)=>{
-    const i=k>>1,side=k%2?1:-1,loud=singing?flow(heard,pos-i*1.5):.5,tall=Math.max(18,WING[i]*(singing?.35+.95*loud:.86+.08*beat)),lag=calm.matches?.5:Math.sin(clock*(singing?7:2.2)-i*.45);
-    one.setAttribute('x',100+side*(124+i*27)-9);one.setAttribute('height',tall);one.setAttribute('y',92+rise-(i+.6)*(7+13*lag)-tall/2);
+    const i=k>>1,side=k%2?1:-1,loud=singing?flow(heard,pos-i*1.5):.5,high=Math.max(16,SIDES[i]*(singing?.3+.9*loud:.84+(still?0:.07*Math.sin(clock*2.2-i*.5))));
+    one.setAttribute('x',92+side*(134+i*24));one.setAttribute('height',high);one.setAttribute('y',102-high/2);
   });
   el.querySelector('.body').setAttribute('transform',`translate(0 ${rise.toFixed(2)})`);speak(el,level);
-  const lid=calm.matches?1:Math.max(.1,Math.min(1,Math.abs(clock%3.9-.2)/.08));follow(face,peeks,null,1-Math.exp(-gone*12),0,[lid,lid]);
+  // The cap hops a little on the loud words, and the feather bends after it.
+  el.querySelector('.cap').setAttribute('transform',`translate(0 ${(-5*nod).toFixed(2)}) rotate(${(-2*nod).toFixed(2)} 100 30)`);
+  el.querySelector('.plume').setAttribute('transform',`rotate(${(still?0:3*Math.sin(clock*2.6)+9*nod).toFixed(2)} 154 0)`);
+  const lid=still?1:Math.max(.1,Math.min(1,Math.abs(clock%3.9-.2)/.08));follow(face,peeks,null,1-Math.exp(-gone*12),0,[lid,lid]);
 }
 // Three ways to say something. Each bar is as tall as it is loud and as high up as the tone of the voice, and one
 // way flows into the next. The sounds are [where, how wide, how loud], and the tone goes from point to point.
@@ -706,7 +457,7 @@ function tone(){
   }
 }
 function sing(on){
-  singing=on;$('sing').innerHTML=icon(on?'pause':'play',38);$('sing').setAttribute('aria-label',on?'Pause Starling’s recording':'Play Starling’s recording');
+  singing=on;$('sing').innerHTML=icon(on?'pause':'play',38);$('sing').setAttribute('aria-label',on?'Pause Storyteller’s recording':'Play Storyteller’s recording');
   if(!on){song.pause();before.pause();if(calm.matches)lines();return}
   if(playing)stop(true);
   if(song.ended||before.ended)song.currentTime=before.currentTime=0;
@@ -729,9 +480,9 @@ function lines(gone=1){
 // Both always play and one is silent, so that the other goes on at the same word at once.
 function swap(original){song.muted=original;before.muted=!original;$('sn').setAttribute('aria-pressed',!original);$('so').setAttribute('aria-pressed',original)}
 song.onended=before.onended=()=>sing(false);song.volume=before.volume=.5;
-$('sing').onclick=$('wings').onclick=()=>sing(!singing);for(const[el,original]of[[$('sn'),false],[$('so'),true]])el.onclick=()=>{swap(original);if(!singing)sing(true);else lines(0)};
+$('sing').onclick=$('teller').onclick=()=>sing(!singing);for(const[el,original]of[[$('sn'),false],[$('so'),true]])el.onclick=()=>{swap(original);if(!singing)sing(true);else lines(0)};
 
-function draw(){strip();cards();own();smooth();tune();words();tone();wings();lines();waves.forEach(wave)}
+function draw(){strip();cards();own();tone();teller();lines();waves.forEach(wave)}
 
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
@@ -750,9 +501,9 @@ function step(now){
   if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
-  if(visible.has($('wings'))&&(singing||!calm.matches))wings(gone);
+  if(visible.has($('teller'))&&(singing||!calm.matches))teller(gone);
   if(visible.has($('lines'))&&(singing||!calm.matches))lines(gone);
-  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();if(visible.has($('tune')))tune();if(visible.has($('words')))words();if(visible.has($('tone')))tone();for(const el of waves)if(visible.has(el))wave(el)}
+  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('tone')))tone();for(const el of waves)if(visible.has(el))wave(el)}
   wake();
 }
 function wake(){if(!frame&&seen&&(playing||singing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
@@ -795,11 +546,12 @@ $('disc').onclick=()=>{
 };
 const probe=document.body.appendChild(document.createElement('i'));probe.style.cssText='position:absolute;color:var(--voice);border-color:var(--ink)';
 $('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=document.querySelector('.made>div').innerHTML=FACE;$('star').firstElementChild.insertAdjacentHTML('beforeend',MOODS);
-$('wings').innerHTML=WINGS;choose(true);volume();pick(0);label();swap(false);sing(false);
+$('teller').innerHTML=BARD;
+choose(true);volume();pick(0);label();swap(false);sing(false);
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
-});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),$('tone'),$('wings'),$('lines'),...waves])watch.observe(el);
+});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('tone'),$('teller'),$('lines'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
 calm.onchange=()=>{if(calm.matches)look(9);draw();wake()};

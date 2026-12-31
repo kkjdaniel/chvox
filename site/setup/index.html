@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How to set up a voice changer for Discord, OBS and games | Chvox</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Change your voice on Discord, OBS, Steam, Zoom and in games. Set up the free Chvox voice changer on Windows, Mac or Linux, and fix common problems.">
+<link rel="canonical" href="https://chvox.app/setup/">
+<link rel="icon" href="../icon.ico" sizes="any"><link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="theme-color" content="#ffd23f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chvox">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://chvox.app/setup/">
+<meta property="og:title" content="How to set up a voice changer for Discord, OBS and games">
+<meta property="og:description" content="Change your voice on Discord, OBS, Steam, Zoom and in games. Set up the free Chvox voice changer on Windows, Mac or Linux, and fix common problems.">
+<meta property="og:image" content="https://chvox.app/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Change your voice in real time with AI. Sound bars go into a smiling speech bubble and come out bolder on the other side.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Chvox","item":"https://chvox.app/"},{"@type":"ListItem","position":2,"name":"Set up","item":"https://chvox.app/setup/"}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body data-os="windows">
+<a class="skip" href="#main">Skip to content</a>
+<!-- Icons: Phosphor Icons 2.1.1 (phosphoricons.com), MIT licence, copyright 2023 Phosphor Icons. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-windows" viewBox="0 0 256 256"><path d="M104,144v51.64a8,8,0,0,1-8,8,8.54,8.54,0,0,1-1.43-.13l-64-11.64A8,8,0,0,1,24,184V144a8,8,0,0,1,8-8H96A8,8,0,0,1,104,144Zm-2.87-89.78a8,8,0,0,0-6.56-1.73l-64,11.64A8,8,0,0,0,24,72v40a8,8,0,0,0,8,8H96a8,8,0,0,0,8-8V60.36A8,8,0,0,0,101.13,54.22ZM208,136H128a8,8,0,0,0-8,8v57.45a8,8,0,0,0,6.57,7.88l80,14.54A7.61,7.61,0,0,0,208,224a8,8,0,0,0,8-8V144A8,8,0,0,0,208,136Zm5.13-102.14a8,8,0,0,0-6.56-1.73l-80,14.55A8,8,0,0,0,120,54.55V112a8,8,0,0,0,8,8h80a8,8,0,0,0,8-8V40A8,8,0,0,0,213.13,33.86Z"/></symbol>
+<symbol id="i-mac" viewBox="0 0 256 256"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></symbol>
+<symbol id="i-linux" viewBox="0 0 256 256"><path d="M161.22,209.74a4,4,0,0,1-3.31,6.26H98.1a4,4,0,0,1-3.31-6.26,40,40,0,0,1,66.43,0Zm68.93,3.37a8.29,8.29,0,0,1-6.43,2.89H184.56a4,4,0,0,1-3.76-2.65,56,56,0,0,0-105.59,0A4,4,0,0,1,71.45,216H32.23a8.2,8.2,0,0,1-6.42-2.93A8,8,0,0,1,25.75,203c.06-.07,7.64-9.78,15.12-28.72C47.77,156.8,56,127.64,56,88a72,72,0,0,1,144,0c0,39.64,8.23,68.8,15.13,86.28,7.48,18.94,15.06,28.65,15.13,28.74A8,8,0,0,1,230.15,213.11ZM88,100a12,12,0,1,0,12-12A12,12,0,0,0,88,100Zm79.16,32.42a8,8,0,0,0-10.73-3.58L128,143.06,99.58,128.84a8,8,0,0,0-7.15,14.32l32,16a8,8,0,0,0,7.15,0l32-16A8,8,0,0,0,167.16,132.42ZM168,100a12,12,0,1,0-12,12A12,12,0,0,0,168,100Z"/></symbol>
+<symbol id="i-discord" viewBox="0 0 256 256"><path d="M247.51,174.39,218,58a16.08,16.08,0,0,0-13-11.88l-36.06-5.92a16.22,16.22,0,0,0-18.26,11.88l-.21.85a4,4,0,0,0,3.27,4.93,155.62,155.62,0,0,1,24.41,5.62,8.2,8.2,0,0,1,5.62,9.7,8,8,0,0,1-10.19,5.64,155.4,155.4,0,0,0-90.8-.1,8.22,8.22,0,0,1-10.28-4.81,8,8,0,0,1,5.08-10.33,156.85,156.85,0,0,1,24.72-5.72,4,4,0,0,0,3.27-4.93l-.21-.85A16.21,16.21,0,0,0,87.08,40.21L51,46.13A16.08,16.08,0,0,0,38,58L8.49,174.39a15.94,15.94,0,0,0,9.06,18.51l67,29.71a16.17,16.17,0,0,0,21.71-9.1l3.49-9.45a4,4,0,0,0-3.27-5.35,158.13,158.13,0,0,1-28.63-6.2,8.2,8.2,0,0,1-5.61-9.67,8,8,0,0,1,10.2-5.66,155.59,155.59,0,0,0,91.12,0,8,8,0,0,1,10.19,5.65,8.19,8.19,0,0,1-5.61,9.68,157.84,157.84,0,0,1-28.62,6.2,4,4,0,0,0-3.27,5.35l3.49,9.45a16.18,16.18,0,0,0,21.71,9.1l67-29.71A15.94,15.94,0,0,0,247.51,174.39ZM92,152a12,12,0,1,1,12-12A12,12,0,0,1,92,152Zm72,0a12,12,0,1,1,12-12A12,12,0,0,1,164,152Z"/></symbol>
+<symbol id="i-obs" viewBox="-.4 -.4 24.8 24.8" stroke="currentColor" stroke-width=".8"><path d="M12,24C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12S18.617,24,12,24z M12,1.109 C5.995,1.109,1.11,5.995,1.11,12C1.11,18.005,5.995,22.89,12,22.89S22.89,18.005,22.89,12C22.89,5.995,18.005,1.109,12,1.109z M6.182,5.99c0.352-1.698,1.503-3.229,3.05-3.996c-0.269,0.273-0.595,0.483-0.844,0.78c-1.02,1.1-1.48,2.692-1.199,4.156 c0.355,2.235,2.455,4.06,4.732,4.028c1.765,0.079,3.485-0.937,4.348-2.468c1.848,0.063,3.645,1.017,4.7,2.548 c0.54,0.799,0.962,1.736,0.991,2.711c-0.342-1.295-1.202-2.446-2.375-3.095c-1.135-0.639-2.529-0.802-3.772-0.425 c-1.56,0.448-2.849,1.723-3.293,3.293c-0.377,1.25-0.216,2.628,0.377,3.772c-0.825,1.429-2.315,2.449-3.932,2.756 c-1.244,0.261-2.551,0.059-3.709-0.464c1.036,0.302,2.161,0.355,3.191-0.011c1.381-0.457,2.522-1.567,3.024-2.935 c0.556-1.49,0.345-3.261-0.591-4.54c-0.7-1.007-1.803-1.717-3.002-1.969c-0.38-0.068-0.764-0.098-1.148-0.134 c-0.611-1.231-0.834-2.66-0.528-3.996L6.182,5.99z"/></symbol>
+<symbol id="i-steam" viewBox="0 0 24 24"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></symbol>
+<symbol id="i-zoom" viewBox="0 0 24 24"><path d="M5.033 14.649H.743a.74.74 0 0 1-.686-.458.74.74 0 0 1 .16-.808L3.19 10.41H1.06A1.06 1.06 0 0 1 0 9.35h3.957c.301 0 .57.18.686.458a.74.74 0 0 1-.161.808L1.51 13.59h2.464c.585 0 1.06.475 1.06 1.06zM24 11.338c0-1.14-.927-2.066-2.066-2.066-.61 0-1.158.265-1.537.686a2.061 2.061 0 0 0-1.536-.686c-1.14 0-2.066.926-2.066 2.066v3.311a1.06 1.06 0 0 0 1.06-1.06v-2.251a1.004 1.004 0 0 1 2.013 0v2.251c0 .586.474 1.06 1.06 1.06v-3.311a1.004 1.004 0 0 1 2.012 0v2.251c0 .586.475 1.06 1.06 1.06zM16.265 12a2.728 2.728 0 1 1-5.457 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0zm-4.82 0a2.728 2.728 0 1 1-5.458 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0z"/></symbol>
+<symbol id="i-down" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/></symbol>
+<symbol id="i-github" viewBox="0 0 256 256"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></symbol>
+</svg>
+
+<header class="sun">
+  <a class="logo" href="../"><svg width="40" height="40" viewBox="0 6 200 200" aria-hidden="true"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round"/><g class="eyes"><ellipse cx="68" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="71.84" cy="68.816" r="4.6" fill="#fff"/><ellipse cx="132" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="135.84" cy="68.816" r="4.6" fill="#fff"/></g><path class="lips" d="M74 106h52q0 26-26 26t-26-26z" fill="#1c1a17" stroke="#1c1a17" stroke-width="5.5" stroke-linejoin="round"/></svg>Chvox</a>
+  <nav aria-label="Main"><a href="../#voices">Voices</a><a href="../#features">Features</a><a href="./" aria-current="page">Set up</a><a href="../#download">Download</a></nav>
+  <a class="hub" href="https://github.com/kkjdaniel/chvox" aria-label="Chvox on GitHub"><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-github"/></svg></a>
+</header>
+<main id="main">
+<div class="band guide sun">
+  <h1>Set up Chvox</h1>
+  <!-- Chvox, dressed for the job. -->
+  <svg id="fixer" viewBox="-6 -62 298 264" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b"/>
+    <g class="hat" fill="#fff"><path d="M22 36C22-14 54-40 100-40s78 26 78 76z"/><path d="M82 34v-76q0-8 8-8h20q8 0 8 8v76z"/><path d="M9 26q91 14 182 0a10 10 0 0 1 2 21q-93 14-186 0a10 10 0 0 1 2-21z"/></g>
+    <path class="mouth" transform="translate(0 5)" d="M76 104h48q0 26-24 26t-24-26z" fill="#1c1a17"/>
+    <path class="smile" d="M60 87q12-16 24 0M116 87q12-16 24 0" fill="none"/>
+    <g class="spanner"><path d="M11 68V12C11 0 31-6 31-28c0-14-7-25-18-31v26L0-25l-13-8v-26c-11 6-18 17-18 31C-31-6-11 0-11 12v56a20 20 0 1 0 22 0z" fill="#d8d2c5"/><circle cy="85" r="6" fill="#ffd23f" stroke-width="7"/></g></g>
+    <g class="eye" fill="#1c1a17" transform="translate(0 5)"><g transform="translate(72 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g><g transform="translate(128 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g></g></svg>
+  <p class="lead">Chvox works like a microphone that speaks in your new voice. Pick your computer to see how to connect it to Discord, OBS and games.</p>
+  <div class="pick" id="pickos" role="group" aria-label="Show the steps for"><button data-os="windows">Windows</button><button data-os="mac">Mac</button><button data-os="linux">Linux</button></div>
+  <p class="jump"><a href="#help">Something not working?</a></p>
+</div>
+
+<section class="band tint" id="steps">
+  <h2 class="skip">The steps</h2>
+  <ol class="steps full">
+    <li>
+      <div class="windows"><h3>Install the virtual cable</h3><p>VB-CABLE is free, and it carries your new voice into other apps. Extract the whole zip, right-click “VBCABLE_Setup_x64” and choose “Run as administrator”. Then restart your PC.</p>
+        <div class="row"><a class="btn" href="https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip">Download VB-CABLE</a><a href="https://vb-audio.com/Cable/">About VB-CABLE</a></div></div>
+      <div class="mac"><h3>Install the virtual cable</h3><p>VB-CABLE is free, and it carries your new voice into other apps. Unzip it, open the file ending in “Pack108”, run the installer, then restart your Mac. Already have BlackHole? Use that.</p>
+        <div class="row"><a class="btn" href="https://download.vb-audio.com/Download_MAC/VBCable_MACDriver_Pack108.zip">Download VB-CABLE</a><a href="https://vb-audio.com/Cable/">About VB-CABLE</a></div></div>
+      <div class="linux"><h3>Make a virtual microphone</h3><p>This is what other apps will listen to. Run the command in a terminal, and again each time you restart.</p>
+        <code class="run" id="cmd">pactl load-module module-null-sink sink_name=chvox sink_properties=device.description=Chvox &amp;&amp; pactl load-module module-remap-source master=chvox.monitor source_name=chvox_mic source_properties=device.description=Chvox-Microphone</code>
+        <div class="row"><button class="btn" id="copy">Copy command</button></div></div>
+      <p>Only recording? Skip this, and set Output to “None (recording only)” in Chvox’s settings.</p>
+    </li>
+    <li><h3>Open Chvox</h3>
+      <p class="windows">The file you downloaded is the app, so there is nothing to install. If you see “Windows protected your PC”, choose “More info”, then “Run anyway”. It does this for new, unsigned apps.</p>
+      <p class="mac">Open the file you downloaded and drag Chvox to your Applications folder. Your Mac blocks it the first time you open it. To allow it, go to System Settings, then Privacy &amp; Security, and choose “Open Anyway”.</p>
+      <p class="linux">The file you downloaded is the app, so there is nothing to install. In its properties, allow it to run as a program, then open it. It needs a recent system, such as Ubuntu 24.04 or newer.</p>
+      <div class="row"><a class="btn" href="../#download">Download Chvox</a></div></li>
+    <li><h3>Download the AI models</h3><p>Chvox offers you two. Choose the one marked “Best for this computer”. It is 1 to 1.5 GB, and you only download it once.<span class="mac"> When your Mac asks about the microphone, allow it.</span></p><p>If the download stops partway, press the same button again and it carries on from there.</p></li>
+    <li><h3>Change the microphone in your app</h3><p>In Discord, your game or any other app, set the microphone to <b class="windows">CABLE Output</b><b class="mac">VB-Cable</b><span class="mac">, or BlackHole 2ch if you use that</span><b class="linux">Chvox-Microphone</b>. <span class="windows">Chvox itself won’t be in the list. </span><span class="mac">Chvox itself won’t be in the list. </span>Turn off noise suppression there too, or it may cut out your new voice.</p>
+      <p>Wear headphones, as you will hear your new voice too.</p></li>
+  </ol>
+</section>
+
+<section class="band sun" id="model">
+  <h2>Which voice model is best for you?</h2>
+  <p class="lead">Chvox starts with Standard. To change it, open Settings and look for Voice model.</p>
+  <div class="two">
+    <div class="this"><div class="pose" style="background:#8fc7ff"><svg viewBox="-40 -43 280 290" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b"/><path d="M76 104h48q0 26-24 26t-24-26z" fill="#1c1a17"/></g><g fill="#1c1a17"><ellipse cx="72" cy="78" rx="9" ry="11"/><ellipse cx="128" cy="78" rx="9" ry="11"/></g><g fill="#fff"><circle cx="75" cy="74" r="3"/><circle cx="131" cy="74" r="3"/></g></svg></div>
+      <div><h3>Standard</h3><p>Best for a completely new voice.</p><ul><li><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>A new voice and a new accent, with none of your own</li><li><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>Six voices, and any that you add</li><li class="but"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-minus"/></svg>A longer delay, with pauses between phrases</li><li class="but"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-minus"/></svg>Can mishear a word, or miss one</li><li class="but"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-minus"/></svg>Not for streams that earn money</li></ul></div></div>
+    <b class="or">or</b>
+    <div class="this"><div class="pose" style="background:#ff9ec4"><svg viewBox="-30 -90 280 290" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b"/><path d="M76 104h48q0 26-24 26t-24-26z" fill="#1c1a17"/></g><g fill="#1c1a17"><ellipse cx="72" cy="78" rx="9" ry="11"/><ellipse cx="128" cy="78" rx="9" ry="11"/></g><g fill="#fff"><circle cx="75" cy="74" r="3"/><circle cx="131" cy="74" r="3"/></g><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><g class="plume"><path d="M146-6C142-46 176-82 234-80 240-42 214-2 164 6z" fill="#fff"/><path d="M156-4C168-28 188-46 212-58" fill="none" stroke-width="5"/></g><path d="M20 38C22-6 62-38 122-34c36 2 54 30 58 66z" fill="#7fd9a4"/><path d="M-10 26C50 34 130 30 190 8c14-4 20 14 8 22C140 58 50 62-8 48c-14-4-14-22-2-22z" fill="#7fd9a4"/></g></svg></div>
+      <div><h3>Storyteller <small>BETA</small></h3><p>Best for lively, natural conversation.</p><ul><li><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>Quick and continuous, with no words to mishear</li><li><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>Follows your rhythm, pauses and tone</li><li><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg>Can be used on monetised streams</li><li class="but"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-minus"/></svg>Keeps your accent, and a hint of your own voice</li><li class="but"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-minus"/></svg>Limited voice options, and no pitch setting</li></ul></div></div>
+  </div>
+</section>
+
+<section class="band" id="apps">
+  <h2>Settings for Discord, OBS, Steam and Zoom</h2>
+  <div class="paths"><table>
+    <thead><tr><th scope="col">App</th><th scope="col">Microphone</th><th scope="col">Noise suppression</th></tr></thead>
+    <tbody>
+    <tr><th scope="row"><span class="tile" style="background:#8fc7ff"><svg class="i" width="30" height="30" aria-hidden="true"><use href="#i-discord"/></svg></span>Discord</th><td data-label="Microphone">User Settings › Voice &amp; Video</td><td data-label="Noise suppression">Choose “None”. If you see Input Profile instead, choose “Studio”.</td></tr>
+    <tr><th scope="row"><span class="tile" style="background:#ff9ec4"><svg class="i" width="30" height="30" aria-hidden="true"><use href="#i-obs"/></svg></span>OBS</th><td data-label="Microphone">Settings › Audio › Mic/Auxiliary Audio</td><td data-label="Noise suppression">Off already, unless you added it as a filter.</td></tr>
+    <tr><th scope="row"><span class="tile" style="background:#6fd6d0"><svg class="i" width="30" height="30" aria-hidden="true"><use href="#i-steam"/></svg></span>Steam</th><td data-label="Microphone">Settings › Voice</td><td data-label="Noise suppression">Switch off “Noise cancellation” in the advanced options.</td></tr>
+    <tr><th scope="row"><span class="tile" style="background:#ffc25c"><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-zoom"/></svg></span>Zoom</th><td data-label="Microphone">Settings › Audio</td><td data-label="Noise suppression">Choose “Original sound for musicians”, then switch it on when you join a meeting.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="band tint help" id="help">
+  <div><h2>Voice changer not working?</h2><p class="lead">If your problem isn’t here, <a href="https://github.com/kkjdaniel/chvox/issues">tell us on GitHub</a>. Say which system you use, which app you talk in and what you hear.</p></div>
+  <div class="faq">
+    <details><summary><h3>People hear my normal voice</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>If the face in Chvox is grey, it is paused, so click it. F8 also pauses it, even from inside a game. If it isn’t grey, your app is still using your real microphone. See step 4.</p></details>
+    <details><summary><h3>Nobody can hear me</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Talk with Chvox’s settings open. If “It hears something now” doesn’t appear, choose another microphone or turn up Sensitivity. If it does, set Output to <span class="windows">“CABLE Input”, the end that Chvox speaks into.</span><span class="mac">“VB-Cable”, or to BlackHole if you use that.</span><span class="linux">“Chvox”.</span></p></details>
+    <details class="windows"><summary><h3>My PC went silent after I installed the cable</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Windows is playing its sound into the cable. Choose your headphones or speakers again in its sound settings.</p></details>
+    <details><summary><h3>I hear an echo, or myself</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Chvox plays your new voice to you as well, so wear headphones to keep it out of your microphone. Or switch off Feedback in Chvox’s settings, which also helps if OBS records you twice.</p></details>
+    <details><summary><h3>My voice sounds chopped</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Record a few words in Chvox and play them back. If they sound fine, your app is cutting the voice, so turn off its echo cancellation and automatic volume too. If they are chopped there too, turn up Sensitivity.</p></details>
+    <details><summary><h3>My last words are cut off</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Your new voice comes just after you speak. With push to talk, hold the key a moment longer. In Discord, you can raise the release delay instead, beside the push to talk setting.</p></details>
+    <details><summary><h3>It is slow, or the voice stops</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Chvox shares your graphics card with your game, so try a frame rate limit or lower settings there.<span class="windows"> New graphics drivers can help too.</span><span class="linux"> New graphics drivers can help too.</span> If your processor is the busy part, set Recognition to Light in Chvox’s settings.</p></details>
+    <details><summary><h3>My game has no microphone setting</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>It will use your computer’s default one. First choose your real microphone by name in Chvox’s settings. Then make the <span class="windows">cable</span><span class="mac">cable</span><span class="linux">virtual microphone</span> the default in your computer’s sound settings.</p></details>
+    <details><summary><h3>My headphones sound worse</h3><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-down"/></svg></summary><p>Most Bluetooth headsets drop to the quality of a phone call while their microphone is in use. Keep the headset for listening, and choose another microphone in Chvox.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>© 2026 Chvox. <a href="https://github.com/kkjdaniel/chvox">Open source</a> under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>.</p>
+  <details class="fold"><summary>Credits and licences<svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></summary>
+    <p>The standard voices are by <a href="https://huggingface.co/herimor/voxtream3">VoXtream3</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>), modelled on speakers from the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Storyteller is our own model, <a href="https://github.com/kkjdaniel/chvox/blob/main/licenses/Storyteller.txt">all rights reserved</a>, made with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The original in its sample is from Hi-Fi TTS too. Icons by <a href="https://phosphoricons.com/">Phosphor</a> (MIT) and <a href="https://simpleicons.org/">Simple Icons</a> (CC0). The app has its own <a href="https://github.com/kkjdaniel/chvox/blob/main/THIRD-PARTY.md">list of credits</a>.</p>
+    <p>Chvox is not made or endorsed by VB-Audio, Existential Audio, NVIDIA, the makers of VoXtream3 or the apps shown here. Their names and logos belong to them.</p>
+  </details>
+</footer>
+
+<script src="../shared.js"></script>
+<script>{
+const buttons=document.querySelectorAll('#pickos button');
+// He gives the spanner a turn whenever another computer is picked.
+const fixer=$('fixer'),turn=()=>{fixer.classList.remove('busy');fixer.getBoundingClientRect();fixer.classList.add('busy')};
+function steps(os){document.body.dataset.os=os;buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os))}
+buttons.forEach(b=>{b.insertAdjacentHTML('afterbegin',icon(b.dataset.os,20));b.onclick=()=>{steps(b.dataset.os);turn()}});
+steps('windows');detect().then(device=>{if(device==='mac'||device==='linux')steps(device)});
+// His eyes follow the cursor. When it is on him his hat lifts, and if it stays there he tilts it and smiles.
+const gaze=EYES.map(()=>[0,0]);
+let last=0,frame=0,seen=false,clock=0,near=0,fond=0,stare=0,rest=[0,0],giggle=0;
+function look(gone){
+  const box=fixer.getBoundingClientRect(),unit=264/box.height,to=mouse&&!calm.matches?[(mouse[0]-box.left)*unit-6,(mouse[1]-box.top)*unit-67]:null;
+  const on=to&&to[0]>4&&to[0]<196&&to[1]>-45&&to[1]<155,glad=fixer.classList.contains('glad'),ease=1-Math.exp(-gone*12);
+  clock+=gone;
+  if(on&&!glad&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=0;rest=to||rest}
+  near+=((on?1:0)-near)*ease;fond+=((stare>1.5?1:0)-fond)*ease*.8;
+  const lid=calm.matches?1:Math.max(.1,Math.min(1,Math.abs(clock%4.2-4)/.08));
+  follow(fixer,gaze,to,ease,near,[lid,lid]);
+  speak(fixer,glad?.6+.25*Math.sin(clock*26):.45,glad?0:near,fond);
+  fixer.style.setProperty('--near',near.toFixed(3));fixer.style.setProperty('--fond',fond.toFixed(3));
+}
+function step(now){frame=0;look(Math.min(.1,Math.max(0,(now-last)/1000)));last=now;wake()}
+function wake(){if(!frame&&seen&&!calm.matches)frame=requestAnimationFrame(step)}
+new IntersectionObserver(([e])=>{seen=e.isIntersecting;last=performance.now();if(seen)look(0);wake()}).observe(fixer);
+calm.onchange=()=>{look(9);wake()};
+fixer.onclick=e=>{
+  if(!e.target.closest('g'))return;
+  turn();fixer.classList.add('glad');clearTimeout(giggle);giggle=setTimeout(()=>{fixer.classList.remove('glad');look(0)},1200);look(0);
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('cmd').textContent);$('copy').textContent='Copied'}
+  catch{getSelection().selectAllChildren($('cmd'));$('copy').textContent='Press Ctrl+C'}
+  setTimeout(()=>$('copy').textContent='Copy command',2000);
+};
+}</script>
+</body>
+</html>
