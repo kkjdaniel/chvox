@@ -71,21 +71,22 @@
 
 <header class="sun">
   <a class="logo" href="#main"><svg width="40" height="40" viewBox="0 6 200 200" aria-hidden="true"><path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b" stroke="#1c1a17" stroke-width="11" stroke-linejoin="round"/><g class="eyes"><ellipse cx="68" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="71.84" cy="68.816" r="4.6" fill="#fff"/><ellipse cx="132" cy="74" rx="12" ry="14.4" fill="#1c1a17"/><circle cx="135.84" cy="68.816" r="4.6" fill="#fff"/></g><path class="lips" d="M74 106h52q0 26-26 26t-26-26z" fill="#1c1a17" stroke="#1c1a17" stroke-width="5.5" stroke-linejoin="round"/></svg>Chvox</a>
-  <nav aria-label="Main"><a href="#voices">Voices</a><a href="#features">Features</a><a href="setup/">Set up</a><a href="#download">Download</a></nav>
+  <button id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><svg width="28" height="28" viewBox="0 0 28 28" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 7h20"/><path d="M4 14h20"/><path d="M4 21h20"/></svg></button>
+  <nav id="links" aria-label="Main"><a href="#voices">Voices</a><a href="#features">Features</a><a href="setup/">Set up</a><a href="#download">Download</a></nav>
   <a class="hub" href="https://github.com/kkjdaniel/chvox" aria-label="Chvox on GitHub"><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-github"/></svg></a>
 </header>
 <main id="main">
 <div class="band hero sun">
   <div>
-    <div class="tag">Free and open source <a class="new" href="#storyteller"><b>New</b><span>Meet <i>Storyteller</i> beta</span></a></div>
+    <div class="tag"><a class="new" href="#storyteller"><b>New</b><span>Meet <i>Storyteller</i> beta</span></a></div>
     <h1>Change your voice in real time with AI</h1>
-    <p class="lead">Chvox is a free AI voice changer for Windows, Mac and Linux. You talk, and everyone hears your words in a new voice. It runs locally on your computer and works with Discord, OBS, Zoom and PC games.</p>
+    <p class="lead">Chvox is a free, open source AI voice changer for Windows, Mac and Linux. You talk, and everyone hears your words in a new voice. It runs locally on your computer and works with Discord, OBS, Zoom and PC games.</p>
     <div class="row" style="margin-top:28px">
       <div class="get" id="getbox">
         <div class="split"><a class="btn main" id="get" href="#download">Download</a><button class="btn main" id="more" aria-expanded="false" aria-controls="all" aria-label="Choose another platform"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg></button></div>
         <ul id="all" hidden></ul>
       </div>
-      <a class="btn" href="#voices">Listen to samples</a>
+      <a class="hear" href="#voices"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-play"/></svg>Listen to samples</a>
     </div>
     <p class="note" id="getnote"><a class="every" href="#download">See every platform</a></p>
   </div>
@@ -137,18 +138,18 @@
   <div class="box" style="margin-top:36px"><h3>You say it, they hear it</h3><div class="wave" style="margin-top:14px" data-clip="chat"></div></div>
   <div class="pair how">
     <div class="box"><svg viewBox="6 0 100 100" style="background:#ff9ec4" aria-hidden="true"><g stroke="#1c1a17" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M28 24h28a14 14 0 0 1 14 14v18a14 14 0 0 1-14 14H42L28 81l2-11h-2a14 14 0 0 1-14-14V38a14 14 0 0 1 14-14z" fill="#fff"/><path d="M33 41v.1M51 41v.1" stroke-width="5"/><path class="utter" d="M34 52h16q0 9-8 9t-8-9z" fill="#1c1a17" stroke-width="2.5"/><g class="waves"><path d="M79 38q5 9 0 18"/><path d="M88 30q10 17 0 34"/></g></g></svg><div><h3>Follows your mood</h3><p>Speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p></div></div>
-    <div class="box"><svg viewBox="0 0 100 100" style="background:#6fd6d0" aria-hidden="true"><g stroke="#1c1a17" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M30 20h40a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H48L32 86l2-12h-4a16 16 0 0 1-16-16V36a16 16 0 0 1 16-16z" fill="#fff"/><linearGradient id="ends"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="ebb" maskUnits="userSpaceOnUse" x="20" y="24" width="60" height="46"><path d="M20 24h60v46H20z" fill="url(#ends)" stroke="none"/></mask><g mask="url(#ebb)"><path class="flow" d="M-16 47c7-17 15-17 22 0s15 17 22 0 15-17 22 0 15 17 22 0 15-17 22 0 15 17 22 0" stroke="#23803f" stroke-width="4.5"/></g></g></svg><div><h3>Only the new voice</h3><p>Your words are spoken afresh, so none of your own voice or accent comes through. Even laughs are left out.</p></div></div>
+    <div class="box"><svg viewBox="0 0 100 100" style="background:#6fd6d0" aria-hidden="true"><g stroke="#1c1a17" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M30 20h40a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H48L32 86l2-12h-4a16 16 0 0 1-16-16V36a16 16 0 0 1 16-16z" fill="#fff"/><linearGradient id="ends"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="ebb" maskUnits="userSpaceOnUse" x="20" y="24" width="60" height="46"><path d="M20 24h60v46H20z" fill="url(#ends)" stroke="none"/></mask><g mask="url(#ebb)"><path class="flow" d="M-16 47c7-17 15-17 22 0s15 17 22 0 15-17 22 0 15 17 22 0 15-17 22 0 15 17 22 0" stroke="#23803f" stroke-width="4.5"/></g></g></svg><div><h3>Only the new voice</h3><p>Your words are spoken afresh, so none of your own voice or accent comes through.</p></div></div>
   </div>
 </section>
 
 <section class="band">
   <h2>Private, free and simple to use</h2>
   <div class="list">
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs locally</h3><p>Your voice is changed offline, on your own computer. No third party processes it, and nothing is recorded unless you press record.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-shield"/></svg><h3>Runs locally</h3><p>The AI runs offline, on your own computer. Nothing passes through the cloud or any third party.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-nocard"/></svg><h3>No subscription</h3><p>Chvox is free to use. There are no ongoing costs, no paid upgrades and no account to create.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-hold"/></svg><h3>Pause any time</h3><p>Press pause and people hear your normal voice. Press it again to carry on with the new one.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Find your perfect pitch</h3><p>Take any standard voice deeper or brighter, or one of your own. Chvox remembers the pitch of each voice for next time.</p></div>
-    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-book"/></svg><h3>Get every name right</h3><p>The standard voices have a dictionary for character names, places and unusual words. Add yours, then just say them.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Find your perfect pitch</h3><p>Take a standard voice, or one of your own, deeper or brighter. Chvox remembers the pitch of each.</p></div>
+    <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-book"/></svg><h3>Get every name right</h3><p>Add character names and unusual words to the dictionary, and the standard voices say them properly.</p></div>
     <div><svg class="i" width="40" height="40" aria-hidden="true"><use href="#i-headphones"/></svg><h3>Hear how you sound</h3><p>Play your new voice through your own headphones as you talk, or record it and listen back later.</p></div>
   </div>
 </section>
@@ -175,8 +176,8 @@
     <div class="box"><h3>No awkward gap</h3><p>Storyteller is our quickest voice yet, with near-instant, split-second latency. Jump into the conversation, talk over your friends and land the joke on time.</p><div class="talk" aria-hidden="true"><span>Your friend</span><p>Left or right?</p><span>You</span><p>Left. Go, go, go!</p></div></div>
   </div>
   <div class="try">
-    <div><h3>It’s one switch away</h3><p>Open Settings, pick Storyteller and start talking. It follows how you speak, so it keeps your accent, and a hint of your own voice can come through. The standard voices replace both.</p>
-      <div class="row"><a class="btn main" href="#download">Get Chvox</a><a href="setup/#model">Which one is best for you?</a></div></div>
+    <div><h3>It’s one switch away</h3><p>Pick Storyteller in Settings and start talking. It adapts your pitch and tone to a new voice in real time, and keeps your accent.</p>
+      <div class="row"><a class="btn main" href="#download">Get Chvox</a><a href="setup/#model">Which model is for you?</a></div></div>
     <div class="model" aria-hidden="true"><span>Voice model</span><div>Standard</div><div>Storyteller <small>BETA</small><svg class="i" width="20" height="20"><use href="#i-check"/></svg></div></div>
   </div>
 </section>
@@ -185,13 +186,13 @@
   <h2>Easy to set up</h2>
   <p class="lead">Four steps, and your new voice is ready for Discord, games, streams and calls.</p>
   <ol class="steps short">
-    <li><svg viewBox="40 0 160 130" style="background:#6fd6d0" aria-hidden="true"><g stroke="#1c1a17" stroke-width="5" transform="scale(.94)" stroke-linejoin="round" stroke-linecap="round" fill="none"><path class="cable" d="M94 58h5c5 0 3-16 8-16s4 34 10 34 5-40 10-40 4 22 9 22h10"/><path d="M55 36h26a13 13 0 0 1 13 13v18a13 13 0 0 1-13 13H67L54 90l2-10h-1a13 13 0 0 1-13-13V49a13 13 0 0 1 13-13z" fill="#ff8f6b"/><path d="M60 53v.1M76 53v.1" stroke-width="5.5"/><path d="M60 62h16q0 9-8 9t-8-9z" fill="#1c1a17" stroke-width="2"/><rect x="144" y="35" width="54" height="46" rx="9" fill="#fff"/><path d="M144 48v-4a9 9 0 0 1 9-9h36a9 9 0 0 1 9 9v4z" fill="#ffd23f"/><g class="sound" stroke="#23803f"><path d="M163 61v6"/><path d="M171 57v14"/><path d="M179 59.5v9"/></g></g></svg>
+    <li><svg viewBox="40 0 160 130" aria-hidden="true"><g stroke="#1c1a17" stroke-width="5" transform="scale(.94)" stroke-linejoin="round" stroke-linecap="round" fill="none"><path class="cable" d="M94 58h5c5 0 3-16 8-16s4 34 10 34 5-40 10-40 4 22 9 22h10"/><path d="M55 36h26a13 13 0 0 1 13 13v18a13 13 0 0 1-13 13H67L54 90l2-10h-1a13 13 0 0 1-13-13V49a13 13 0 0 1 13-13z" fill="#ff8f6b"/><path d="M60 53v.1M76 53v.1" stroke-width="5.5"/><path d="M60 62h16q0 9-8 9t-8-9z" fill="#1c1a17" stroke-width="2"/><rect x="144" y="35" width="54" height="46" rx="9" fill="#fff"/><path d="M144 48v-4a9 9 0 0 1 9-9h36a9 9 0 0 1 9 9v4z" fill="#ffd23f"/><g class="sound" stroke="#23803f"><path d="M163 61v6"/><path d="M171 57v14"/><path d="M179 59.5v9"/></g></g></svg>
       <div><h3>Add the virtual cable</h3><p>A free tool that carries your new voice into other apps. Linux can do this by itself.</p></div></li>
-    <li><svg viewBox="40 0 160 130" style="background:#8fc7ff" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="58" y="18" width="124" height="92" rx="16" fill="#fff"/><path d="M58 42v-8a16 16 0 0 1 16-16h92a16 16 0 0 1 16 16v8z" fill="#ffd23f"/><path d="M165 30h.1M151 30h.1"/><g><path d="M107 53h26a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-13l-12 10 2-10h-3a12 12 0 0 1-12-12V65a12 12 0 0 1 12-12z" fill="#ff8f6b" stroke-width="4"/><path d="M112 68v.1M128 68v.1" stroke-width="5"/><path class="talks" d="M113 76h14q0 8-7 8t-7-8z" fill="#1c1a17" stroke-width="2"/></g></g></svg>
+    <li><svg viewBox="40 0 160 130" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="58" y="18" width="124" height="92" rx="16" fill="#fff"/><path d="M58 42v-8a16 16 0 0 1 16-16h92a16 16 0 0 1 16 16v8z" fill="#ffd23f"/><path d="M165 30h.1M151 30h.1"/><g><path d="M107 53h26a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-13l-12 10 2-10h-3a12 12 0 0 1-12-12V65a12 12 0 0 1 12-12z" fill="#ff8f6b" stroke-width="4"/><path d="M112 68v.1M128 68v.1" stroke-width="5"/><path class="talks" d="M113 76h14q0 8-7 8t-7-8z" fill="#1c1a17" stroke-width="2"/></g></g></svg>
       <div><h3>Open Chvox</h3><p>There is nothing to install. On a Mac, drag it to your Applications folder first.</p></div></li>
-    <li><svg viewBox="40 0 160 130" style="background:#ffc25c" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M72 80v18a12 12 0 0 0 12 12h72a12 12 0 0 0 12-12V80" /><path class="drop" d="M108 18h24v34h20L120 86 88 52h20z" fill="#fff"/></g></svg>
+    <li><svg viewBox="40 0 160 130" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M72 80v18a12 12 0 0 0 12 12h72a12 12 0 0 0 12-12V80" /><path class="drop" d="M108 18h24v34h20L120 86 88 52h20z" fill="#fff"/></g></svg>
       <div><h3>Let it download the AI models</h3><p>This happens once. After that, Chvox works without the internet.</p></div></li>
-    <li><svg viewBox="40 0 160 130" style="background:#7fd9a4" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M82 60A38 38 0 0 0 140.700 91.900M120 98v14M98 112h44"/><rect x="101" y="16" width="38" height="64" rx="19" fill="#ff8f6b"/><path d="M103 40h11M103 53h11" stroke-width="4"/><g class="tick"><circle cx="161" cy="78" r="17" fill="#23803f"/><path d="M153.500 78.500l5.500 5.500 9.500-11" stroke="#fff"/></g></g></svg>
+    <li><svg viewBox="40 0 160 130" aria-hidden="true"><g stroke="#1c1a17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M82 60A38 38 0 0 0 140.700 91.900M120 98v14M98 112h44"/><rect x="101" y="16" width="38" height="64" rx="19" fill="#ff8f6b"/><path d="M103 40h11M103 53h11" stroke-width="4"/><g class="tick"><circle cx="161" cy="78" r="17" fill="#23803f"/><path d="M153.500 78.500l5.500 5.500 9.500-11" stroke="#fff"/></g></g></svg>
       <div><h3>Pick it as your microphone</h3><p>Choose the cable as the microphone in Discord, your game or your streaming app.</p></div></li>
   </ol>
   <div class="row"><a class="btn main" href="setup/">See the full guide</a></div>

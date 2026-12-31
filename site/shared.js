@@ -18,6 +18,12 @@ const brand=document.querySelector('.logo');
 brand.onpointerenter=()=>brand.classList.add('hi');
 brand.onanimationend=e=>{if(e.animationName==='rock')brand.classList.remove('hi')};
 
+// The menu on phones. The dimmed page belongs to the header too, so a tap on it, or on a link, closes the menu.
+const menu=$('menu'),unfolded=()=>menu.getAttribute('aria-expanded')==='true',unfold=on=>menu.setAttribute('aria-expanded',on);
+document.querySelector('header').onclick=e=>unfold(!!e.target.closest('#menu')&&!unfolded());
+addEventListener('scroll',()=>{if(unfolded())unfold(false)},{passive:true});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&unfolded()){unfold(false);menu.focus()}});
+
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),mix=(a,b,p)=>a+(b-a)*p,EYES=[72,128];
 let mouse=null;
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
