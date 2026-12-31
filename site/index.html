@@ -82,7 +82,8 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 @media(max-width:640px){nav{order:1;width:100%}}
 
 .hero{padding-top:clamp(20px,4vw,56px);padding-bottom:clamp(140px,17vw,220px);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center}
-.hero .tag{font-weight:700;margin-bottom:14px}
+.hero .tag{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-weight:700;margin-bottom:14px}
+.new{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px 0 5px;border-radius:18px;background:#fff;text-decoration:none;transition:transform .2s cubic-bezier(.3,1.7,.6,1)}@media(hover:hover){.new:hover{transform:scale(1.05)}}.new b{padding:0 11px;border-radius:13px;background:var(--dark);color:var(--sun);font:800 1rem/26px Gabarito,sans-serif}
 #star svg{display:block;width:100%;max-width:380px;margin-inline:auto;overflow:visible;transform-origin:50% 88%;rotate:calc(var(--puzzled,0)*-7deg + var(--sway,0deg));user-select:none;-webkit-user-select:none}
 #star g{cursor:pointer}#star :is(.brows,.huh,.heart,.orbit){pointer-events:none}
 #star .brows,#star .huh{opacity:calc(var(--puzzled,0)*1.4)}#star .brows{translate:0 calc((1 - var(--puzzled,0))*10px)}#star .huh{transform-origin:187px 16px;scale:min(.75,var(--puzzled,0))}
@@ -137,11 +138,12 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .who h3{font-size:1.4rem}.who p{font-weight:500;margin-top:2px}
 .who .btn{width:50px;padding:0;background:var(--dark);color:#fff;border-color:var(--dark)}
 #smooth{display:block;width:100%;height:110px;margin-top:34px}
-.tune canvas{display:block;width:100%;height:110px;margin-top:26px}.tune>div{display:flex;align-items:center;gap:16px;margin-top:22px;font-weight:700}.tune output{width:1.8rem;text-align:right}
+.extras .box{padding:24px 28px 26px;border-radius:22px}.extras h3{font-size:1.15rem}.extras .box>p{margin-top:4px;font-size:.98rem}
+.tune canvas{display:block;width:100%;height:78px;margin-top:16px}.tune>div{display:flex;align-items:center;gap:16px;margin-top:16px;font-weight:700}.tune output{width:1.8rem;text-align:right}
 .rail{position:relative;flex:1;margin:0 8px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--v,50%),var(--tint) var(--v,50%))}.rail i{position:absolute;top:-8px;left:var(--v,50%);width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--sun);border:4px solid var(--ink)}
-.words{margin-top:26px}.sheet{padding:14px 20px;border:2px solid var(--ink);border-radius:20px;background:var(--tint)}.box .sheet p{margin:0;height:1.75em;line-height:1.75}.sheet p:last-child::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-.18em;background:currentColor}
-.words blockquote{margin:20px 0 0;font:600 1.25rem/1.35 Gabarito,sans-serif}.words b{font-weight:600;transition:color .25s}.words.known b{color:var(--voice)}
-
+.words{margin-top:16px}.sheet{padding:8px 16px;border:2px solid var(--ink);border-radius:16px;background:var(--tint)}.box .sheet p{margin:0;height:1.75em;line-height:1.75}.sheet p:last-child::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-.18em;background:currentColor}
+.words blockquote{margin:14px 0 0;font:600 1.25rem/1.4 Gabarito,sans-serif}.words b{display:inline-block;font-weight:600;text-decoration:underline wavy #d9403a 2px;text-underline-offset:5px}
+.words.known b{color:var(--voice);text-decoration:none;animation:pop .35s cubic-bezier(.3,1.9,.6,1)}@keyframes pop{from{transform:scale(.8)}}
 
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .box{background:var(--panel);border-radius:28px;padding:clamp(24px,4vw,44px)}
@@ -157,6 +159,19 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .wave{margin-top:26px}
 .track{display:grid;grid-template-columns:4.4rem minmax(0,1fr);align-items:center;font-weight:700}
 .track canvas{display:block;width:100%;height:76px}
+
+.meet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px clamp(24px,4vw,56px);align-items:center;margin-bottom:clamp(40px,5vw,64px)}
+.fresh{display:inline-block;margin:0 0 16px -3px;padding:7px 14px 8px;border-radius:12px;background:var(--dark);color:#fff;font:800 1.15rem/1 Gabarito,sans-serif;rotate:-3deg}.fresh b{color:var(--sun);font-weight:900}
+@media(prefers-reduced-motion:no-preference){.fresh.wait{opacity:0}.fresh.in{animation:stick .7s cubic-bezier(.3,1.6,.5,1)}}@keyframes stick{from{opacity:0;transform:scale(1.7) rotate(10deg)}50%{opacity:1;transform:scale(.94) rotate(-2deg)}}
+.meet h2{font-size:clamp(2.2rem,5vw,3.3rem);line-height:1.06}.name{white-space:nowrap;padding-bottom:.05em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.500C50 4 130 1.500 197 3c3 .1 3 3.600 0 3.800C130 6.500 62 9 5 13.500c-4 .3-5-3.500-2-4z' fill='%23fff'/%3E%3C/svg%3E") 0 100%/100% .24em no-repeat;text-shadow:0.03em 0em var(--sun),-0.03em 0em var(--sun),0em 0.03em var(--sun),0em -0.03em var(--sun),0.022em 0.022em var(--sun),-0.022em 0.022em var(--sun)}.meet .row{gap:14px 20px;margin-top:28px}.meet .btn{min-width:128px}
+.meet .pick{--on:var(--dark);width:min(100%,17rem);background:#fff}.meet .pick button{color:#5d584f}.meet .pick button[aria-pressed=true]{color:#fff}
+#wings{cursor:pointer}#wings>svg{display:block;width:100%;overflow:visible}
+#starling .pair{margin-top:0}#starling .track{grid-template-columns:5rem minmax(0,1fr)}.said{margin-top:26px;font:600 1.5rem/1.4 Gabarito,sans-serif}.box .said{margin-top:24px}.said span{animation:appear .5s}#tone{display:block;width:100%;height:112px;margin-top:6px}
+.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);gap:28px clamp(32px,6vw,80px);align-items:center;margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:#1c1a17;color:#f6f3ec}
+.try h3{font-size:clamp(1.6rem,3vw,2.1rem)}.try p{margin-top:12px;max-width:32rem;font-size:1.08rem}.try .row{margin-top:24px}.try .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
+.model{padding:20px;border-radius:24px;background:#fff;color:var(--dark)}.model>span{display:block;margin:0 8px 12px;font-size:.95rem;font-weight:600}
+.model div{display:flex;align-items:center;gap:12px;height:60px;padding:0 18px;border-radius:18px;background:var(--tint);font:700 1.2rem Gabarito,sans-serif}.model div+div{margin-top:8px;background:var(--sun)}
+.model small{padding:0 7px;border-radius:5px;background:var(--dark);color:#fff;font:700 .72rem/1.3rem Figtree,sans-serif}.model .i{margin-left:auto}
 
 .list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;margin-top:44px}
 .list svg{display:block;margin:0 0 14px -3px}.list p{margin-top:6px;color:var(--soft);text-wrap:balance}
@@ -183,13 +198,13 @@ footer p{max-width:52rem}
 
 @media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
 @media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.hero,.pair,.steps,.own{grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){.hero,.pair,.steps,.own,.meet,.try{grid-template-columns:minmax(0,1fr)}.meet{gap:36px}#wings{width:min(100%,330px);margin-inline:auto}.try{border-radius:22px;padding:24px}.model{padding:14px;border-radius:20px}
 .list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.own{grid-template-rows:none;margin-top:12px;border-radius:22px;padding:24px;gap:22px}.turn{grid-area:auto;border-radius:22px}.own>small{margin-top:-10px;text-align:center}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
-@media(max-width:374px){.words blockquote{font-size:1.1rem}.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.hub,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.new,.hub,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}.words b,.said span{animation:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
@@ -214,6 +229,7 @@ footer p{max-width:52rem}
 <symbol id="i-hold" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM116,96v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Z"/></symbol>
 <symbol id="i-headphones" viewBox="0 0 256 256"><path d="M204.73,51.85A108.07,108.07,0,0,0,20,128v56a28,28,0,0,0,28,28H64a28,28,0,0,0,28-28V144a28,28,0,0,0-28-28H44.84A84.05,84.05,0,0,1,128,44h.64a83.7,83.7,0,0,1,82.52,72H192a28,28,0,0,0-28,28v40a28,28,0,0,0,28,28h16a28,28,0,0,0,28-28V128A107.34,107.34,0,0,0,204.73,51.85ZM64,140a4,4,0,0,1,4,4v40a4,4,0,0,1-4,4H48a4,4,0,0,1-4-4V140Zm148,44a4,4,0,0,1-4,4H192a4,4,0,0,1-4-4V144a4,4,0,0,1,4-4h20Z"/></symbol>
 <symbol id="i-person" viewBox="0 0 256 256"><path d="M152.5,164.53a72,72,0,1,0-89,0,124.08,124.08,0,0,0-48.69,35.75,12,12,0,0,0,18.38,15.44C46.88,199.42,71,180,108,180s61.12,19.42,74.81,35.72a12,12,0,1,0,18.38-15.44A124,124,0,0,0,152.5,164.53ZM60,108a48,48,0,1,1,48,48A48.05,48.05,0,0,1,60,108Zm192,0a143.09,143.09,0,0,1-11.61,56.73,12,12,0,1,1-22-9.46,120.48,120.48,0,0,0,0-94.54,12,12,0,1,1,22-9.46A143.09,143.09,0,0,1,252,108ZM207,64.76a108.26,108.26,0,0,1,0,86.48,12,12,0,0,1-22-9.62,84.35,84.35,0,0,0,0-67.24,12,12,0,1,1,22-9.62Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol>
 <symbol id="i-windows" viewBox="0 0 256 256"><path d="M104,144v51.64a8,8,0,0,1-8,8,8.54,8.54,0,0,1-1.43-.13l-64-11.64A8,8,0,0,1,24,184V144a8,8,0,0,1,8-8H96A8,8,0,0,1,104,144Zm-2.87-89.78a8,8,0,0,0-6.56-1.73l-64,11.64A8,8,0,0,0,24,72v40a8,8,0,0,0,8,8H96a8,8,0,0,0,8-8V60.36A8,8,0,0,0,101.13,54.22ZM208,136H128a8,8,0,0,0-8,8v57.45a8,8,0,0,0,6.57,7.88l80,14.54A7.61,7.61,0,0,0,208,224a8,8,0,0,0,8-8V144A8,8,0,0,0,208,136Zm5.13-102.14a8,8,0,0,0-6.56-1.73l-80,14.55A8,8,0,0,0,120,54.55V112a8,8,0,0,0,8,8h80a8,8,0,0,0,8-8V40A8,8,0,0,0,213.13,33.86Z"/></symbol>
 <symbol id="i-mac" viewBox="0 0 256 256"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></symbol>
 <symbol id="i-linux" viewBox="0 0 256 256"><path d="M161.22,209.74a4,4,0,0,1-3.31,6.26H98.1a4,4,0,0,1-3.31-6.26,40,40,0,0,1,66.43,0Zm68.93,3.37a8.29,8.29,0,0,1-6.43,2.89H184.56a4,4,0,0,1-3.76-2.65,56,56,0,0,0-105.59,0A4,4,0,0,1,71.45,216H32.23a8.2,8.2,0,0,1-6.42-2.93A8,8,0,0,1,25.75,203c.06-.07,7.64-9.78,15.12-28.72C47.77,156.8,56,127.64,56,88a72,72,0,0,1,144,0c0,39.64,8.23,68.8,15.13,86.28,7.48,18.94,15.06,28.65,15.13,28.74A8,8,0,0,1,230.15,213.11ZM88,100a12,12,0,1,0,12-12A12,12,0,0,0,88,100Zm79.16,32.42a8,8,0,0,0-10.73-3.58L128,143.06,99.58,128.84a8,8,0,0,0-7.15,14.32l32,16a8,8,0,0,0,7.15,0l32-16A8,8,0,0,0,167.16,132.42ZM168,100a12,12,0,1,0-12,12A12,12,0,0,0,168,100Z"/></symbol>
@@ -229,7 +245,7 @@ footer p{max-width:52rem}
 <main id="main">
 <div class="band hero">
   <div>
-    <p class="tag">Free and open source</p>
+    <div class="tag">Free and open source <a class="new" href="#starling"><b>New</b>Meet Starling</a></div>
     <h1>Change your voice in real time with AI</h1>
     <p class="lead">Chvox is a free AI voice changer for Windows, Mac and Linux. Most voice changers alter the voice you have. Chvox speaks your words in a completely new one, accent and all. It’s easy to set up, runs on your own computer and works with Discord, games, streams and calls.</p>
     <div class="row" style="margin-top:28px">
@@ -288,11 +304,33 @@ footer p{max-width:52rem}
     <div class="box"><h3>It follows your mood</h3><p>Lean in and speak softly, and your new voice gets quieter too. Raise your voice, and it comes up with you.</p><div class="wave" data-clip="mood"></div></div>
     <div class="box"><h3>Smooth, natural speech</h3><p>The AI speaks in whole, flowing phrases, so you sound like a person and not a robot reading out words. Laughs are left out, so people don’t hear your own voice.</p><canvas id="smooth" aria-hidden="true"></canvas></div>
   </div>
-  <div class="pair">
-    <div class="box"><h3>Make it higher or lower</h3><p>Every voice has a pitch slider, your own voices included. Chvox remembers where you left it for each one.</p>
+  <div class="pair extras">
+    <div class="box"><h3>Find your perfect pitch</h3><p>Take any voice deeper or brighter, including your own.</p>
       <div class="tune" id="tune" aria-hidden="true"><canvas></canvas><div><b>Pitch</b><span class="rail"><i></i></span><output>0</output></div></div></div>
-    <div class="box"><h3>Teach it your names</h3><p>Add the names of friends and characters, or any unusual word, to your dictionary. Chvox then listens out for them.</p>
-      <div class="words" id="words" aria-hidden="true"><div class="sheet"><p>Tiefling</p><p>Eldritch Blast</p><p></p></div><blockquote>“I think <b></b> is waiting.”</blockquote></div></div>
+    <div class="box"><h3>Get every name right</h3><p>Add names to your dictionary, then just say them.</p>
+      <div class="words" id="words" aria-hidden="true"><div class="sheet"><p>Eldritch Blast</p><p></p></div><blockquote>“I think <b></b> is waiting.”</blockquote></div></div>
+  </div>
+</section>
+
+<section class="band sun" id="starling">
+  <div class="meet">
+    <div>
+      <p class="fresh"><b>New!</b> Now in beta</p>
+      <h2>Meet <span class="name">Starling</span>, the voice that keeps up with you</h2>
+      <p class="lead">Starling is our own AI voice model, built for conversation and quick enough to keep the banter going. <b>Not just what you said, but how and when you said it.</b></p>
+      <div class="row"><button class="btn main" id="sing"></button>
+        <div class="pick" role="group" aria-label="What to listen to"><button id="sn" aria-pressed="true">Starling</button><button id="so" aria-pressed="false">Original</button></div></div>
+    </div>
+    <div id="wings" aria-hidden="true"></div>
+  </div>
+  <div class="pair">
+    <div class="box"><h3>Your performance comes through</h3><p>Starling goes beyond your words and your volume. It follows your rhythm, your pauses and the lift at the end of a question, so every line lands the way you meant it.</p><p class="said" id="said" aria-hidden="true"></p><canvas id="tone" aria-hidden="true"></canvas></div>
+    <div class="box"><h3>No awkward gap</h3><p>Starling is our quickest voice yet, with near-instant, split-second latency. Jump into the conversation, talk over your friends and land the joke on time.</p><div class="wave" data-clip="starling" data-name="Starling"></div></div>
+  </div>
+  <div class="try">
+    <div><h3>It’s one switch away</h3><p>Open Settings, pick Starling and start talking. You’ll be heard as Storyteller, the first Starling voice. Your other voices stay right where you left them.</p>
+      <div class="row"><a class="btn main" href="#download">Get Chvox</a></div></div>
+    <div class="model" aria-hidden="true"><span>Voice model</span><div>Standard</div><div>Starling <small>BETA</small><svg class="i" width="20" height="20"><use href="#i-check"/></svg></div></div>
   </div>
 </section>
 
@@ -312,7 +350,7 @@ footer p{max-width:52rem}
   <h2>Open source, AGPL licensed</h2>
   <p class="lead">Chvox is free for everyone to use, look inside and improve. You are welcome to change it, share it and build on it, provided your version remains free and open source.</p>
   <div class="row" style="margin-top:26px" id="repo"><span class="btn soon">Source code coming soon</span></div>
-  <p class="note" style="color:#c9c3b7;max-width:40rem">Chvox is licensed under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. The AI voice model comes from another project and is free for non-commercial use.</p>
+  <p class="note" style="color:#c9c3b7;max-width:40rem">Chvox is licensed under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. The standard voice model comes from another project and is free for non-commercial use.</p>
 </section>
 
 <section class="band tint" id="setup" data-os="windows">
@@ -362,6 +400,7 @@ footer p{max-width:52rem}
 <footer>
   <p>© 2026 Chvox. Open source under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. <a href="https://github.com/kkjdaniel/chvox">See the source code</a></p>
   <p>Speech recognition by NVIDIA’s Parakeet TDT-CTC 110M and TDT 0.6B v2 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), converted for sherpa-onnx. Voices by <a href="https://huggingface.co/herimor/voxtream3">VoXtream3</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>). The voices here are modelled on speakers from the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). They run on <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> (Apache 2.0) and <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> (GPL 3.0 or later). Window built with <a href="https://gpui.rs/">GPUI</a>.</p>
+  <p>Starling is built with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://github.com/auspicious3000/contentvec">ContentVec</a> and <a href="https://github.com/gemelo-ai/vocos">Vocos</a> (MIT).</p>
   <p>Chvox is not made or endorsed by VB-Audio, Existential Audio, NVIDIA or the makers of VoXtream3.</p>
 </footer>
 
@@ -565,7 +604,7 @@ function cards(gone=0){
 }
 const waves=[...document.querySelectorAll('.wave')];
 for(const el of waves)el.innerHTML=`<div class="track"><span>You</span><canvas role="img" aria-label="Your voice, as bars of sound"></canvas></div>
-  <div class="track"><span>Chvox</span><canvas role="img" aria-label="The new voice, a moment behind"></canvas></div>`;
+  <div class="track"><span>${el.dataset.name||'Chvox'}</span><canvas role="img" aria-label="The new voice, a moment behind"></canvas></div>`;
 const LONG=8,HOLD=2.2,SINK=.5;
 function wave(el){
   const style=getComputedStyle(probe),t=(clock-(el.from||0))%(LONG+HOLD+SINK),sink=calm.matches?1:Math.min(1,Math.max(0,(LONG+HOLD+SINK-t)/SINK));
@@ -615,14 +654,60 @@ function tune(){
   el.style.setProperty('--v',(now+5)*10+'%');el.querySelector('output').textContent=shown<0?`\u2212${-shown}`:shown?`+${shown}`:'0';
 }
 // What Chvox makes of a name before it is in the dictionary, and after.
-const NAMES=[['Fenrir','Fenrier'],['Maeve','Mave'],['Marek','Marik']];
+const NAMES=[['Fenrir','Fenria'],['Kaelith','Keleth'],['Myrathiel','Mirathil']];
 function words(){
   const el=$('words'),t=calm.matches?5:(clock%(6*NAMES.length))/6,k=calm.matches?0:Math.floor(t),age=calm.matches?5:(t-k)*6;
   const[name,heard]=NAMES[k],line=name.slice(0,Math.max(0,Math.floor((age-1.4)*11))),known=age>1.4+name.length/11+.4;
   el.classList.toggle('known',known);
   for(const[part,text]of[[el.querySelector('.sheet p:last-child'),line],[el.querySelector('b'),known?name:heard]])if(part.textContent!==text)part.textContent=text;
 }
-function draw(){strip();cards();own();smooth();tune();words();waves.forEach(wave)}
+// Starling, saying the same as the original.
+const SONG=[46,111,222,215,159,124,64,29,14,4,1,0,0,0,1,86,148,48,17,122,136,63,127,152,75,71,138,154,44,33,173,179,145,129,128,198,145,63,20,7,7,3,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,52,183,171,57,22,11,45,109,155,197,141,52,28,128,136,153,70,85,112,61,85,176,165,153,109,75,87,56,104,183,177,139,143,116,77,21,4,4,3,1,14,59,99,215,115,97,182,165,34,7,19,98,136,133,102,54,23,72,31,21,102,179,128,51,51,26,7,11,137,168,89,28,13,37,34,24,6,0,0,0,0,0];
+// Live, it is about a third of a second behind.
+CLIPS.starling=[CLIPS.chat[0],[...Array(9).fill(0),...SONG]];
+let singing=false;
+const song=new Audio('audio/starling.wav'),before=new Audio('audio/you.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
+// The face of Chvox, with bars of sound for wings. They beat as it talks.
+const WING=[118,96,70,42],WINGS=`<svg viewBox="-112 -12 424 232"><g fill="#1c1a17">${'<rect width="18" rx="9"/>'.repeat(WING.length*2)}</g><g class="body">${FACE.replace('viewBox','x="0" y="6" width="200" height="200" viewBox')}</g></svg>`,peeks=EYES.map(()=>[0,0]);
+function wings(gone=1){
+  const el=$('wings'),face=el.querySelector('.face'),his=before.muted,pos=(his?song:before).currentTime*RATE,heard=his?SONG:CLIPS.chat[0],level=singing?flow(heard,pos):0;
+  const beat=calm.matches?.5:Math.sin(clock*(singing?7:2.2)),rise=calm.matches?0:-6*Math.sin(clock*(singing?7:2.2)-1.1)*(singing?.6:1);
+  el.querySelectorAll('rect').forEach((one,k)=>{
+    const i=k>>1,side=k%2?1:-1,loud=singing?flow(heard,pos-i*1.5):.5,tall=Math.max(18,WING[i]*(singing?.35+.95*loud:.86+.08*beat)),lag=calm.matches?.5:Math.sin(clock*(singing?7:2.2)-i*.45);
+    one.setAttribute('x',100+side*(124+i*27)-9);one.setAttribute('height',tall);one.setAttribute('y',92+rise-(i+.6)*(7+13*lag)-tall/2);
+  });
+  el.querySelector('.body').setAttribute('transform',`translate(0 ${rise.toFixed(2)})`);speak(el,level);
+  const lid=calm.matches?1:Math.max(.1,Math.min(1,Math.abs(clock%3.9-.2)/.08));follow(face,peeks,null,1-Math.exp(-gone*12),0,[lid,lid]);
+}
+// Three ways to say something. Each bar is as tall as it is loud and as high up as the tone of the voice, and one
+// way flows into the next. The sounds are [where, how wide, how loud], and the tone goes from point to point.
+const SAID=[
+  {text:'“Go, go, go!”',sounds:[[.09,.07,.75],[.25,.07,.85],[.42,.085,1]],tone:[[0,-.35],[.17,-.1],[.34,.2],[.5,.45],[.72,0],[1,0]]},
+  {text:'“And then… silence.”',sounds:[[.06,.05,.6],[.2,.085,.7],[.8,.13,.45],[.94,.05,.25]],tone:[[0,.25],[.28,.1],[.5,0],[.7,-.1],[1,-.5]]},
+  {text:'“You did what?”',sounds:[[.1,.08,.6],[.29,.07,.5],[.62,.2,1]],tone:[[0,-.1],[.2,-.3],[.42,-.45],[.62,-.1],[.82,.6],[.9,0],[1,0]]},
+],TOLD=4.2;
+function tone(){
+  const[c,w,h]=fit($('tone')),still=calm.matches,k=still?2:Math.floor(clock/TOLD)%SAID.length,t=still?TOLD:clock%TOLD,was=SAID[(k+SAID.length-1)%SAID.length],is=SAID[k],n=Math.floor((w+6)/13),green=getComputedStyle(probe).color;
+  if($('said').textContent!==is.text)$('said').innerHTML=`<span>${is.text}</span>`;
+  const loud=(way,u)=>Math.max(...way.sounds.map(([at,wide,most])=>most*Math.sqrt(Math.max(0,1-((u-at)/wide)**2))));
+  const high=(way,u)=>{const i=Math.max(1,way.tone.findIndex(([at])=>at>=u)),[a,b]=[way.tone[i-1],way.tone[i]];return mix(a[1],b[1],soft((u-a[0])/(b[0]-a[0])))};
+  for(let i=0;i<n;i++){
+    const u=i/(n-1),p=still?1:soft((t-u*.7)/.9),live=still?1:.9+.1*Math.sin(clock*3.2-i*.55),rough=.72+.28*Math.abs(Math.sin(i*2.3)),level=mix(loud(was,u),loud(is,u),p);
+    bar(c,i*(w-7)/(n-1),h/2-mix(high(was,u),high(is,u),p)*h*.42,7,Math.max(7,level*rough*live*h*.56),green,mix(.28,1,Math.min(1,level*4)));
+  }
+}
+function sing(on){
+  singing=on;$('sing').innerHTML=icon(on?'pause':'play',24)+(on?'Pause':'Play');$('sing').setAttribute('aria-label',on?'Pause Starling’s recording':'Play Starling’s recording');
+  if(!on){song.pause();before.pause();return}
+  if(playing)stop(true);
+  if(song.ended)song.currentTime=before.currentTime=0;
+  Promise.all([song.play(),before.play()]).catch(e=>{if(e.name!=='AbortError')sing(false)});last=performance.now();wake();
+}
+function swap(original){song.muted=original;before.muted=!original;$('sn').setAttribute('aria-pressed',!original);$('so').setAttribute('aria-pressed',original)}
+song.onended=()=>sing(false);song.volume=before.volume=.5;
+$('sing').onclick=$('wings').onclick=()=>sing(!singing);$('sn').onclick=()=>swap(false);$('so').onclick=()=>swap(true);
+
+function draw(){strip();cards();own();smooth();tune();words();tone();wings();waves.forEach(wave)}
 
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
@@ -641,11 +726,12 @@ function step(now){
   if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone);if(visible.has($('demo')))glance(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
-  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();if(visible.has($('tune')))tune();if(visible.has($('words')))words();for(const el of waves)if(visible.has(el))wave(el)}
+  if(visible.has($('wings'))&&(singing||!calm.matches))wings(gone);
+  if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();if(visible.has($('tune')))tune();if(visible.has($('words')))words();if(visible.has($('tone')))tone();for(const el of waves)if(visible.has(el))wave(el)}
   wake();
 }
-function wake(){if(!frame&&seen&&(playing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
-const about=()=>VOICES[who].live?'A real recording of Chvox. The original is a test voice.':'Made by the AI in Chvox. The original is a test voice.';
+function wake(){if(!frame&&seen&&(playing||singing||swell>0||!calm.matches))frame=requestAnimationFrame(step)}
+const about=()=>VOICES[who].live?'A real recording of Chvox. The original is a sample recording.':'Made by the AI in Chvox. The original is a sample recording.';
 function label(){
   const sign=(b,on,what)=>{b.innerHTML=icon(on?'pause':'play',24);b.setAttribute('aria-label',(on?'Pause ':'Play ')+what)};
   const on=playing&&!paused;sign($('play'),on,'the demo');$('play').insertAdjacentHTML('beforeend',`<span>${on?'Pause':'Play'}</span>`);
@@ -658,6 +744,7 @@ function pick(k){
   strip();
 }
 async function start(){
+  if(singing)sing(false);
   if(paused)$('disc').click();
   if(!held)am.currentTime=av.currentTime=time=av.muted?0:Math.max(0,VOICES[who].levels.findIndex(v=>v>12)/RATE-.06);
   held=false;playing=true;label();volume();last=performance.now();wake();
@@ -683,15 +770,17 @@ $('disc').onclick=()=>{
 };
 const probe=document.body.appendChild(document.createElement('i'));probe.style.cssText='position:absolute;color:var(--voice);border-color:var(--ink)';
 $('disc').innerHTML=FACE+BADGE_ICON;$('star').innerHTML=document.querySelector('.made>div').innerHTML=FACE;$('star').firstElementChild.insertAdjacentHTML('beforeend',MOODS);
-choose(true);volume();pick(0);label();
+$('wings').innerHTML=WINGS;choose(true);volume();pick(0);label();swap(false);sing(false);
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
-});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),...waves])watch.observe(el);
+});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),$('tone'),$('wings'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
 calm.onchange=()=>{if(calm.matches){look(9);glance(9)}draw();wake()};
-const resized=new ResizeObserver(draw);resized.observe(document.body);
+const resized=new ResizeObserver(draw);resized.observe(document.body);document.fonts.ready.then(draw);
+// The sticker lands when it comes on the screen.
+const fresh=document.querySelector('.fresh');fresh.classList.add('wait');new IntersectionObserver(([e],me)=>{if(e.isIntersecting){fresh.classList.replace('wait','in');me.disconnect()}},{threshold:.4}).observe(fresh);
 }</script>
 </body>
 </html>
