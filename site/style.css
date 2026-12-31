@@ -203,7 +203,7 @@ nav a:is(:hover,[aria-current])::after{content:'';position:absolute;left:0;right
 details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;line-height:44px}.fold>summary{display:flex;align-items:center;gap:6px;width:fit-content;list-style:none}.fold>summary::-webkit-details-marker{display:none}
 
 footer{padding:32px max(20px,calc(50vw - 560px)) 48px;font-size:.92rem;color:var(--soft);display:grid;gap:10px}
-footer p{max-width:52rem}footer details{margin:0}footer details p{margin-top:8px;text-wrap:pretty}
+footer p{max-width:52rem}footer>p{max-width:none;text-wrap:pretty}footer details{margin:0}footer details p{margin-top:8px;text-wrap:pretty}
 
 @media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
 @media(max-width:900px){#play span{display:none}.faqs,.demo{grid-template-columns:minmax(0,1fr)}.people,.list,.short{grid-template-columns:repeat(2,minmax(0,1fr))}.list>:last-child:nth-child(odd){grid-column:1/-1}}
