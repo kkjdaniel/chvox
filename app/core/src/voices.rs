@@ -111,7 +111,7 @@ pub static VOICES: &[Voice] = &[
 pub static STORYTELLERS: [Voice; 4] = [
     Voice {
         id: "storyteller-first",
-        name: "American man",
+        name: "English man",
         about: "Medium pitch",
         colour: 0x8f9bff,
         files: chvox_voice::STORYTELLER_FIRST,
