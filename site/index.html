@@ -163,9 +163,12 @@ nav a:hover::after{content:'';position:absolute;left:0;right:0;bottom:6px;height
 .meet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px clamp(24px,4vw,56px);align-items:center;margin-bottom:clamp(40px,5vw,64px)}
 .fresh{display:inline-block;margin:0 0 16px -3px;padding:7px 14px 8px;border-radius:12px;background:var(--dark);color:#fff;font:800 1.15rem/1 Gabarito,sans-serif;rotate:-3deg}.fresh b{color:var(--sun);font-weight:900}
 @media(prefers-reduced-motion:no-preference){.fresh.wait{opacity:0}.fresh.in{animation:stick .7s cubic-bezier(.3,1.6,.5,1)}}@keyframes stick{from{opacity:0;transform:scale(1.7) rotate(10deg)}50%{opacity:1;transform:scale(.94) rotate(-2deg)}}
-.meet h2{font-size:clamp(2.2rem,5vw,3.3rem);line-height:1.06}.name{white-space:nowrap;padding-bottom:.05em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.500C50 4 130 1.500 197 3c3 .1 3 3.600 0 3.800C130 6.500 62 9 5 13.500c-4 .3-5-3.500-2-4z' fill='%23fff'/%3E%3C/svg%3E") 0 100%/100% .24em no-repeat;text-shadow:0.03em 0em var(--sun),-0.03em 0em var(--sun),0em 0.03em var(--sun),0em -0.03em var(--sun),0.022em 0.022em var(--sun),-0.022em 0.022em var(--sun)}.meet .row{gap:14px 20px;margin-top:28px}.meet .btn{min-width:128px}
-.meet .pick{--on:var(--dark);width:min(100%,17rem);background:#fff}.meet .pick button{color:#5d584f}.meet .pick button[aria-pressed=true]{color:#fff}
-#wings{cursor:pointer}#wings>svg{display:block;width:100%;overflow:visible}
+.meet h2{font-size:clamp(2.2rem,5vw,3.3rem);line-height:1.06}.name{white-space:nowrap;padding-bottom:.05em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.500C50 4 130 1.500 197 3c3 .1 3 3.600 0 3.800C130 6.500 62 9 5 13.500c-4 .3-5-3.500-2-4z' fill='%23fff'/%3E%3C/svg%3E") 0 100%/100% .24em no-repeat;text-shadow:0.03em 0em var(--sun),-0.03em 0em var(--sun),0em 0.03em var(--sun),0em -0.03em var(--sun),0.022em 0.022em var(--sun),-0.022em 0.022em var(--sun)}
+#lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 clamp(14px,2.4vw,30px);align-items:center;margin-bottom:16px;padding:clamp(14px,2.2vw,28px)}
+#sing{width:92px;height:92px;min-width:0;padding:0;border-radius:50%}#lines>p{grid-column:2;margin:10px 0 0 20px;color:var(--soft);font-size:.98rem}
+.lane{display:grid;grid-template-columns:6rem minmax(0,1fr);align-items:center;width:100%;padding:8px 20px;border:0;border-radius:20px;background:none;color:var(--soft);font:700 1.2rem Gabarito,sans-serif;text-align:left;transition:background .2s,color .2s}
+.lane+.lane{margin-top:6px}.lane canvas{display:block;width:100%;height:72px}.lane[aria-pressed=true]{background:var(--tint);color:var(--ink)}@media(hover:hover){.lane:not([aria-pressed=true]):hover{background:#faf8f3}}
+.meet .lead{text-wrap:balance}#wings{cursor:pointer}#wings>svg{display:block;width:100%;overflow:visible}
 #starling .pair{margin-top:0}#starling .track{grid-template-columns:5rem minmax(0,1fr)}.said{margin-top:26px;font:600 1.5rem/1.4 Gabarito,sans-serif}.box .said{margin-top:24px}.said span{animation:appear .5s}#tone{display:block;width:100%;height:112px;margin-top:6px}
 .try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,352px);gap:28px clamp(32px,6vw,80px);align-items:center;margin-top:16px;padding:clamp(28px,4vw,48px);border-radius:28px;background:#1c1a17;color:#f6f3ec}
 .try h3{font-size:clamp(1.6rem,3vw,2.1rem)}.try p{margin-top:12px;max-width:32rem;font-size:1.08rem}.try .row{margin-top:24px}.try .btn.main{background:var(--sun);color:var(--dark);border-color:var(--sun)}
@@ -199,12 +202,13 @@ footer p{max-width:52rem}
 @media(min-width:901px){.line{flex-direction:column-reverse;align-items:stretch}.side .btn{width:auto;height:50px;border-radius:25px}}
 @media(max-width:900px){#play span{display:none}.demo{grid-template-columns:minmax(0,1fr)}.people,.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hero,.pair,.steps,.own,.meet,.try{grid-template-columns:minmax(0,1fr)}.meet{gap:36px}#wings{width:min(100%,330px);margin-inline:auto}.try{border-radius:22px;padding:24px}.model{padding:14px;border-radius:20px}
+  #lines{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}#lines>div{width:100%}#lines>p{grid-column:1;margin:0;text-align:center}#sing{width:76px;height:76px}.lane{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 14px}.lane canvas{height:56px}
 .list{gap:32px 20px;margin-top:32px}.list svg{margin-bottom:12px}.list h3{font-size:1.15rem}.list p{font-size:.95rem;line-height:1.45}.people{gap:12px}.own{grid-template-rows:none;margin-top:12px;border-radius:22px;padding:24px;gap:22px}.turn{grid-area:auto;border-radius:22px}.own>small{margin-top:-10px;text-align:center}.who{padding:14px;border-radius:22px;grid-template-columns:minmax(0,1fr);align-content:start}.who canvas{margin-bottom:14px}.who :is(canvas,.btn){grid-area:1/1}.who .btn{place-self:start center;margin-top:21px}.who h3{font-size:1.35rem}.who h3 span{display:none}.who p{font-size:.95rem}
 .builds li{grid-template-columns:32px minmax(0,1fr)}.builds li>:nth-child(3){grid-column:2;justify-self:start}
 .track{grid-template-columns:3.8rem minmax(0,1fr)}}
 @media(max-width:640px){#star,#more,#all{display:none}#get{border-radius:25px;border-right:2px solid var(--dark);padding-right:24px}h1{font-size:clamp(2rem,10.6vw,3.4rem)}}
 @media(max-width:374px){.made{grid-template-columns:60px minmax(0,1fr);gap:12px;padding-inline:18px}.made h3{font-size:1.15rem}.made p{font-size:.95rem}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.new,.hub,.split,#more svg,.pick::before,.pick button{transition:none}.turn *,.made::before{transition:none!important}.words b,.said span{animation:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.new,.hub,.split,#more svg,.pick::before,.pick button,.lane{transition:none}.turn *,.made::before{transition:none!important}.words b,.said span{animation:none!important}#all,#setup .windows,#setup .mac,#setup .linux{animation:none}}
 </style>
 </head>
 <body>
@@ -317,11 +321,17 @@ footer p{max-width:52rem}
     <div>
       <p class="fresh"><b>New!</b> Now in beta</p>
       <h2>Meet <span class="name">Starling</span>, the voice that keeps up with you</h2>
-      <p class="lead">Starling is our own AI voice model, built for conversation and quick enough to keep the banter going. <b>Not just what you said, but how and when you said it.</b></p>
-      <div class="row"><button class="btn main" id="sing"></button>
-        <div class="pick" role="group" aria-label="What to listen to"><button id="sn" aria-pressed="true">Starling</button><button id="so" aria-pressed="false">Original</button></div></div>
+      <p class="lead">Starling is our own AI voice model, made for live conversation. You speak, and a split second later a new voice says the same words, <b>with all the expression you put into them.</b></p>
     </div>
     <div id="wings" aria-hidden="true"></div>
+  </div>
+  <div class="box" id="lines">
+    <button class="btn main" id="sing"></button>
+    <div role="group" aria-label="What to listen to">
+      <button class="lane" id="so"><span>Original</span><canvas aria-hidden="true"></canvas></button>
+      <button class="lane" id="sn"><span>Starling</span><canvas aria-hidden="true"></canvas></button>
+    </div>
+    <p>Pick a line to hear it. Switch at any moment.</p>
   </div>
   <div class="pair">
     <div class="box"><h3>Your performance comes through</h3><p>Starling goes beyond your words and your volume. It follows your rhythm, your pauses and the lift at the end of a question, so every line lands the way you meant it.</p><p class="said" id="said" aria-hidden="true"></p><canvas id="tone" aria-hidden="true"></canvas></div>
@@ -400,7 +410,7 @@ footer p{max-width:52rem}
 <footer>
   <p>© 2026 Chvox. Open source under the <a href="https://github.com/kkjdaniel/chvox/blob/main/LICENSE">GNU AGPL 3.0</a>. <a href="https://github.com/kkjdaniel/chvox">See the source code</a></p>
   <p>Speech recognition by NVIDIA’s Parakeet TDT-CTC 110M and TDT 0.6B v2 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), converted for sherpa-onnx. Voices by <a href="https://huggingface.co/herimor/voxtream3">VoXtream3</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>). The voices here are modelled on speakers from the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). They run on <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> (Apache 2.0) and <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> (GPL 3.0 or later). Window built with <a href="https://gpui.rs/">GPUI</a>.</p>
-  <p>Starling is built with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://github.com/auspicious3000/contentvec">ContentVec</a> and <a href="https://github.com/gemelo-ai/vocos">Vocos</a> (MIT).</p>
+  <p>Starling is built with recordings from <a href="https://www.openslr.org/109/">Hi-Fi TTS</a> and the CSTR VCTK Corpus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://github.com/auspicious3000/contentvec">ContentVec</a> and <a href="https://github.com/gemelo-ai/vocos">Vocos</a> (MIT). The original in its sample is from Hi-Fi TTS too.</p>
   <p>Chvox is not made or endorsed by VB-Audio, Existential Audio, NVIDIA or the makers of VoXtream3.</p>
 </footer>
 
@@ -526,7 +536,7 @@ function strip(){
   speak($('star'),$('star').classList.contains('glad')?.6+.25*Math.sin(clock*26):0,curious,puzzled);
 }
 let mouse=null,rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,puzzled=0,dazed=0,woozy=0,giggle=0;
-const gaze=EYES.map(()=>[0,0]),glances=EYES.map(()=>[0,0]);
+const gaze=EYES.map(()=>[0,0]);
 addEventListener('pointermove',e=>{mouse=e.pointerType==='touch'?null:[e.clientX,e.clientY]});
 document.documentElement.addEventListener('pointerleave',()=>{mouse=null});
 // Where the cursor is, in the units that this face is drawn in.
@@ -541,8 +551,6 @@ function follow(face,gaze,to,ease,near=0,lids=[1,1]){
     eye.lastElementChild.setAttribute('transform',`translate(${x*4.5-3*turned} ${y*5.5+4*turned})`);
   });
 }
-// The face in the demo only looks.
-const glance=gone=>follow($('disc'),glances,cursor($('disc')),1-Math.exp(-gone*12));
 // If the cursor stays on him, he blinks and gets puzzled.
 function look(gone){
   const star=$('star'),face=star.firstElementChild,ease=1-Math.exp(-gone*12),to=cursor(star);
@@ -662,15 +670,16 @@ function words(){
   for(const[part,text]of[[el.querySelector('.sheet p:last-child'),line],[el.querySelector('b'),known?name:heard]])if(part.textContent!==text)part.textContent=text;
 }
 // Starling, saying the same as the original.
-const SONG=[46,111,222,215,159,124,64,29,14,4,1,0,0,0,1,86,148,48,17,122,136,63,127,152,75,71,138,154,44,33,173,179,145,129,128,198,145,63,20,7,7,3,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,52,183,171,57,22,11,45,109,155,197,141,52,28,128,136,153,70,85,112,61,85,176,165,153,109,75,87,56,104,183,177,139,143,116,77,21,4,4,3,1,14,59,99,215,115,97,182,165,34,7,19,98,136,133,102,54,23,72,31,21,102,179,128,51,51,26,7,11,137,168,89,28,13,37,34,24,6,0,0,0,0,0];
+const SPOKEN=[0,0,0,0,0,103,168,83,115,108,212,154,89,117,78,11,10,9,126,174,156,85,169,189,148,177,131,129,96,92,16,90,209,111,145,93,111,109,43,23,69,70,65,51,37,37,55,74,84,99,114,107,12,15,15,113,174,136,132,139,23,99,119,113,50,32,50,93,101,96,92,87,28,43,86,20,18,93,221,159,25,65,138,55,5,17,40,61,51,37,41,38,90,70,58,26,20,18,19,51,43,47,86,137,164,151,149,149,117,93,82,63,69,104,150,153,129,61,53,69,54,33,17,125,7,17,21,22,18,15,8,2,3,74,98,97,54,69,66,107,170,210,123,61,120,104,73,57,69,90,63,48,95,38,20,21,144,222,180,103,88,112,59,129,147,158,164,164,123,70,41,42,27,12,126,28,3,85,164,125,67,44,62,176,164,125,39,120,85,73,191,47,5,50,57,10,1,30,83,123,99,79,68,79,112,131,134,17,3,2,109,199,75,24,38,0,0,0,0,0,0,0],
+  SONG=[0,0,0,0,0,130,177,95,155,100,119,111,131,176,144,31,6,26,171,190,192,68,102,134,120,103,150,165,132,124,30,66,135,72,81,129,182,137,98,7,28,49,127,119,118,147,123,142,147,137,146,99,18,33,74,171,182,199,200,173,29,139,162,132,61,18,67,118,130,131,133,92,18,39,96,18,19,39,28,32,12,8,101,76,6,10,20,67,66,42,69,40,29,115,81,18,12,12,12,13,11,41,103,133,176,116,102,152,148,93,92,106,94,137,139,155,143,71,54,60,57,44,11,9,1,4,6,7,9,7,5,1,5,74,117,129,59,53,64,109,123,84,58,37,140,146,142,118,102,106,65,50,102,30,12,12,133,173,140,118,92,81,33,16,86,111,112,104,96,94,74,39,26,9,18,45,7,100,180,129,73,19,67,153,158,108,55,129,118,111,133,58,7,68,79,10,2,34,84,127,130,139,67,91,135,118,79,23,3,4,32,42,25,11,12,1,0,0,0,0,0,0];
 // Live, it is about a third of a second behind.
-CLIPS.starling=[CLIPS.chat[0],[...Array(9).fill(0),...SONG]];
+CLIPS.starling=[SPOKEN,[...Array(9).fill(0),...SONG]];
 let singing=false;
-const song=new Audio('audio/starling.wav'),before=new Audio('audio/you.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
+const song=new Audio('audio/starling.wav'),before=new Audio('audio/starling-original.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
 // The face of Chvox, with bars of sound for wings. They beat as it talks.
 const WING=[118,96,70,42],WINGS=`<svg viewBox="-112 -12 424 232"><g fill="#1c1a17">${'<rect width="18" rx="9"/>'.repeat(WING.length*2)}</g><g class="body">${FACE.replace('viewBox','x="0" y="6" width="200" height="200" viewBox')}</g></svg>`,peeks=EYES.map(()=>[0,0]);
 function wings(gone=1){
-  const el=$('wings'),face=el.querySelector('.face'),his=before.muted,pos=(his?song:before).currentTime*RATE,heard=his?SONG:CLIPS.chat[0],level=singing?flow(heard,pos):0;
+  const el=$('wings'),face=el.querySelector('.face'),his=before.muted,pos=(his?song:before).currentTime*RATE,heard=his?SONG:SPOKEN,level=singing?flow(heard,pos):0;
   const beat=calm.matches?.5:Math.sin(clock*(singing?7:2.2)),rise=calm.matches?0:-6*Math.sin(clock*(singing?7:2.2)-1.1)*(singing?.6:1);
   el.querySelectorAll('rect').forEach((one,k)=>{
     const i=k>>1,side=k%2?1:-1,loud=singing?flow(heard,pos-i*1.5):.5,tall=Math.max(18,WING[i]*(singing?.35+.95*loud:.86+.08*beat)),lag=calm.matches?.5:Math.sin(clock*(singing?7:2.2)-i*.45);
@@ -697,17 +706,32 @@ function tone(){
   }
 }
 function sing(on){
-  singing=on;$('sing').innerHTML=icon(on?'pause':'play',24)+(on?'Pause':'Play');$('sing').setAttribute('aria-label',on?'Pause Starling’s recording':'Play Starling’s recording');
-  if(!on){song.pause();before.pause();return}
+  singing=on;$('sing').innerHTML=icon(on?'pause':'play',38);$('sing').setAttribute('aria-label',on?'Pause Starling’s recording':'Play Starling’s recording');
+  if(!on){song.pause();before.pause();if(calm.matches)lines();return}
   if(playing)stop(true);
-  if(song.ended)song.currentTime=before.currentTime=0;
+  if(song.ended||before.ended)song.currentTime=before.currentTime=0;
+  else if(Math.abs(song.currentTime-before.currentTime)>.02)before.currentTime=song.currentTime;
   Promise.all([song.play(),before.play()]).catch(e=>{if(e.name!=='AbortError')sing(false)});last=performance.now();wake();
 }
+// Both lines from start to end. The one that is heard stands out, up to where it has got.
+let picked=1;
+function lines(gone=1){
+  picked=calm.matches?+before.muted:mix(picked,+before.muted,Math.min(1,gone*14));
+  const pos=(before.muted?song:before).currentTime*RATE,far=soft(singing?1:pos*4),green=getComputedStyle(probe).color;
+  [[$('so'),SPOKEN,'#1c1a17',1-picked],[$('sn'),SONG,green,picked]].forEach(([el,list,colour,on])=>{
+    const[c,w,h]=fit(el.lastElementChild),n=Math.floor((w+4)/9);
+    for(let i=0;i<n;i++){
+      const a=Math.floor(i/n*list.length),b=Math.max(a+1,Math.floor((i+1)/n*list.length)),past=pos-a,pop=singing&&past>0&&!calm.matches?1+.3*on*Math.exp(-past/3):1;
+      bar(c,i*9,h/2,5,Math.min(h,Math.max(5,Math.min(1,Math.max(...list.slice(a,b))/230)*h*.86*pop)),colour,mix(.3,1,on)*(past<0?mix(1,.32,far):1));
+    }
+  });
+}
+// Both always play and one is silent, so that the other goes on at the same word at once.
 function swap(original){song.muted=original;before.muted=!original;$('sn').setAttribute('aria-pressed',!original);$('so').setAttribute('aria-pressed',original)}
-song.onended=()=>sing(false);song.volume=before.volume=.5;
-$('sing').onclick=$('wings').onclick=()=>sing(!singing);$('sn').onclick=()=>swap(false);$('so').onclick=()=>swap(true);
+song.onended=before.onended=()=>sing(false);song.volume=before.volume=.5;
+$('sing').onclick=$('wings').onclick=()=>sing(!singing);for(const[el,original]of[[$('sn'),false],[$('so'),true]])el.onclick=()=>{swap(original);if(!singing)sing(true);else lines(0)};
 
-function draw(){strip();cards();own();smooth();tune();words();tone();wings();waves.forEach(wave)}
+function draw(){strip();cards();own();smooth();tune();words();tone();wings();lines();waves.forEach(wave)}
 
 const am=$('amic');
 for(const v of VOICES){v.audio=new Audio(v.file);v.audio.preload='auto';v.audio.onended=()=>v.audio===av&&stop()}
@@ -723,10 +747,11 @@ function step(now){
   const gone=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
   if(!paused&&!held)time=playing&&!av.paused?av.currentTime:playing?time:(time+gone)%(VOICES[who].levels.length/RATE+.6);
   swell=Math.max(0,swell-gone*24);
-  if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone);if(visible.has($('demo')))glance(gone)}
+  if(!calm.matches){clock+=gone;if(visible.has($('star')))look(gone)}
   if(visible.has($('star'))||visible.has($('demo')))strip();
   if(visible.has($('people')))cards(gone);
   if(visible.has($('wings'))&&(singing||!calm.matches))wings(gone);
+  if(visible.has($('lines'))&&(singing||!calm.matches))lines(gone);
   if(!calm.matches){if(visible.has($('own')))own();if(visible.has($('smooth')))smooth();if(visible.has($('tune')))tune();if(visible.has($('words')))words();if(visible.has($('tone')))tone();for(const el of waves)if(visible.has(el))wave(el)}
   wake();
 }
@@ -774,10 +799,10 @@ $('wings').innerHTML=WINGS;choose(true);volume();pick(0);label();swap(false);sin
 const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
-});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),$('tone'),$('wings'),...waves])watch.observe(el);
+});for(const el of[$('star'),$('demo'),$('people'),$('own'),$('smooth'),$('tune'),$('words'),$('tone'),$('wings'),$('lines'),...waves])watch.observe(el);
 // Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
-calm.onchange=()=>{if(calm.matches){look(9);glance(9)}draw();wake()};
+calm.onchange=()=>{if(calm.matches)look(9);draw();wake()};
 const resized=new ResizeObserver(draw);resized.observe(document.body);document.fonts.ready.then(draw);
 // The sticker lands when it comes on the screen.
 const fresh=document.querySelector('.fresh');fresh.classList.add('wait');new IntersectionObserver(([e],me)=>{if(e.isIntersecting){fresh.classList.replace('wait','in');me.disconnect()}},{threshold:.4}).observe(fresh);
