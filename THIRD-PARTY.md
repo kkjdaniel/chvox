@@ -1,6 +1,6 @@
 # What Chvox is made with
 
-Chvox's own code is under the **[GNU AGPL 3.0](LICENSE)**. The finished app also contains the parts below, each under its
+Chvox's own code is under the **[GNU AGPL 3.0](LICENSE)**. Its voice model Storyteller is not: see below. The finished app also contains the parts below, each under its
 own licence. Its complete source is this repository, plus the exact sources named in
 [`app/voice/engine/CMakeLists.txt`](app/voice/engine/CMakeLists.txt), which the build downloads.
 
@@ -29,11 +29,11 @@ The other Rust libraries are listed in [`app/Cargo.lock`](app/Cargo.lock), each 
 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, the full speech recognition, converted for sherpa-onnx | CC BY 4.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad), notices when someone speaks | MIT |
 
-And if you choose the voice model Starling:
+And if you choose the voice model Storyteller:
 
 | | Licence |
 |---|---|
-| Starling itself, made for Chvox | [GNU AGPL 3.0](LICENSE), as Chvox |
+| Storyteller itself, made for Chvox | [Its own](licenses/Storyteller.txt), all rights reserved: free to use in Chvox, also for speech that you earn money from, but **not open source** |
 | [ContentVec](https://github.com/auspicious3000/contentvec), which hears what you say for it, in the same file | [MIT](licenses/ContentVec-MIT.txt) |
 | [Vocos](https://github.com/gemelo-ai/vocos), which turns what it makes into sound, in the same file | [MIT](licenses/Vocos-MIT.txt) |
 | [Hi-Fi TTS](https://www.openslr.org/109/) by NVIDIA, from LibriVox: the recordings of one reader that its voice was learnt from, and a piece of them that plays in the app | CC BY 4.0 |

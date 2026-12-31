@@ -13,7 +13,8 @@ pub const STARLING: &str = "starling-6.gguf";
 pub enum Model {
     /// The recogniser and the voice engine.
     Standard,
-    /// Our own. It never turns what you say into text.
+    /// Our own, called Storyteller. It came out as Starling, which is still its name in the code, in the settings and
+    /// in its file. It never turns what you say into text.
     Starling,
 }
 
@@ -32,7 +33,7 @@ impl Model {
     pub fn name(self) -> &'static str {
         match self {
             Self::Standard => "Standard",
-            Self::Starling => "Starling",
+            Self::Starling => "Storyteller",
         }
     }
 

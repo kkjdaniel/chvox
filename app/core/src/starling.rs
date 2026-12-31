@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const LOADING: Step = Step {
-    title: "Loading Starling",
+    title: "Loading Storyteller",
     about: "Moving it onto your graphics card.",
     slow: "The first time can take 20 seconds or more. After that it is quick.",
     done: 0.5,
@@ -97,7 +97,7 @@ impl Converter {
                 *trouble.lock().unwrap() = Some(problem);
             }
         });
-        let ended = |_| Err("Starling stopped while loading.".into());
+        let ended = |_| Err("Storyteller stopped while loading.".into());
         started.recv().unwrap_or_else(ended).map(|()| converter)
     }
 
@@ -118,7 +118,7 @@ impl Converter {
     fn send(&self, job: Job) -> Result<(), String> {
         self.jobs.send(job).map_err(|_| {
             let trouble = self.trouble.lock().unwrap().clone();
-            format!("Starling stopped: {}", trouble.unwrap_or_default())
+            format!("Storyteller stopped: {}", trouble.unwrap_or_default())
         })
     }
 }
@@ -212,7 +212,7 @@ impl Live {
         took.sort_unstable();
         match took[2] < TOO_SLOW {
             true => Ok(()),
-            false => Err("This graphics card is too slow for Starling. \
+            false => Err("This graphics card is too slow for Storyteller. \
                           Choose Standard as the voice model in Settings."
                 .into()),
         }

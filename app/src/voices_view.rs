@@ -272,7 +272,7 @@ impl VoicesView {
                 }));
             let name = model.name();
             let about = format!(
-                "{name} has one voice for now. The standard model has more, and you can add your own to it."
+                "{name} has limited voice options. The standard model has more, and you can add your own to it."
             );
             return foot.child(small(&about)).child(change.mt(px(14.)));
         }

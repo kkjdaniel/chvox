@@ -1,7 +1,7 @@
 # The voice engine
 
 One library, `audiocpp.dll`, `libaudiocpp.dylib` or `libaudiocpp.so`, that goes inside the app. It is
-[audio.cpp](https://github.com/0xShug0/audio.cpp) (Apache 2.0) with only VoXtream3, our own model Starling, and
+[audio.cpp](https://github.com/0xShug0/audio.cpp) (Apache 2.0) with only VoXtream3, our own model Storyteller, and
 eSpeak NG 1.52.0 (GPL 3.0 or later) built in. It runs on Vulkan, or on Metal on a Mac.
 
 ```
@@ -38,10 +38,11 @@ Our changes are marked `CHVOX`:
 - `audiocpp.h` and `audiocpp.cpp`: `audiocpp_starling_load`, `_voice`, `_convert` and `_free`.
 - `espeak_static.cmake`: builds eSpeak NG with the same C runtime as the rest, and fit for a shared library.
 
-`starling.h` and `starling.cpp` are ours, and are copied in beside them. They are the three networks of Starling: the
-encoder ContentVec turns sound into features, our transformer turns those and the pitch into a mel spectrogram, and the
-vocoder Vocos turns that into sound. audio.cpp has code for the first and the last already. All three are in one file,
-which the app downloads. The rest, such as following your pitch and joining the pieces, is in `core/src/starling.rs`.
+`starling.h` and `starling.cpp` are ours, and are copied in beside them. They are the three networks of Storyteller,
+which is still called Starling in the code: the encoder ContentVec turns sound into features, our transformer turns
+those and the pitch into a mel spectrogram, and the vocoder Vocos turns that into sound. audio.cpp has code for the
+first and the last already. All three are in one file, which the app downloads. The rest, such as following
+your pitch and joining the pieces, is in `core/src/starling.rs`.
 
 The eSpeak NG version must match the pronunciation data inside the voice model.
 
