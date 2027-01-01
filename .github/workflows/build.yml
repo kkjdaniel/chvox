@@ -110,6 +110,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: app
+          cache-targets: false # the cache empties the folder of sherpa-onnx's library, which then counts as downloaded
 
       - name: Find the shader compiler and the linker
         if: runner.os == 'Windows'
