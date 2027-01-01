@@ -24,11 +24,39 @@ fn samples(time: Duration) -> usize {
     (time.as_secs_f64() * RATE as f64) as usize
 }
 
-struct Block {
+pub(crate) struct Block {
     track: usize,
     at: Instant,
-    rate: usize,
-    sound: Vec<f32>,
+    pub rate: usize,
+    pub sound: Vec<f32>,
+}
+
+/// Brings sound to one rate, even if it comes at another from one moment to the next.
+pub(crate) struct Evened {
+    to: usize,
+    resampler: Option<(usize, LinearResampler)>,
+}
+
+impl Evened {
+    pub fn to(rate: usize) -> Self {
+        Self {
+            to: rate,
+            resampler: None,
+        }
+    }
+
+    pub fn even(&mut self, rate: usize, sound: Vec<f32>) -> Vec<f32> {
+        if rate == self.to {
+            self.resampler = None;
+            return sound;
+        }
+        if self.resampler.as_ref().map(|(rate, _)| *rate) != Some(rate) {
+            let resampler = LinearResampler::create(rate as i32, self.to as i32);
+            self.resampler = resampler.map(|resampler| (rate, resampler));
+        }
+        let resampler = self.resampler.as_ref();
+        resampler.map_or(vec![], |(_, r)| r.resample(&sound, false))
+    }
 }
 
 #[derive(Default)]
@@ -55,12 +83,12 @@ impl Tap {
         }
     }
 
-    fn open(&self, track: usize, to: Sender<Block>) {
+    pub(crate) fn open(&self, track: usize, to: Sender<Block>) {
         *self.to.lock().unwrap() = Some((track, to));
         self.open.store(true, Relaxed);
     }
 
-    fn close(&self) {
+    pub(crate) fn close(&self) {
         self.open.store(false, Relaxed);
         *self.to.lock().unwrap() = None;
     }
@@ -273,7 +301,7 @@ struct Track {
     length: usize,
     heard: Duration,
     waiting: Vec<u8>,
-    resampler: Option<(usize, LinearResampler)>,
+    evened: Evened,
 }
 
 impl Track {
@@ -285,7 +313,7 @@ impl Track {
             length: 0,
             heard: Duration::ZERO,
             waiting: vec![],
-            resampler: None,
+            evened: Evened::to(RATE),
         })
     }
 
@@ -294,7 +322,7 @@ impl Track {
     fn add(&mut self, block: Block, place: Duration) -> io::Result<()> {
         let was_away = place.saturating_sub(self.heard) > SLACK;
         self.heard = place;
-        let sound = self.at_our_rate(block);
+        let sound = self.evened.even(block.rate, block.sound);
         let (due, end, slack) = (samples(place), self.length + sound.len(), samples(SLACK));
         let quiet = loudest(&sound) < QUIET;
         if self.length == 0 || due > end + slack && (was_away || quiet) {
@@ -306,19 +334,6 @@ impl Track {
         self.waiting.extend(wav::samples(&sound));
         self.length += sound.len();
         Ok(())
-    }
-
-    fn at_our_rate(&mut self, block: Block) -> Vec<f32> {
-        if block.rate == RATE {
-            self.resampler = None;
-            return block.sound;
-        }
-        if self.resampler.as_ref().map(|(rate, _)| *rate) != Some(block.rate) {
-            let resampler = LinearResampler::create(block.rate as i32, RATE as i32);
-            self.resampler = resampler.map(|resampler| (block.rate, resampler));
-        }
-        let resampler = self.resampler.as_ref();
-        resampler.map_or(vec![], |(_, r)| r.resample(&block.sound, false))
     }
 
     fn write(&mut self) -> io::Result<()> {

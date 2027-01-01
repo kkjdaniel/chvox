@@ -9,7 +9,7 @@ use crate::voices::Tuned;
 use crate::{logbook, vox};
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI8, AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -70,14 +70,20 @@ pub struct Live {
     pub hear: AtomicBool,
     pub talking: AtomicBool,
     pub storyteller: AtomicUsize,
+    pub storyteller_pitch: AtomicI8,
     least: AtomicU32,
     words: Mutex<Option<String>>,
     pub passes: AtomicBool,
     pub passing: AtomicBool,
     shared: AtomicBool,
+    /// Whether a voice is being recorded. Nobody hears anything until that ends, not even while paused.
+    pub taking: AtomicBool,
+    /// Whether you have talked since that began.
+    pub begun: AtomicBool,
     voice: Arc<Player>,
     headset: Arc<Player>,
     original: Arc<Tap>,
+    pub taken: Arc<Tap>,
     choice: Mutex<Choice>,
     reopen: AtomicBool,
     stop: AtomicBool,
@@ -148,6 +154,11 @@ impl Live {
         Recording::start(folder, self.voice.tap.clone(), own, move || live.busy())
     }
 
+    /// Whether people hear your own voice.
+    fn lets_you_through(&self, pause: &Pause) -> bool {
+        pause.on() && self.passing.load(Relaxed) && !self.taking.load(Relaxed)
+    }
+
     fn busy(&self) -> bool {
         self.talking.load(Relaxed) || unsaid(&self.voice)
     }
@@ -166,8 +177,9 @@ pub struct Setup {
     pub way: Way,
     pub models: PathBuf,
     pub voice: Tuned,
-    /// The voice of our own model, by its place in `voices::STORYTELLERS`.
-    pub storyteller: usize,
+    /// The voice of our own model, by its place in `voices::STORYTELLERS`, and how many half tones higher than usual it
+    /// speaks.
+    pub storyteller: (usize, i8),
     pub hear: bool,
     pub volume: f32,
     pub feedback: f32,
@@ -185,7 +197,8 @@ impl Session {
     pub fn start(setup: Setup, pause: Arc<Pause>, events: Sender<Event>) -> Self {
         let live = Arc::new(Live {
             hear: setup.hear.into(),
-            storyteller: setup.storyteller.into(),
+            storyteller: setup.storyteller.0.into(),
+            storyteller_pitch: setup.storyteller.1.into(),
             choice: Mutex::new(setup.devices.clone()),
             ..Default::default()
         });
@@ -328,9 +341,9 @@ fn use_devices(
     };
     live.passes.store(devices.takes_your_voice(), Relaxed);
     let (paused, state) = (pause.clone(), live.clone());
-    let direct = move || paused.on() && state.passing.load(Relaxed);
-    let original = live.original.clone();
-    let mic_opened = devices.listen(cable.clone(), direct, original, hear, lost);
+    let direct = move || state.lets_you_through(&paused);
+    let taps = [live.original.clone(), live.taken.clone()];
+    let mic_opened = devices.listen(cable.clone(), direct, taps, hear, lost);
     let _mic = mic_opened.map_err(Stop::Problem)?;
     let _ = events.send(Event::Ready);
     let names = [
@@ -401,6 +414,7 @@ fn convert(
             Err(RecvTimeoutError::Disconnected) => break End::Asked,
         };
         converter.speak_as(live.storyteller.load(Relaxed))?;
+        converter.tune(live.storyteller_pitch.load(Relaxed))?;
         let before = std::mem::replace(&mut paused, pause.on());
         if paused != before {
             if paused {
@@ -452,6 +466,7 @@ pub fn listen(
     let mut streamer = Streamer::new(engine.clone());
     let mut paused = pause.on();
     let mut since = Instant::now();
+    let mut taking = false;
     live.passing.store(false, Relaxed);
     let mut next = None;
     let end = loop {
@@ -476,6 +491,29 @@ pub fn listen(
         };
         next = mic.try_recv().ok();
 
+        streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
+        let before = std::mem::replace(&mut taking, live.taking.load(Relaxed));
+        if taking {
+            live.passing.store(false, Relaxed);
+            if !before {
+                // All that is waiting was said before the recording began.
+                next = None;
+                mic.try_iter().for_each(drop);
+                speaker.finish(&mut streamer);
+                logbook::end_entry();
+                streamer.gate.shut();
+                live.talking.store(false, Relaxed);
+                continue;
+            }
+            let talking = streamer.hears(&chunk);
+            live.talking.store(talking, Relaxed);
+            live.begun.fetch_or(talking, Relaxed);
+            continue;
+        }
+        if before {
+            engine.reset();
+        }
+
         let before = std::mem::replace(&mut paused, pause.on());
         if paused != before {
             if paused {
@@ -494,7 +532,6 @@ pub fn listen(
             continue;
         }
         live.passing.store(false, Relaxed);
-        streamer.gate.least = f32::from_bits(live.least.load(Relaxed));
         if let Some(words) = live.words.lock().unwrap().take() {
             engine.use_words(&words);
         }
@@ -620,6 +657,19 @@ mod tests {
         }
         let long_after = after(60_000.0);
         assert_eq!(evenly(Some(start), long_after), long_after);
+    }
+
+    #[test]
+    fn your_own_voice_stays_in_while_a_voice_is_recorded() {
+        let (live, pause) = (Arc::new(Live::default()), Pause::default());
+        live.passing.store(true, Relaxed);
+        assert!(!live.lets_you_through(&pause), "not paused");
+        pause.toggle();
+        assert!(live.lets_you_through(&pause));
+        let take = crate::take::Take::start(live.clone());
+        assert!(!live.lets_you_through(&pause));
+        drop(take);
+        assert!(live.lets_you_through(&pause));
     }
 
     #[test]

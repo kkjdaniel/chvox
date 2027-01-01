@@ -1,6 +1,6 @@
 use crate::clip::{LENGTH, ending_in_pause};
 use crate::engine::RATE;
-use crate::pitch::shifted;
+use crate::pitch::{shifted, sung};
 use crate::settings;
 use crate::wav::{self, HEADER, header};
 use serde_json::{Value, json};
@@ -49,7 +49,11 @@ impl Tuned {
     }
 
     pub fn sample(&self) -> Vec<f32> {
-        shifted(&read(self.voice.files[1]), self.pitch)
+        let higher = match storyteller(self.voice.id) {
+            Some(_) => sung,
+            None => shifted,
+        };
+        higher(&read(self.voice.files[1]), self.pitch)
     }
 }
 
@@ -157,7 +161,7 @@ pub fn find(id: &str) -> &'static Voice {
     all.into_iter().find(|v| v.id == id).unwrap_or(&VOICES[0])
 }
 
-/// Keeps a voice that sounds like this recording, which has to come from `clip::read`.
+/// Keeps a voice that sounds like this recording, which has to come from `clip::read` or `clip::of`.
 pub fn add(name: &str, sound: &[f32]) -> Result<&'static Voice, String> {
     let mut added = ADDED.lock().unwrap();
     let voice = save(&folder(), name, sound, &added)

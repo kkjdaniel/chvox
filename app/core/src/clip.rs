@@ -19,15 +19,21 @@ const PAUSE: usize = 8;
 
 const UNREADABLE: &str = "Chvox cannot read that file. Try a WAV, MP3, M4A or FLAC.";
 const SHORT: &str = "There is too little speech in that file. Choose one with at least 5 seconds.";
+const UNHEARD: &str = "Too little speech. Talk for at least 5 seconds.";
 
 /// The best piece of speech in a sound or video file, exactly `LENGTH` long.
 pub fn read(path: &Path) -> Result<Vec<f32>, String> {
     let path = path.to_path_buf();
     let work = std::thread::spawn(move || {
         let (sound, rate) = decode(&path)?;
-        cut(&at_our_rate(sound, rate)?)
+        cut(&at_our_rate(sound, rate)?).ok_or(SHORT.into())
     });
     work.join().unwrap_or_else(|_| Err(UNREADABLE.into()))
+}
+
+/// The same for something that was just recorded, at `RATE`.
+pub fn of(sound: &[f32]) -> Result<Vec<f32>, String> {
+    cut(sound).ok_or(UNHEARD.into())
 }
 
 fn decode(path: &Path) -> Result<(Vec<f32>, usize), String> {
@@ -85,13 +91,13 @@ fn at_our_rate(sound: Vec<f32>, rate: usize) -> Result<Vec<f32>, String> {
     Ok(resampler.resample(&sound, true))
 }
 
-fn cut(sound: &[f32]) -> Result<Vec<f32>, String> {
-    let speech = speech(sound).ok_or(SHORT)?;
+fn cut(sound: &[f32]) -> Option<Vec<f32>> {
+    let speech = speech(sound)?;
     let span = (LENGTH / FRAME).min(speech.len());
     let from = busiest(&speech, span);
     let piece = &speech[from..from + span];
     if piece.iter().filter(|talking| **talking).count() < LEAST {
-        return Err(SHORT.into());
+        return None;
     }
 
     let mut x = if sound.len() >= LENGTH {
@@ -111,7 +117,7 @@ fn cut(sound: &[f32]) -> Result<Vec<f32>, String> {
     };
     let gain = (NORMAL / loudness(&x)).min(0.95 / loudest(&x));
     x.iter_mut().for_each(|v| *v *= gain);
-    Ok(x)
+    Some(x)
 }
 
 /// The same recording, moved round so that it ends in its longest pause. The engine goes on from it as if it had
@@ -223,9 +229,9 @@ mod tests {
 
     #[test]
     fn silence_and_a_few_words_are_turned_down() {
-        assert_eq!(cut(&[]), Err(SHORT.into()));
-        assert_eq!(cut(&vec![0.0; RATE * 20]), Err(SHORT.into()));
-        assert_eq!(cut(&talk(2, 0.5)), Err(SHORT.into()));
+        assert_eq!(cut(&[]), None);
+        assert_eq!(cut(&vec![0.0; RATE * 20]), None);
+        assert_eq!(of(&talk(2, 0.5)), Err(UNHEARD.into()));
     }
 
     #[test]

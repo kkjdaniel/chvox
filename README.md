@@ -33,9 +33,9 @@ Chvox is speech to speech: you talk, and the AI says your words in your new voic
 - Free to use, with no subscription, no paid upgrades and no account
 - Works in Discord, games, streaming software and any other app that lets you choose a microphone
 - New, in beta: Storyteller, our own AI voice model. It follows how you say things, a split second behind you. Its voice options are limited so far, and you choose it in Settings
-- Custom voices: add your own from a clear recording of at least 5 seconds, which stays on your computer
+- Custom voices: clone one from a clear recording of at least 5 seconds, made in Chvox or elsewhere, which stays on your computer. Only add a voice that you have permission to use
 - American, English, Indian, Irish, New Zealand and Scottish accents, which you can switch between at any time
-- Make any standard voice, or one of your own, higher or lower
+- Make any voice higher or lower, with either voice model
 - Press pause and people hear your normal voice
 - Record your new voice, and your original one beside it if you like, to a folder you choose
 - Adjustable microphone sensitivity, to keep out people talking in the background

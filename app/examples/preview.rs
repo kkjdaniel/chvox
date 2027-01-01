@@ -1,10 +1,10 @@
 //! cargo run --example preview -- SCREEN, one of: welcome downloading loading cable elsewhere
 //! stopped running paused quiet problem update updating settings voices playing trouble switching
-//! interrupted changing unplugged recording saved storyteller fetching
+//! interrupted changing unplugged recording saved storyteller fetching recorder
 use chvox::audio::{Lists, Picked};
 use chvox::models::{FULL, LIGHT, Model, Way};
 use chvox::session::{Event, Live, Step};
-use chvox::ui::{App, Download, Ended, Stage, Update, application, open, open_part};
+use chvox::ui::{App, Download, Ended, Part, Stage, Update, application, open, open_part};
 use chvox::update::Release;
 use chvox::voices::VOICES;
 use std::sync::Arc;
@@ -21,6 +21,8 @@ fn talk(live: &Live, quiet: bool) {
     };
     for i in 0..=u32::MAX {
         live.push(loud(i as f32), loud(i as f32 - 33.0) * 1.3);
+        live.taken.pass(16_000, [loud(i as f32); 512].into_iter());
+        live.begun.store(true, Relaxed);
         if i > 100 {
             std::thread::sleep(Duration::from_millis(32));
         }
@@ -154,9 +156,10 @@ fn main() {
         let build = move |cx: &mut gpui::Context<App>| pretend(&shown, cx);
         match screen.as_str() {
             "settings" | "switching" | "interrupted" | "storyteller" | "fetching" => {
-                open_part(cx, false, build)
+                open_part(cx, Part::Settings, build)
             }
-            "voices" | "playing" | "changing" => open_part(cx, true, build),
+            "voices" | "playing" | "changing" => open_part(cx, Part::Voices, build),
+            "recorder" => open_part(cx, Part::Recorder, build),
             _ => open(cx, build),
         }
     });

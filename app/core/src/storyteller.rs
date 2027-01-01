@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::ffi::{CString, c_char, c_float, c_int, c_void};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI8, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -52,6 +52,7 @@ type Play = Box<dyn FnMut(&[f32]) + Send>;
 enum Job {
     Hear(f32, Vec<f32>),
     SpeakAs(usize),
+    Tune(i8),
     Reset,
 }
 
@@ -59,15 +60,16 @@ enum Job {
 pub struct Converter {
     jobs: Sender<Job>,
     voice: AtomicUsize,
+    pitch: AtomicI8,
     play: Arc<Mutex<Option<Play>>>,
     trouble: Arc<Mutex<Option<String>>>,
 }
 
 impl Converter {
-    /// `voice` is its place in `voices::STORYTELLERS`.
+    /// `voice` is its place in `voices::STORYTELLERS`, and `pitch` how many half tones higher than usual it speaks.
     pub fn start(
         models: &Path,
-        voice: usize,
+        (voice, pitch): (usize, i8),
         tell: impl Fn(Step) + Send + 'static,
     ) -> Result<Self, String> {
         let models = models.to_path_buf();
@@ -76,6 +78,7 @@ impl Converter {
         let converter = Self {
             jobs,
             voice: voice.into(),
+            pitch: pitch.into(),
             play: Arc::default(),
             trouble: Arc::default(),
         };
@@ -86,6 +89,7 @@ impl Converter {
                 Ok(live) => live,
                 Err(problem) => return drop(ready.send(Err(problem))),
             };
+            live.pitch = pitch;
             let _ = ready.send(Ok(()));
             if let Err(problem) = run(&mut live, &work, &play) {
                 *trouble.lock().unwrap() = Some(problem);
@@ -111,6 +115,13 @@ impl Converter {
         }
     }
 
+    pub fn tune(&self, pitch: i8) -> Result<(), String> {
+        match self.pitch.swap(pitch, Relaxed) == pitch {
+            true => Ok(()),
+            false => self.send(Job::Tune(pitch)),
+        }
+    }
+
     pub fn reset(&self) -> Result<(), String> {
         self.send(Job::Reset)
     }
@@ -133,6 +144,7 @@ fn run(live: &mut Live, work: &Receiver<Job>, play: &Mutex<Option<Play>>) -> Res
                     new += 1;
                 }
                 Job::SpeakAs(voice) => live.speak_as(voice)?,
+                Job::Tune(pitch) => live.pitch = pitch,
                 Job::Reset => {
                     live.reset();
                     new = 0;
@@ -153,6 +165,8 @@ fn run(live: &mut Live, work: &Receiver<Job>, play: &Mutex<Option<Play>>) -> Res
 pub struct Live {
     models: PathBuf,
     model: Model,
+    /// How many half tones higher than usual the voice speaks, or lower if below 0.
+    pub pitch: i8,
     detector: VoiceActivityDetector,
     melody: Melody,
     heard: Vec<f32>,
@@ -186,6 +200,7 @@ impl Live {
         let mut live = Self {
             models: models.into(),
             model: Model::load(&models.join(STORYTELLER), tell)?,
+            pitch: 0,
             detector,
             melody: Melody::new(FRAMES),
             heard: vec![0.0; HEARD],
@@ -341,9 +356,10 @@ impl Live {
             false => 1.0,
         };
         let usual = median(&mut known);
+        let wanted = self.model.usual + f32::from(self.pitch) / 12.0;
         for pitch in pitch.iter_mut().filter(|p| **p > 0.0) {
             let moved = ((pitch.log2() - usual) * livelier).clamp(-0.8, 0.8);
-            *pitch = (moved + self.model.usual).exp2();
+            *pitch = (moved + wanted).exp2();
         }
         pitch
     }

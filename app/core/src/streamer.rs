@@ -66,6 +66,11 @@ impl Gate {
         };
         seconds(self.faint) <= FADE
     }
+
+    /// Keeps out everything until the next loud sound.
+    pub fn shut(&mut self) {
+        self.faint = usize::MAX;
+    }
 }
 
 /// How loud sound has to be at this sensitivity, from 0 to 1. At 1 anything goes. Just below that only the
@@ -157,6 +162,12 @@ impl Streamer {
             return None;
         }
         self.next_piece(ended)
+    }
+
+    /// Whether you are talking, without taking in what you say.
+    pub fn hears(&mut self, chunk: &[f32]) -> bool {
+        let talking = self.engine.talking(chunk);
+        self.gate.open(chunk) && talking
     }
 
     pub fn flush(&mut self) -> Option<Piece> {
@@ -429,6 +440,12 @@ mod tests {
         assert!(gate.open(&loud));
         let after = [(); 5].map(|()| gate.open(&faint));
         assert_eq!(after, [true, true, true, false, false]);
+        assert!(gate.open(&loud));
+        gate.shut();
+        assert!(!gate.open(&faint) && gate.open(&loud));
+        gate.shut();
+        gate.least = 0.0;
+        assert!(gate.open(&faint), "nothing is too quiet");
     }
 
     #[test]

@@ -430,13 +430,13 @@ impl Devices {
     }
 
     /// Hands over the microphone as chunks of the size and rate the speech detector wants, as they come.
-    /// While `direct` says so, it also goes straight to `output`, which has to be open already. `tap` gets it
+    /// While `direct` says so, it also goes straight to `output`, which has to be open already. `taps` get it
     /// just as the microphone gives it.
     pub fn listen(
         &self,
         output: Arc<Player>,
         direct: impl Fn() -> bool + Send + 'static,
-        tap: Arc<Tap>,
+        taps: [Arc<Tap>; 2],
         hear: impl FnMut(Vec<f32>) + Send + 'static,
         lost: Sender<String>,
     ) -> Result<Stream, String> {
@@ -448,9 +448,9 @@ impl Devices {
         let config = supported.config();
         let shortcut = Shortcut::new(output, config.sample_rate as usize, direct);
         let stream = match supported.sample_format() {
-            SampleFormat::F32 => record::<f32>(&self.mic, config, shortcut, tap, hear, lost),
-            SampleFormat::I16 => record::<i16>(&self.mic, config, shortcut, tap, hear, lost),
-            SampleFormat::I32 => record::<i32>(&self.mic, config, shortcut, tap, hear, lost),
+            SampleFormat::F32 => record::<f32>(&self.mic, config, shortcut, taps, hear, lost),
+            SampleFormat::I16 => record::<i16>(&self.mic, config, shortcut, taps, hear, lost),
+            SampleFormat::I32 => record::<i32>(&self.mic, config, shortcut, taps, hear, lost),
             other => {
                 return Err(format!(
                     "{} uses an unsupported format ({other}).",
@@ -522,7 +522,7 @@ fn record<T>(
     device: &Device,
     config: StreamConfig,
     mut shortcut: Shortcut<impl Fn() -> bool + Send + 'static>,
-    tap: Arc<Tap>,
+    taps: [Arc<Tap>; 2],
     mut hear: impl FnMut(Vec<f32>) + Send + 'static,
     lost: Sender<String>,
 ) -> Result<Stream, cpal::Error>
@@ -535,7 +535,9 @@ where
     let slice = move |data: &[T], _: &_| {
         let sound = mixer.mix(data.iter().map(|v| f32::from_sample_(*v)));
         shortcut.pass(&sound);
-        tap.pass(config.sample_rate as usize, sound.iter().copied());
+        for tap in &taps {
+            tap.pass(config.sample_rate as usize, sound.iter().copied());
+        }
         slicer.add(&sound, &mut hear);
     };
     let stream = device.build_input_stream(config, slice, report(lost), None)?;

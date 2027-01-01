@@ -166,7 +166,7 @@ jobs:
         run: |
           target/release/examples/bench download "$HOME/.local/share/Chvox/models"
           target/release/examples/samples "$RUNNER_TEMP/said" slow
-          target/release/examples/convert "$RUNNER_TEMP/converted" 0 ../test/clips/input.wav
+          target/release/examples/convert "$RUNNER_TEMP/converted" 0 0 ../test/clips/input.wav
 
   release:
     name: Release

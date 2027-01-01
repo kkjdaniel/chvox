@@ -11,6 +11,7 @@ use crate::settings::Settings;
 use crate::settings_view::{self, SettingsView};
 use crate::strip::{Colours, Picture, passing, strip};
 use crate::system::{self, NO_CABLE};
+use crate::take::Take;
 use crate::theme::{
     BACK, DARK, DISPLAY, HOVER, PANEL, RED, SOFT, TEXT, WARN, WHITE, load_fonts, rgb,
 };
@@ -28,6 +29,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, px,
 };
 use std::path::PathBuf;
+use std::rc::Weak;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
@@ -99,6 +101,8 @@ pub struct App {
     news: Option<Receiver<Event>>,
     problem: Option<(String, Instant)>,
     pub recording: Option<Recording>,
+    /// A new voice that waits for its name.
+    pub naming: Weak<Vec<f32>>,
     recorded: u64,
     pub ended: Option<Ended>,
     began: Instant,
@@ -210,6 +214,7 @@ impl App {
             news: None,
             problem: None,
             recording: None,
+            naming: Weak::new(),
             recorded: 0,
             ended: None,
             began: Instant::now(),
@@ -247,7 +252,10 @@ impl App {
             way: self.settings.way(),
             models: self.models.clone(),
             voice: self.settings.tuned(self.settings.voice),
-            storyteller: voices::storyteller(self.settings.storyteller.id).unwrap_or(0),
+            storyteller: (
+                voices::storyteller(self.settings.storyteller.id).unwrap_or(0),
+                self.settings.pitch(self.settings.storyteller),
+            ),
             hear: self.settings.hear,
             volume: self.settings.volume,
             feedback: self.settings.feedback,
@@ -351,7 +359,7 @@ impl App {
             return false;
         };
         if way.files().ready(&self.models) {
-            if self.speaking() || self.recording.is_some() {
+            if self.speaking() || self.recording.is_some() || self.adds_a_voice() {
                 return false;
             }
             self.change_to(way);
@@ -670,7 +678,7 @@ impl App {
     }
 
     pub fn set_pitch(&mut self, pitch: i8, cx: &mut Context<Self>) {
-        self.settings.set_pitch(self.settings.voice, pitch);
+        self.settings.set_pitch(self.settings.heard(), pitch);
         cx.notify();
     }
 
@@ -680,6 +688,8 @@ impl App {
             self.save();
             if let Some(live) = &self.live {
                 live.storyteller.store(place, Relaxed);
+                live.storyteller_pitch
+                    .store(self.settings.pitch(voice), Relaxed);
             }
             cx.notify();
             return;
@@ -691,6 +701,23 @@ impl App {
         }
         self.follow_voice();
         cx.notify();
+    }
+
+    /// Starts recording you, to make a voice from. Until the recording is dropped, nobody hears you.
+    /// Whether a voice is being recorded or named. Another voice model would put an end to that.
+    pub fn adds_a_voice(&self) -> bool {
+        let taking = |live: &Arc<Live>| live.taking.load(Relaxed);
+        self.naming.strong_count() > 0 || self.live.as_ref().is_some_and(taking)
+    }
+
+    pub fn take(&mut self) -> Result<Take, String> {
+        let running = matches!(self.stage, Stage::Running);
+        let live = self.live.clone().filter(|_| running);
+        let live = live.ok_or("Chvox is not listening, so it cannot record you.")?;
+        if self.playing.take().is_some() {
+            live.hush();
+        }
+        Ok(Take::start(live))
     }
 
     pub fn add_voice(
@@ -1358,17 +1385,28 @@ pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + '
     cx.activate(true);
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Part {
+    Settings,
+    Voices,
+    Recorder,
+}
+
 pub fn open_part(
     cx: &mut gpui::App,
-    voices: bool,
+    part: Part,
     build: impl FnOnce(&mut Context<App>) -> App + 'static,
 ) {
     load_fonts(cx);
     let app = cx.new(build);
     let model = app.read(cx).settings.model;
-    if voices {
-        open_window(cx, "Voices", voices_view::size(model), |_, cx| {
-            VoicesView::new(app, cx)
+    if part != Part::Settings {
+        open_window(cx, "Voices", voices_view::size(model), move |window, cx| {
+            let mut view = VoicesView::new(app, cx);
+            if part == Part::Recorder {
+                view.record(window, cx);
+            }
+            view
         })
         .detach();
     } else {

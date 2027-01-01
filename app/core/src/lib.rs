@@ -15,6 +15,7 @@ pub mod settings;
 pub mod storyteller;
 pub mod streamer;
 pub mod system;
+pub mod take;
 pub mod update;
 pub mod voices;
 pub mod vox;

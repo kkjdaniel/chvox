@@ -306,6 +306,7 @@ impl SettingsView {
                 format!("Downloading, {percent}%. {}", used_until("then"))
             }
             _ if wanted.is_some() && app.recording.is_some() => used_until("your recording ends"),
+            _ if wanted.is_some() && app.adds_a_voice() => used_until("you have added your voice"),
             _ => format!("{}.", about(wanted.unwrap_or(used))),
         })
     }

@@ -571,7 +571,7 @@ fn session() {
             recogniser: &models::FULL,
         },
         voice: (&VOICES[0]).into(),
-        storyteller: 0,
+        storyteller: (0, 0),
         hear: false,
         volume: 1.0,
         feedback: 1.0,
