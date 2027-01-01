@@ -49,7 +49,6 @@
 <main id="main">
 <div class="band guide sun">
   <h1>Set up Chvox</h1>
-  <!-- Chvox, dressed for the job. -->
   <svg id="fixer" viewBox="-6 -62 298 264" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
     <path d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z" fill="#ff8f6b"/>
     <g class="hat" fill="#fff"><path d="M22 36C22-14 54-40 100-40s78 26 78 76z"/><path d="M82 34v-76q0-8 8-8h20q8 0 8 8v76z"/><path d="M9 26q91 14 182 0a10 10 0 0 1 2 21q-93 14-186 0a10 10 0 0 1 2-21z"/></g>
@@ -138,12 +137,10 @@
 <script src="../shared.js"></script>
 <script>{
 const buttons=document.querySelectorAll('#pickos button');
-// He gives the spanner a turn whenever another computer is picked.
 const fixer=$('fixer'),turn=()=>{fixer.classList.remove('busy');fixer.getBoundingClientRect();fixer.classList.add('busy')};
 function steps(os){document.body.dataset.os=os;buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os))}
 buttons.forEach(b=>{b.insertAdjacentHTML('afterbegin',icon(b.dataset.os,20));b.onclick=()=>{steps(b.dataset.os);turn()}});
 steps('windows');detect().then(device=>{if(device==='mac'||device==='linux')steps(device)});
-// His eyes follow the cursor. When it is on him his hat lifts, and if it stays there he tilts it and smiles.
 const gaze=EYES.map(()=>[0,0]);
 let last=0,frame=0,seen=false,clock=0,near=0,fond=0,stare=0,rest=[0,0],giggle=0;
 function look(gone){

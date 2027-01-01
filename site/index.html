@@ -292,16 +292,13 @@ if(RELEASE.version){
 }
 
 const FACE=`<svg class="face" viewBox="0 6 200 200" aria-hidden="true"><g stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path class="skin" d="M56 16h88a46 46 0 0 1 46 46v52a46 46 0 0 1-46 46H98l-42 32 5-32h-5a46 46 0 0 1-46-46V62a46 46 0 0 1 46-46z"/><path class="shut" d="M61 78q11 9 22 0M117 78q11 9 22 0" fill="none"/><path class="mouth" fill="#1c1a17"/></g><g class="eye" fill="#1c1a17">${EYES.map(x=>`<g transform="translate(${x} 78)"><ellipse rx="9" ry="11"/><circle cx="3" cy="-4" r="3" fill="#fff"/></g>`).join('')}</g></svg>`;
-// Only the big face at the top can blush, be poked or be made dizzy.
 const MOODS=`<g class="blush" fill="#e8452c"><ellipse cx="44" cy="100" rx="12" ry="8"/><ellipse cx="156" cy="100" rx="12" ry="8"/></g><g fill="none" stroke="#1c1a17" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path class="smile" d="M60 82q12-16 24 0M116 82q12-16 24 0"/></g><g class="daze" fill="none" stroke="#1c1a17" stroke-linecap="round" stroke-linejoin="round">${EYES.map(()=>'<path class="swirl" stroke-width="4.5" d="M0 0a4 4 0 0 1 8 0a8 8 0 0 1-16 0a12 12 0 0 1 24 0"/>').join('')}<path stroke-width="8" d="M79 115q7-9 14 0t14 0 14 0"/>${'<path class="orbit" fill="#fff" stroke-width="3.5" d="M0-10l3 6.6 7 .8-5.2 4.8 1.4 7L0 5.8l-6.2 3.4 1.4-7L-10-2.6l7-.8z"/>'.repeat(3)}</g>`;
 const HEART='M0 11C-19-2-12-13-6-13q4 0 6 5 2-5 6-5C12-13 19-2 0 11z';
 
-// A second copy follows the first, so that the row never runs out.
 if(!calm.matches){const row=document.querySelector('.stream ul'),next=row.cloneNode(true);next.setAttribute('aria-hidden','true');row.after(next)}
 const RATE=25,phone=matchMedia('(max-width:640px)');
 const tall=v=>Math.pow(Math.min(1,Math.max(0,(20*Math.log10(Math.max(v,1e-6))+46)/46)),1.3);
 const at=(list,i)=>(list[i]||0)/1000;
-// How tall the sound is at this place, which is mostly between two levels.
 const flow=(list,i,loud=1)=>{const k=Math.floor(i);return mix(tall(at(list,k)*loud),tall(at(list,k+1)*loud),i-k)};
 function fit(canvas){
   const dpr=devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight,c=canvas.getContext('2d');
@@ -315,7 +312,6 @@ const BADGE=58,BADGE_ICON=`<i aria-hidden="true">${icon('pause',20,'stop')}${ico
 function strip(){
   const canvasOf=$('strip'),[c,w,h]=fit(canvasOf),ink=getComputedStyle(canvasOf).color,mid=h/2,centre=w/2,room=h-52,mic=CLIPS.chat[0],voice=VOICES[who].levels;
   const loud=$('vol').value/100,pos=time*RATE-1;
-  // The bars stay where they are and only the sound moves through them, so that silence is still.
   for(let i=0;i<(centre-BADGE)/8;i++){
     const away=BADGE+4+i*8,x=centre-away-5,s=Math.sqrt(Math.min(1,i*8/50)),size=(.35+.65*s)*room;
     bar(c,x,mid,5,Math.max(5,flow(mic,pos-x/8)*size),ink,(paused?.2:.4)*s);
@@ -327,15 +323,12 @@ function strip(){
 }
 let rest=[0,0],was=null,from=null,end=null,passed=false,idle=0,turns=0,stare=0,near=0,curious=0,fond=0,dazed=0,woozy=0,giggle=0;
 const gaze=EYES.map(()=>[0,0]);
-// Where the cursor is, in the units that this face is drawn in.
 const cursor=el=>{const box=el.getBoundingClientRect(),unit=200/box.height;return mouse&&!calm.matches?[100+(mouse[0]-box.left-box.width/2)*unit,6+(mouse[1]-box.top)*unit]:null};
-// If the cursor stays on him, he blinks, tilts his head and smiles.
 function look(gone){
   const star=$('star'),face=star.firstElementChild,ease=1-Math.exp(-gone*12),to=cursor(star);
   const on=to&&to[0]>10&&to[0]<190&&to[1]>16&&to[1]<160;
   if(on&&Math.hypot(to[0]-rest[0],to[1]-rest[1])<12)stare+=gone;else{stare=Math.min(0,stare+gone);rest=to||rest}
   const glad=star.classList.contains('glad'),close=to&&to[0]>-60&&to[0]<260&&to[1]>-50&&to[1]<230,apart=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  // Going back and forth near him makes him dizzy, if it is quick and goes on for a while. Each wide change of direction counts, and wears off.
   idle=to&&was&&apart(to,was)>.5?0:idle+gone;was=to;turns*=Math.exp(-gone*(idle>.4?1:.3));
   if(!to||!from){from=end=to;passed=false}
   else{
@@ -364,7 +357,6 @@ $('star').onclick=e=>{
   if(calm.matches)return;
   face.animate({scale:['1','1.12 .84','.94 1.08','1.03 .98','1']},{duration:650,easing:'ease-out'});
   for(const side of[-1,0,1]){
-    // However large the heart is, its line is half as thick as his outline.
     const x=100+side*52+Math.random()*20-10,lean=side*14,size=.92+Math.random()*.46;
     face.insertAdjacentHTML('beforeend',`<path class="heart" d="${HEART}" fill="#ff8f6b" stroke="#1c1a17" stroke-width="${4/size}" stroke-linejoin="round"/>`);
     const heart=face.lastElementChild;
@@ -381,7 +373,7 @@ function cards(gone=0){
     const now=lit[k]=calm.matches?on:mix(lit[k]||0,on,Math.min(1,gone*12));
     for(let i=0;i<n;i++){
       const x=left+i*11;
-      if(phone.matches&&Math.abs(x+3.5-w/2)<32)continue; // the play button sits here
+      if(phone.matches&&Math.abs(x+3.5-w/2)<32)continue;
       const a=from+Math.floor(i/n*(to-from)),b=Math.max(a+1,from+Math.floor((i+1)/n*(to-from)));
       const rest=calm.matches?1:.8+.2*Math.sin(clock*2.4-i*.45-k*1.3),said=calm.matches?1:mix(.45,1,spring(time-a/RATE));
       const full=Math.min(1,Math.max(...all.slice(a,b))/300)*h;
@@ -404,7 +396,6 @@ function wave(el){
     }
   });
 }
-// A recording becomes a voice: it comes in, it gets a name, and the new voice wakes up and talks.
 const OWN=[['Space captain',3,'0:08'],['Narrator',1,'0:12'],['Old wizard',4,'0:06']].map(([name,k,long])=>{const back=[...VOICES[k].levels].reverse();return[name,VOICES[k].colour,long,back.slice(back.findIndex(v=>v>12))]}),TURN=8,NAMED=2;
 function own(){
   const el=$('own'),age=calm.matches?TURN-1:clock-(el.begun??clock),turn=Math.floor(age/TURN),t=age%TURN;
@@ -419,12 +410,10 @@ function own(){
     bar(c,i*(w-7)/(n-1),h/2,7,Math.min(h,Math.max(7,Math.min(1,Math.max(0,...all.slice(i*4,i*4+4))/300)*h*up)),'#1c1a17',mix(.2,1,Math.min(1,up)));
   }
 }
-// Storyteller, saying the same as the original.
 const SPOKEN=[0,0,0,0,0,103,168,83,115,108,212,154,89,117,78,11,10,9,126,174,156,85,169,189,148,177,131,129,96,92,16,90,209,111,145,93,111,109,43,23,69,70,65,51,37,37,55,74,84,99,114,107,12,15,15,113,174,136,132,139,23,99,119,113,50,32,50,93,101,96,92,87,28,43,86,20,18,93,221,159,25,65,138,55,5,17,40,61,51,37,41,38,90,70,58,26,20,18,19,51,43,47,86,137,164,151,149,149,117,93,82,63,69,104,150,153,129,61,53,69,54,33,17,125,7,17,21,22,18,15,8,2,3,74,98,97,54,69,66,107,170,210,123,61,120,104,73,57,69,90,63,48,95,38,20,21,144,222,180,103,88,112,59,129,147,158,164,164,123,70,41,42,27,12,126,28,3,85,164,125,67,44,62,176,164,125,39,120,85,73,191,47,5,50,57,10,1,30,83,123,99,79,68,79,112,131,134,17,3,2,109,199,75,24,38,0,0,0,0,0,0,0],
   SONG=[0,0,0,0,0,130,177,95,155,100,119,111,131,176,144,31,6,26,171,190,192,68,102,134,120,103,150,165,132,124,30,66,135,72,81,129,182,137,98,7,28,49,127,119,118,147,123,142,147,137,146,99,18,33,74,171,182,199,200,173,29,139,162,132,61,18,67,118,130,131,133,92,18,39,96,18,19,39,28,32,12,8,101,76,6,10,20,67,66,42,69,40,29,115,81,18,12,12,12,13,11,41,103,133,176,116,102,152,148,93,92,106,94,137,139,155,143,71,54,60,57,44,11,9,1,4,6,7,9,7,5,1,5,74,117,129,59,53,64,109,123,84,58,37,140,146,142,118,102,106,65,50,102,30,12,12,133,173,140,118,92,81,33,16,86,111,112,104,96,94,74,39,26,9,18,45,7,100,180,129,73,19,67,153,158,108,55,129,118,111,133,58,7,68,79,10,2,34,84,127,130,139,67,91,135,118,79,23,3,4,32,42,25,11,12,1,0,0,0,0,0,0];
 let singing=false;
 const song=new Audio('audio/storyteller.wav'),before=new Audio('audio/storyteller-original.wav'),soft=p=>{p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)};
-// The face of Chvox as a bard, with the sound of the story on both sides of him.
 const SIDES=[112,92,68,44],BARD=`<svg viewBox="-126 -88 452 292"><g fill="#1c1a17">${'<rect width="16" rx="8"/>'.repeat(SIDES.length*2)}</g><g class="body">${FACE.replace('viewBox','y="6" width="200" height="200" viewBox')}<g class="cap" stroke="#1c1a17" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><g class="plume"><path d="M146-6C142-46 176-82 234-80 240-42 214-2 164 6z" fill="#fff"/><path d="M156-4C168-28 188-46 212-58" fill="none" stroke-width="5"/></g><path d="M20 38C22-6 62-38 122-34c36 2 54 30 58 66z" fill="#7fd9a4"/><path d="M-10 26C50 34 130 30 190 8c14-4 20 14 8 22C140 58 50 62-8 48c-14-4-14-22-2-22z" fill="#7fd9a4"/></g></g></svg>`,peeks=EYES.map(()=>[0,0]);
 let nod=0;
 function teller(gone=1){
@@ -435,13 +424,10 @@ function teller(gone=1){
     one.setAttribute('x',92+side*(134+i*24));one.setAttribute('height',high);one.setAttribute('y',102-high/2);
   });
   el.querySelector('.body').setAttribute('transform',`translate(0 ${rise.toFixed(2)})`);speak(el,level);
-  // The cap hops a little on the loud words, and the feather bends after it.
   el.querySelector('.cap').setAttribute('transform',`translate(0 ${(-5*nod).toFixed(2)}) rotate(${(-2*nod).toFixed(2)} 100 30)`);
   el.querySelector('.plume').setAttribute('transform',`rotate(${(still?0:3*Math.sin(clock*2.6)+9*nod).toFixed(2)} 154 0)`);
   const lid=still?1:Math.max(.1,Math.min(1,Math.abs(clock%3.9-.2)/.08));follow(face,peeks,null,1-Math.exp(-gone*12),0,[lid,lid]);
 }
-// Three ways to say something. Each bar is as tall as it is loud and as high up as the tone of the voice, and one
-// way flows into the next. The sounds are [where, how wide, how loud], and the tone goes from point to point.
 const SAID=[
   {text:'“Go, go, go!”',sounds:[[.09,.07,.75],[.25,.07,.85],[.42,.085,1]],tone:[[0,-.35],[.17,-.1],[.34,.2],[.5,.45],[.72,0],[1,0]]},
   {text:'“And then… silence.”',sounds:[[.06,.05,.6],[.2,.085,.7],[.8,.13,.45],[.94,.05,.25]],tone:[[0,.25],[.28,.1],[.5,0],[.7,-.1],[1,-.5]]},
@@ -465,7 +451,6 @@ function sing(on){
   else if(Math.abs(song.currentTime-before.currentTime)>.02)before.currentTime=song.currentTime;
   Promise.all([song.play(),before.play()]).catch(e=>{if(e.name!=='AbortError')sing(false)});last=performance.now();wake();
 }
-// Both lines from start to end. The one that is heard stands out, up to where it has got.
 let picked=1;
 function lines(gone=1){
   picked=calm.matches?+before.muted:mix(picked,+before.muted,Math.min(1,gone*14));
@@ -478,7 +463,6 @@ function lines(gone=1){
     }
   });
 }
-// Both always play and one is silent, so that the other goes on at the same word at once.
 function swap(original){song.muted=original;before.muted=!original;$('sn').setAttribute('aria-pressed',!original);$('so').setAttribute('aria-pressed',original)}
 song.onended=before.onended=()=>sing(false);song.volume=before.volume=.5;
 $('sing').onclick=$('teller').onclick=()=>sing(!singing);for(const[el,original]of[[$('sn'),false],[$('so'),true]])el.onclick=()=>{swap(original);if(!singing)sing(true);else lines(0)};
@@ -553,11 +537,9 @@ const visible=new Set,watch=new IntersectionObserver(all=>{
   for(const e of all){if(e.isIntersecting&&!visible.has(e.target))e.target.from=clock;visible[e.isIntersecting?'add':'delete'](e.target)}
   seen=visible.size>0;last=performance.now();wake();
 });for(const el of[$('star'),$('demo'),$('people'),$('own'),$('tone'),$('teller'),$('lines'),...waves])watch.observe(el);
-// Starts once most of it is on the screen, so that nobody arrives halfway through.
 new IntersectionObserver(([e])=>{const el=$('own');if(!e.isIntersecting)el.begun=null;else if(e.intersectionRatio>=.6)el.begun??=clock},{threshold:[0,.6]}).observe($('own'));
 calm.onchange=()=>{if(calm.matches)look(9);draw();wake()};
 const resized=new ResizeObserver(draw);resized.observe(document.body);document.fonts.ready.then(draw);
-// The sticker lands when it comes on the screen.
 const fresh=document.querySelector('.fresh');fresh.classList.add('wait');new IntersectionObserver(([e],me)=>{if(e.isIntersecting){fresh.classList.replace('wait','in');me.disconnect()}},{threshold:.4}).observe(fresh);
 }</script>
 </body>
