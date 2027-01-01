@@ -20,8 +20,8 @@ use crate::voices::{self, VOICES, Voice};
 use crate::voices_view::{self, VoicesView};
 use crate::vox::{self, Vox};
 use crate::widgets::{
-    DOWN, GEAR, MIC, MUTED, PAUSE, RECORD, SPEAKER, STOP, Slid, Slider, button, frame, icon, link,
-    open_window, percent, pressable, spinner, tab_key, title_button, volume_slider,
+    DOWN, GEAR, MIC, MUTED, PAUSE, RECORD, SPEAKER, STOP, Slid, Slider, button, covered, frame,
+    icon, link, open_window, percent, pressable, spinner, tab_key, title_button, volume_slider,
 };
 use gpui::{
     AnyElement, AnyWindowHandle, AppContext, Application, ClipboardItem, Context, Div, Entity,
@@ -118,7 +118,7 @@ pub struct App {
     over_disc: bool,
     clock: Clock,
     main: Option<AnyWindowHandle>,
-    in_front: bool,
+    in_view: bool,
     moving: bool,
     titled: &'static str,
     _ticker: Task<()>,
@@ -172,7 +172,7 @@ impl App {
         let ticker = cx.spawn(async move |this, cx| {
             loop {
                 let ticked = this.update(cx, |app: &mut Self, cx| {
-                    if app.look_in_front(cx) | app.tick() {
+                    if app.look_in_view(cx) | app.tick() {
                         cx.notify();
                     }
                     app.pace()
@@ -229,7 +229,7 @@ impl App {
             over_disc: false,
             clock: Clock::default(),
             main: None,
-            in_front: true,
+            in_view: true,
             moving: false,
             titled: "",
             _ticker: ticker,
@@ -445,21 +445,16 @@ impl App {
         true
     }
 
-    fn look_in_front(&mut self, cx: &mut Context<Self>) -> bool {
-        let mut windows = [self.main, self.windows[0], self.windows[1]]
-            .into_iter()
-            .flatten()
-            .peekable();
-        let in_front = windows.peek().is_none()
-            || windows.any(|window| {
-                let active = window.update(cx, |_, window, _| window.is_window_active());
-                active.unwrap_or(false)
-            });
-        std::mem::replace(&mut self.in_front, in_front) != in_front
+    fn look_in_view(&mut self, cx: &mut Context<Self>) -> bool {
+        let in_view = self.main.is_none_or(|main| {
+            main.update(cx, |_, window, _| window.is_visible() && !covered(window))
+                .unwrap_or(false)
+        });
+        std::mem::replace(&mut self.in_view, in_view) != in_view
     }
 
     fn lively(&self) -> bool {
-        if !self.in_front {
+        if !self.in_view {
             return false;
         }
         match (&self.stage, &self.live) {
@@ -495,7 +490,7 @@ impl App {
     }
 
     fn pace(&self) -> Duration {
-        Duration::from_millis(if self.in_front { 50 } else { 100 })
+        Duration::from_millis(if self.in_view { 50 } else { 100 })
     }
 
     fn tick(&mut self) -> bool {
@@ -843,10 +838,7 @@ impl App {
                 Picture::Ripple(self.began.elapsed().as_secs_f32(), self.loaded.share())
             }
             (Stage::Running, Some(live)) => {
-                let (columns, ahead) = match self.in_front {
-                    true => live.columns(),
-                    false => Default::default(),
-                };
+                let (columns, ahead) = live.columns();
                 Picture::Sound { columns, ahead }
             }
             _ => Picture::Progress(0.0),

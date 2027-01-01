@@ -242,22 +242,69 @@ pub fn fit(window: &Window, (width, height): (f32, f32), cx: &mut App) {
 fn paint_edges(_: &Window) {}
 #[cfg(windows)]
 fn paint_edges(window: &Window) {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute,
     };
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
-        return;
-    };
-    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+    let Some(window) = hwnd(window) else {
         return;
     };
     let colour = DWMWA_COLOR_NONE;
     // SAFETY: the window exists, and the pointer and size describe one u32 that outlives the call.
     unsafe {
         let value = (&raw const colour).cast();
-        DwmSetWindowAttribute(handle.hwnd.get() as _, DWMWA_BORDER_COLOR as u32, value, 4);
+        DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR as u32, value, 4);
     }
+}
+
+#[cfg(windows)]
+fn hwnd(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as _),
+        _ => None,
+    }
+}
+
+/// Whether the window in use hides all of this one, as a full-screen game does. Windows itself still counts
+/// this one as visible then.
+#[cfg(windows)]
+pub fn covered(window: &Window) -> bool {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Foundation::{HWND, RECT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetForegroundWindow, GetShellWindow, GetWindowLongPtrW, GetWindowRect,
+        GetWindowThreadProcessId, WS_EX_TOPMOST,
+    };
+    let Some(ours) = hwnd(window) else {
+        return false;
+    };
+    // SAFETY: these only read, they fail for a window that is gone, and the pointers are to a RECT that
+    // outlives the call, or null where that is allowed.
+    unsafe {
+        let place = |window: HWND| {
+            let mut place = RECT::default();
+            (GetWindowRect(window, &mut place) != 0).then_some(place)
+        };
+        let thread = |window: HWND| GetWindowThreadProcessId(window, null_mut());
+        let front = GetForegroundWindow();
+        let on_top = GetWindowLongPtrW(ours, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0;
+        // The desktop fills the screen too, but lies behind everything.
+        let desktop = || thread(front) == thread(GetShellWindow());
+        if front.is_null() || front == ours || on_top || desktop() {
+            return false;
+        }
+        let (Some(front), Some(ours)) = (place(front), place(ours)) else {
+            return false;
+        };
+        front.left <= ours.left
+            && front.top <= ours.top
+            && front.right >= ours.right
+            && front.bottom >= ours.bottom
+    }
+}
+#[cfg(not(windows))]
+pub fn covered(_: &Window) -> bool {
+    false
 }
 
 pub fn tab_key(event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
