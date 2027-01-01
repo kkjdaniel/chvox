@@ -4,7 +4,6 @@ use crate::words::{is_sound, joined, plain, sound_to_say};
 use std::sync::Arc;
 use std::time::Instant;
 
-/// The most seconds of new sound between two goes at recognising it.
 const EVERY: f64 = 0.15;
 const LONG: f64 = 4.0;
 const CONTEXT: usize = 6;
@@ -17,8 +16,6 @@ const QUIET_SECS: f64 = 0.16;
 const QUIET_LOUDNESS_RATIO: f32 = 0.2;
 const FIRST_PIECE_MIN_WORDS: usize = 2;
 const LOOK_AHEAD_WORDS: usize = 3;
-/// A number can become this many fewer words, as "five pounds and twenty pence" does. Words further back than this
-/// that look like the last ones said are from earlier on, and would all be said again.
 const MOST_WORDS_BACK: usize = 6;
 const MARKS: [char; 6] = ['.', ',', '?', '!', ';', ':'];
 
@@ -162,7 +159,6 @@ impl Streamer {
         self.next_piece(ended)
     }
 
-    /// Finish off whatever you were in the middle of saying, and start afresh.
     pub fn flush(&mut self) -> Option<Piece> {
         let was = std::mem::take(&mut self.talking);
         self.engine.reset();
@@ -180,7 +176,6 @@ impl Streamer {
         let start = Instant::now();
         let (now, starts) = self.engine.recognise(&self.audio);
         logbook::recognised(&now);
-        // Leaves a slow computer time for other things.
         self.every =
             (1.5 * start.elapsed().as_secs_f64()).clamp(self.engine.recognise_every_secs, EVERY);
         let resume = resume_point(&now, &self.said);
@@ -303,8 +298,6 @@ fn quiet(audio: &[f32]) -> bool {
     power.sqrt() < QUIET_LOUDNESS_RATIO * loudness(audio)
 }
 
-/// The recogniser changes its mind about the last words it heard as more of them comes in, so a word has to
-/// stay for a while. The last one may be half a word, so it waits for the next, or until you have gone quiet.
 fn settled(candidates: &[Candidate], speaker_quiet: bool) -> usize {
     let unchanged = unchanged_long_enough(candidates, speaker_quiet);
     without_a_word_cut_off_from_the_next(candidates, unchanged)
@@ -330,8 +323,6 @@ fn without_a_word_cut_off_from_the_next(candidates: &[Candidate], count: usize) 
     last_whole.map_or(0, |i| i + 1)
 }
 
-/// How many of the words there are now have been said. The recogniser changes its mind about earlier words, and
-/// can make two of one ("don't", "do not") or one of two, so this lines up the last words said with those.
 fn resume_point(now: &[String], said: &[String]) -> usize {
     let full = |word: &String| match plain(word).as_str() {
         "gonna" => "goingto".to_string(),
@@ -345,7 +336,6 @@ fn resume_point(now: &[String], said: &[String]) -> usize {
         close if close <= 0.4 => close,
         _ => f64::INFINITY,
     };
-    // How badly the first so many words of the tail fit those that end at each place in `now`.
     let mut rows = vec![vec![0.0; now.len() + 1]];
     for i in 1..=tail.len() {
         let mut row: Vec<f64> = vec![];
@@ -367,7 +357,6 @@ fn resume_point(now: &[String], said: &[String]) -> usize {
     }
     let misfit = |end: usize| rows[tail.len()][end] + 0.01 * end.abs_diff(expected) as f64;
     let earliest = expected.saturating_sub(MOST_WORDS_BACK).min(now.len());
-    // The earliest of equally good places.
     (earliest..=now.len()).fold(earliest, |best, end| {
         if misfit(end) < misfit(best) {
             end
@@ -377,7 +366,6 @@ fn resume_point(now: &[String], said: &[String]) -> usize {
     })
 }
 
-/// From 0 for the same letters to 1 for nothing in common.
 fn unlike(a: &str, b: &str) -> f64 {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut row: Vec<usize> = (0..=b.len()).collect();

@@ -45,7 +45,6 @@ modules::Wav2Vec2EncoderRuntime load_encoder(const Source & source, const core::
         assets::make_prefixed_tensor_source(source, "hubert"), backend, config, names);
 }
 
-// Mixes the two nearest features for each frame.
 std::vector<float> in_frames(const std::vector<float> & features, int64_t count, int64_t frames) {
     std::vector<float> out(static_cast<size_t>(frames * kFeatures));
     for (int64_t frame = 0; frame < frames; ++frame) {
@@ -60,7 +59,6 @@ std::vector<float> in_frames(const std::vector<float> & features, int64_t count,
     return out;
 }
 
-// Where the harmonics of a voice this high are in the mel spectrogram, how high it is, and whether there is a pitch.
 void describe_pitch(float pitch, float * out) {
     std::fill(out, out + kBands + 2, 0.0F);
     if (pitch <= 0) return;
@@ -74,7 +72,7 @@ void describe_pitch(float pitch, float * out) {
     out[kBands + 1] = 1;
 }
 
-}  // namespace
+}
 
 struct Storyteller::Shared {
     core::ExecutionContext execution;
@@ -171,7 +169,6 @@ struct Storyteller::Voice {
                             linear(pitch, read_pitch, read_pitch_bias));
         for (const auto & block : blocks) {
             auto * made = linear(norm(x, block.norm_attention, block.norm_attention_bias), block.make, nullptr);
-            // The query, key and value of each frame are side by side.
             const auto part = [&](int64_t which) {
                 auto * part = ggml_view_3d(ctx, made, each, heads, length, each * sizeof(float), made->nb[1],
                                            which * width * sizeof(float));
@@ -198,7 +195,6 @@ struct Storyteller::Voice {
     void fill_fixed_inputs() const {
         const int64_t length = frames + delay;
         std::vector<int32_t> order(static_cast<size_t>(length));
-        // A frame looks at itself and at those before it, but not too far back.
         std::vector<ggml_fp16_t> allowed(static_cast<size_t>(length * length), ggml_fp32_to_fp16(-INFINITY));
         for (int64_t now = 0; now < length; ++now) {
             order[now] = int32_t(now);
@@ -213,7 +209,6 @@ struct Storyteller::Voice {
     std::vector<float> spectrogram(std::vector<float> heard, const std::vector<float> & heights) {
         build(static_cast<int64_t>(heights.size()));
         const int64_t length = frames + delay;
-        // It answers a little late, so that it hears what follows a sound. The last features are repeated for that.
         for (int64_t i = 0; i < delay; ++i) {
             heard.insert(heard.end(), heard.begin() + (frames - 1) * kFeatures, heard.begin() + frames * kFeatures);
         }
@@ -251,4 +246,4 @@ std::vector<float> Storyteller::convert(const std::vector<float> & sound, const 
     return shared_->vocoder.decode(mel);
 }
 
-}  // namespace chvox
+}

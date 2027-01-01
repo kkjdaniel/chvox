@@ -10,7 +10,6 @@ use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 pub struct Remote<'a> {
     pub name: &'a str,
     pub url: &'a str,
-    /// The same file somewhere else, for when it cannot be had from `url`.
     pub spare: Option<&'a str>,
     pub size: u64,
     pub sha256: &'a str,

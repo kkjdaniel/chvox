@@ -1,4 +1,3 @@
-//! A box to type one short line in, or a list with many.
 use crate::motion::faint;
 use crate::theme::{HOVER, PANEL, SOFT, SUN, TEXT, rgb};
 use crate::widgets::Scrollbar;
@@ -12,23 +11,18 @@ use gpui::{
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// Letters that fit in one line, and in a list.
 const MOST: usize = 40;
 const MOST_IN_LIST: usize = 4000;
-/// How high a line is, and how many of a list are seen at once.
 const LINE: f32 = 20.0;
 const LIST_LINE: f32 = 24.0;
 const SEEN: f32 = 12.0;
 
-/// The text and what is selected of it, in bytes. Systems count in UTF-16 instead.
 #[derive(Default)]
 struct Line {
-    /// Whether it can have more than one line after all.
     list: bool,
     text: String,
     selected: Range<usize>,
     backwards: bool,
-    /// Not final yet, as with an accent that waits for its letter.
     marked: Option<Range<usize>>,
 }
 
@@ -60,7 +54,6 @@ impl Line {
         at + next.map_or(0, str::len)
     }
 
-    /// Puts text in place of a part, or else of what is marked or selected. Returns where it is now.
     fn put(&mut self, part: Option<Range<usize>>, new: &str) -> Range<usize> {
         let part = part.or(self.marked.take()).unwrap_or(self.selected.clone());
         let kept = self.text.chars().count() - self.text[part.clone()].chars().count();
@@ -87,7 +80,6 @@ impl Line {
         self.put(None, "");
     }
 
-    /// Where the line that this is in starts and ends.
     fn around(&self, at: usize) -> Range<usize> {
         let start = self.text[..at].rfind('\n').map_or(0, |i| i + 1);
         let end = self.text[at..]
@@ -96,7 +88,6 @@ impl Line {
         start..end
     }
 
-    /// Which line this is in, counted from 0.
     fn row(&self, at: usize) -> usize {
         self.text[..at].matches('\n').count()
     }
@@ -127,9 +118,7 @@ pub struct Field {
     hint: &'static str,
     focus: FocusHandle,
     selecting: bool,
-    /// Its lines as last drawn, and where the first letter was.
     drawn: Option<(Vec<ShapedLine>, Point<Pixels>)>,
-    /// What a list is scrolled with.
     scroll: Option<(ScrollHandle, Entity<Scrollbar>)>,
 }
 
@@ -152,7 +141,6 @@ impl Field {
         }
     }
 
-    /// Where every line is something of its own.
     pub fn list(hint: &'static str, text: &str, cx: &mut Context<Self>) -> Self {
         let mut field = Self::new(hint, cx);
         let scroll = ScrollHandle::new();
@@ -171,7 +159,6 @@ impl Field {
         &self.line.text
     }
 
-    /// Fills it in and selects all of it, ready to be typed over.
     pub fn suggest(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.line.marked = None;
         self.select_all();
@@ -223,7 +210,6 @@ impl Field {
         self.line.text.len()
     }
 
-    /// The place this many lines up or down from the cursor, or the start or end of it all past the first or last.
     fn above_or_below(&self, lines: isize) -> usize {
         let (cursor, end) = (self.line.cursor(), self.line.text.len());
         let row = self.line.row(cursor);
@@ -283,7 +269,6 @@ impl Field {
                     line.put(None, text.trim());
                 }
             }
-            // Letters come through the system, see below.
             _ => return,
         }
         cx.stop_propagation();
@@ -346,7 +331,6 @@ impl Field {
         for (i, line) in lines.iter().enumerate() {
             let place = block(i, px(0.), px(0.)).origin;
             let part = selected.start.max(starts[i])..selected.end.min(starts[i] + line.len());
-            // A chosen line without letters is shown too, as is the end of a line.
             let goes_on = selected.contains(&(starts[i] + line.len()));
             if focused && !selected.is_empty() && (goes_on || part.start < part.end) {
                 let x = |at: usize| line.x_for_index(at.saturating_sub(starts[i]));
@@ -432,7 +416,6 @@ impl Render for Field {
     }
 }
 
-/// How the system types, which is also how accents, other scripts and emoji get in.
 impl EntityInputHandler for Field {
     fn text_for_range(
         &mut self,

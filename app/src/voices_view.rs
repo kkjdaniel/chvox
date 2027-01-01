@@ -20,9 +20,7 @@ const ROW: f32 = 44.0;
 const GAP: f32 = 4.0;
 const EDGE: f32 = 12.0;
 const FOOT: f32 = 130.0;
-/// Fits Chvox's own voices and half a row, so that one cut in two shows that there are more.
 const LIST: f32 = EDGE + (VOICES.len() as f32 + 0.5) * (ROW + GAP);
-/// Fits all voices of our own model.
 const OURS: f32 = EDGE + STORYTELLERS.len() as f32 * (ROW + GAP) - GAP;
 
 pub fn size(model: Model) -> (f32, f32) {
@@ -37,10 +35,8 @@ pub struct VoicesView {
     pitch: Entity<Slider>,
     name: Entity<Field>,
     adding: Adding,
-    /// Asked to be removed, which takes a second press.
     removing: Option<&'static str>,
     problem: Option<String>,
-    /// What the window is as high as it should be for.
     fits: Model,
     scroll: ScrollHandle,
     bar: Entity<Scrollbar>,
@@ -48,7 +44,6 @@ pub struct VoicesView {
 
 enum Adding {
     No,
-    /// A file is being chosen or read.
     Choosing,
     Naming(Vec<f32>),
 }
@@ -227,7 +222,6 @@ impl VoicesView {
         }
     }
 
-    /// How high the chosen voice speaks.
     fn pitch(&self, cx: &mut Context<Self>) -> Div {
         let settings = &self.app.read(cx).settings;
         let shown = match settings.pitch(settings.voice) {
@@ -378,7 +372,6 @@ impl VoicesView {
     }
 }
 
-/// Where on the slider a pitch is, and the other way round.
 fn place_of(pitch: i8) -> f32 {
     f32::from(pitch + MOST) / f32::from(MOST * 2)
 }

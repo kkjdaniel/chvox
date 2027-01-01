@@ -18,7 +18,6 @@ pub struct Player {
     volume: AtomicU32,
     gain: AtomicU32,
     direct: Mutex<Direct>,
-    /// Where everything it plays can be recorded.
     pub tap: Arc<Tap>,
 }
 
@@ -201,7 +200,6 @@ pub struct Picked {
 const NOBODY: &str = "none";
 
 impl Picked {
-    /// An output that nobody hears, for people who only want to record.
     pub fn nobody() -> Self {
         Self {
             id: NOBODY.into(),
@@ -274,7 +272,6 @@ pub fn is_cable(name: &str) -> bool {
     system::CABLE_PARTS.iter().any(|part| name.contains(part))
 }
 
-/// Not every system says so, but then its name or id mostly does.
 fn is_loudspeaker(device: &Device) -> bool {
     let Ok(about) = device.description() else {
         return false;
@@ -296,13 +293,11 @@ fn sounds_loud(name: &str) -> bool {
 
 pub struct Devices {
     mic: Device,
-    /// None if nobody is to hear the voice.
     cable: Option<Device>,
     headset: Device,
     pub mic_name: String,
     pub cable_name: String,
     pub headset_name: String,
-    /// Picked devices that are not there, so something else is used.
     pub absent: Vec<String>,
 }
 
@@ -484,7 +479,6 @@ pub enum Playing {
     ToNobody(Sender<()>),
 }
 
-/// Takes the voice as fast as a device would, but only for whoever records it.
 fn play_to_nobody(player: Arc<Player>) -> Option<Sender<()>> {
     const PART: Duration = Duration::from_millis(10);
     let mut feed = Feed::new(player, recording::RATE)?;
@@ -497,7 +491,6 @@ fn play_to_nobody(player: Arc<Player>) -> Option<Sender<()>> {
         while wait(next) == Err(RecvTimeoutError::Timeout) {
             feed.fill(&mut part, 1);
             next += PART;
-            // The computer was asleep, or too busy. There is no use in hurrying after that.
             if next.elapsed() > PART * 10 {
                 next = Instant::now();
             }
@@ -722,7 +715,6 @@ mod tests {
         let player = Arc::new(Player::default());
         player.add(&[0.5; RATE * 5]);
         let playing = play_to_nobody(player.clone()).unwrap();
-        // A busy computer can take a while to get to each step.
         let wait_until = |what: &str, done: &dyn Fn() -> bool| {
             let start = Instant::now();
             while !done() {

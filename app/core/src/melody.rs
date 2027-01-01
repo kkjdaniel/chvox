@@ -8,30 +8,24 @@ use rustfft::{Fft, FftPlanner};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-/// Moments in one chunk of the microphone.
 pub const PER_CHUNK: usize = 3;
 
 const LOWEST: f32 = 65.0;
 const HIGHEST: f32 = 400.0;
-/// Half of the sound that is compared with itself, about three times the longest period.
 const HALF: usize = 368;
 const LONGEST: usize = MIC_RATE / LOWEST as usize;
 const SIZE: usize = 2048;
 
 const SILENT: f32 = 0.03;
 const VOICED: f32 = 0.45;
-/// These make a higher pitch, fewer jumps, and fewer switches between a pitch and none more likely.
 const OCTAVE: f32 = 0.01;
 const JUMP: f32 = 0.35 * STEP;
 const SWITCH: f32 = 0.14 * STEP;
-/// The last two are meant for a hundred moments a second.
 const STEP: f32 = 0.01 * (MIC_RATE * PER_CHUNK) as f32 / CHUNK as f32;
 
-/// What one moment could be.
 #[derive(Clone, Default)]
 struct Moment {
     peak: f32,
-    /// Pitches in octaves (log2 of hertz), and how well each fits.
     fits: Vec<(f32, f32)>,
 }
 
@@ -39,12 +33,10 @@ pub struct Melody {
     moments: VecDeque<Moment>,
     forward: Arc<dyn Fft<f32>>,
     window: Vec<f32>,
-    /// How much like itself the window is, which the sound under it is not to blame for.
     fading: Vec<f32>,
 }
 
 impl Melody {
-    /// Of so many moments, all silent so far.
     pub fn new(moments: usize) -> Self {
         let angle = |i: usize| (i + 1) as f32 / (2 * HALF + 1) as f32 * std::f32::consts::TAU;
         let mut melody = Self {
@@ -68,7 +60,6 @@ impl Melody {
             self.moments.pop_front();
             self.moments.push_back(Moment::default());
         }
-        // The last ones could not be told before, as what follows them was missing.
         for i in count.saturating_sub(new + PER_CHUNK)..count {
             let middle = (i * CHUNK + PER_CHUNK / 2) / PER_CHUNK;
             if let Some(from) = middle.checked_sub(HALF)
@@ -100,7 +91,6 @@ impl Melody {
             if here <= VOICED / 2.0 || here <= before || here < after {
                 continue;
             }
-            // The top of the curve through these three.
             let (slope, bend) = ((after - before) / 2.0, 2.0 * here - before - after);
             let pitch = MIC_RATE as f32 / (i as f32 + slope / bend);
             let fit = here + slope * slope / (2.0 * bend);
@@ -111,7 +101,6 @@ impl Melody {
         Moment { peak, fits }
     }
 
-    /// How much a sound is like itself a little later, from 1 (the same) down, for each number of samples later.
     fn alike(&self, sound: &[f32]) -> Vec<f32> {
         let mut turning = vec![Complex::default(); SIZE];
         turning.iter_mut().zip(sound).for_each(|(t, v)| t.re = *v);
@@ -119,7 +108,6 @@ impl Melody {
         for t in &mut turning {
             *t = Complex::new(t.norm_sqr(), 0.0);
         }
-        // Going back is the same as going forward here, as nothing but even waves is left.
         self.forward.process(&mut turning);
         let all = turning[0].re;
         turning[..HALF].iter().map(|t| t.re / all).collect()
@@ -130,7 +118,6 @@ impl Melody {
     pub fn pitch(&self, loudest: f32) -> Vec<f32> {
         const NONE: f32 = 0.0;
         let floor = HIGHEST.log2();
-        // For each moment, what it could be, how good the best path to there is, and where that came from.
         let mut paths: Vec<Vec<(f32, f32, usize)>> = Vec::with_capacity(self.moments.len());
         for moment in &self.moments {
             let quiet = moment.peak / loudest.max(f32::MIN_POSITIVE) / (SILENT / (1.0 + VOICED));
@@ -176,7 +163,6 @@ mod tests {
 
     const MOMENTS: usize = 96;
 
-    /// A buzz like that of a voice, with this pitch at each time in seconds.
     fn voice(pitch: impl Fn(f32) -> f32) -> Vec<f32> {
         let mut turn = 0.0;
         let sample = |i: usize| {

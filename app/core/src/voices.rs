@@ -1,8 +1,3 @@
-//! To add one, put a clear recording of someone who agreed to it in voice/files, `clip::LENGTH` long, and list
-//! it in voice/src/lib.rs and here, with a copy of it as its sample.
-//!
-//! The ones that people add themselves are in the folder `voices` beside the settings, each as a recording and
-//! a small file with its name.
 use crate::clip::{LENGTH, ending_in_pause};
 use crate::engine::RATE;
 use crate::pitch::shifted;
@@ -38,7 +33,6 @@ impl From<&'static Voice> for Tuned {
 }
 
 impl Tuned {
-    /// What tells it from any other.
     pub fn key(&self) -> (&'static str, i8) {
         (self.voice.id, self.pitch)
     }
@@ -50,7 +44,6 @@ impl Tuned {
         }
     }
 
-    /// What the engine copies the voice from.
     pub fn copies(&self) -> Vec<f32> {
         ending_in_pause(shifted(&read(self.voice.files[0]), self.pitch))
     }
@@ -144,12 +137,9 @@ pub fn storyteller(id: &str) -> Option<usize> {
     STORYTELLERS.iter().position(|voice| voice.id == id)
 }
 
-/// How the ids begin of voices that people added themselves.
 const OWN: &str = "own-";
 const COLOURS: [u32; 6] = [0xff9b7a, 0xc6e36b, 0x9fb4ff, 0xf0a6e4, 0x86dcc0, 0xe6bf8b];
 
-/// They are never given back to the system, as the rest of the app holds on to voices for good. Each is half
-/// a megabyte.
 static ADDED: LazyLock<Mutex<Vec<&'static Voice>>> = LazyLock::new(|| Mutex::new(load(&folder())));
 
 fn folder() -> PathBuf {
@@ -185,7 +175,6 @@ pub fn remove(voice: &Voice) -> Result<(), String> {
 }
 
 impl Voice {
-    /// Whether someone added it, so that it can be removed too.
     pub fn is_added(&self) -> bool {
         self.id.starts_with(OWN)
     }
@@ -242,7 +231,6 @@ fn save(
     let mut wav = header(sound.len(), RATE).to_vec();
     wav.extend(wav::samples(sound));
     fs::create_dir_all(folder)?;
-    // The name comes last, as a recording without one is left alone.
     fs::write(folder.join(format!("{id}.wav")), &wav)?;
     let about = json!({"name": name, "colour": colour});
     fs::write(folder.join(format!("{id}.json")), about.to_string())?;

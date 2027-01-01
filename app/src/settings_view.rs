@@ -15,7 +15,6 @@ use gpui::{
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
-/// Only as high as what there is to set.
 pub fn size(model: Model) -> (f32, f32) {
     match model {
         Model::Storyteller => (600.0, 624.0),
@@ -35,10 +34,8 @@ pub struct SettingsView {
     level: Entity<Slider>,
     original: Entity<Toggle>,
     model: Entity<Dropdown>,
-    /// What the window is as high as it should be for.
     fits: Model,
     choosing: bool,
-    /// Why no folder could be chosen.
     problem: Option<String>,
     recogniser: Entity<Dropdown>,
     unfinished: Option<(Way, u64)>,
@@ -290,7 +287,6 @@ impl SettingsView {
         }
     }
 
-    /// The line below a list of ways that differ in their `name`.
     fn about_way(
         &self,
         name: fn(Way) -> &'static str,
@@ -391,7 +387,6 @@ impl SettingsView {
     }
 }
 
-/// Shows what is chosen, and opens something else to change it.
 fn opener(id: &'static str, text: String, action: &'static str) -> Stateful<Div> {
     pressable(id)
         .flex_1()
@@ -505,7 +500,6 @@ impl Render for SettingsView {
             false => system::CALL_MIC,
         };
         let about_model = self.about_way(|way| way.model.name(), |way| way.model.about(), cx);
-        // Our own model never knows which words you say, so there is nothing to recognise or to look up.
         let words = (model == Model::Standard).then(|| {
             let about = self.about_way(|way| way.recogniser.name, |way| way.recogniser.about, cx);
             [
@@ -545,7 +539,6 @@ impl Render for SettingsView {
             .child(rule())
             .child(row("Recordings", self.folder(cx)))
             .child(row("Original voice", original));
-        // Only a small screen has no room for all of it.
         let list = div()
             .id("all")
             .track_scroll(&self.scroll)

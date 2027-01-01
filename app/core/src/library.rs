@@ -1,4 +1,3 @@
-//! The voice engine, one library that is inside the app. `voice/engine` says what it is made of.
 use crate::session::Step;
 use crate::{settings, system};
 use libloading::Library;
@@ -12,13 +11,11 @@ const UNPACKING: Step = Step {
     done: 0.0,
 };
 
-/// The graphics card to use, and how many threads beside it.
 #[repr(C)]
 pub struct Backend(*const c_char, c_int, c_int);
 
 pub const BACKEND: Backend = Backend(system::CARD.as_ptr(), 0, 2);
 
-/// Finds a function of the engine by its name.
 macro_rules! call {
     ($library:expr, $name:literal) => {
         // SAFETY: the types are those in audiocpp.h.
@@ -32,7 +29,6 @@ pub(crate) use call;
 
 pub type LastError = unsafe extern "C" fn() -> *const c_char;
 
-/// What went wrong if a call did not return 0.
 pub fn check(last_error: LastError, status: c_int) -> Result<(), String> {
     if status == 0 {
         return Ok(());
@@ -42,7 +38,6 @@ pub fn check(last_error: LastError, status: c_int) -> Result<(), String> {
     Err(reason.to_string_lossy().into_owned())
 }
 
-/// It stays loaded for good.
 pub fn load(tell: impl Fn(Step)) -> Result<&'static Library, String> {
     let folder = settings::folder().join("engine");
     let (name, data) = chvox_voice::ENGINE;

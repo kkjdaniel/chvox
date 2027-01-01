@@ -4,21 +4,15 @@ use crate::words::is_sound;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-/// How different what was heard may sound, for each sound of the longer of the two.
 const MOST_DIFFERENT: f32 = 0.25;
-/// The same for a real word, several words together, and a name with few sounds.
 const ALMOST_ALIKE: f32 = 0.12;
 const FEW: usize = 3;
-/// How many words one name can be heard as, as "Mordenkainen" is as "more Denk Anon".
 const MOST_SPLIT: usize = 3;
-/// What it takes to leave out a sound that is hard to miss, such as an "n".
 const CLEAR: f32 = 0.9;
 const MARKS: [char; 6] = ['.', ',', '?', '!', ';', ':'];
 
-/// The most common English words, from SCOWL. They are what was said, however much they sound like a name.
 static COMMON: LazyLock<HashSet<&str>> =
     LazyLock::new(|| include_str!("common.txt").lines().collect());
-/// Many less common ones, and well known names.
 static KNOWN: LazyLock<HashSet<&str>> =
     LazyLock::new(|| include_str!("known.txt").lines().collect());
 
@@ -26,12 +20,10 @@ struct Name {
     written: Vec<String>,
     letters: String,
     sounds: Vec<char>,
-    /// Whether it is about more than one.
     several: bool,
 }
 
 impl Name {
-    /// Whether the other is the same name, or more than one of it.
     fn is_also(&self, other: &Name) -> bool {
         let more = other.letters.strip_prefix(&self.letters);
         more.is_some_and(|more| more.is_empty() || other.several && more == "s")
@@ -42,7 +34,6 @@ impl Name {
 pub struct Names(Vec<Name>);
 
 impl Names {
-    /// Takes one from each line.
     pub fn new(lines: &str) -> Self {
         let mut names: Vec<Name> = vec![];
         let mut add = |written: Vec<String>, several: bool| {
@@ -65,7 +56,6 @@ impl Names {
             };
             add(words.clone(), false);
             add([first, &[format!("{last}s")]].concat(), true);
-            // The rest of it may not have been heard yet.
             let odd = words
                 .iter()
                 .filter(|word| words.len() > 1 && !is_common(word));
@@ -84,7 +74,6 @@ impl Names {
             let longest = MOST_SPLIT.min(words.len() - i);
             let found = (1..=longest).filter_map(|n| self.closest(&words[i..i + n]));
             let best = found.min_by(|a, b| a.0.total_cmp(&b.0));
-            // In "a Taboxy", only the second word is the name.
             let best = best.filter(|(score, count, _)| {
                 let later =
                     (i + 1..i + count).filter_map(|from| self.closest(&words[from..i + count]));
@@ -104,8 +93,6 @@ impl Names {
         (new, new_starts)
     }
 
-    /// In "Fenria are", only the first word is Fenrir, though the two together sound more like it. A common word after
-    /// a name was said, unless the name lacks a clear sound without it, as in "Tams in" for Tamsin.
     fn without_the_next<'a>(
         &'a self,
         mut found: (f32, usize, &'a Name),
@@ -122,8 +109,6 @@ impl Names {
         found
     }
 
-    /// The one that these words together sound most like, if any does: how different it is, and how many words it is
-    /// heard as.
     fn closest(&self, heard: &[String]) -> Option<(f32, usize, &Name)> {
         let (last, first) = heard.split_last()?;
         if first.iter().any(|word| word.ends_with(MARKS)) {
@@ -158,7 +143,6 @@ impl Names {
         scores.min_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
-/// The name as it is written, with whatever came after the last word that was heard.
 fn dressed(name: &Name, last: &str) -> Vec<String> {
     let mut words = name.written.clone();
     if let Some(word) = words.last_mut() {
@@ -214,7 +198,6 @@ fn is_vowel(sound: char) -> bool {
     "aeiou".contains(sound.to_ascii_lowercase())
 }
 
-/// Roughly how it is said, with a letter for every sound. Several vowels together are one long sound, a capital.
 fn sounds(letters: &str) -> Vec<char> {
     const SPELT: [(&str, &str); 13] = [
         ("tch", "C"),
@@ -259,7 +242,6 @@ fn sounds(letters: &str) -> Vec<char> {
     said
 }
 
-/// What it takes to turn one into the other. Vowels count for little, as names are spelt in so many ways.
 fn difference(heard: &[char], name: &[char]) -> f32 {
     let mut row = vec![0.0];
     for sound in name {
@@ -269,7 +251,6 @@ fn difference(heard: &[char], name: &[char]) -> f32 {
         let mut across = row[0];
         row[0] += left_out(*a);
         for (j, b) in name.iter().enumerate() {
-            // People, and the recogniser, get the first sound right far more often.
             let weight = if i == 0 && j == 0 { 1.3 } else { 1.0 };
             let instead = across + mixed_up(*a, *b) * weight;
             across = row[j + 1];

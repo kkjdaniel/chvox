@@ -32,7 +32,6 @@ pub enum Event {
 pub struct Step {
     pub title: &'static str,
     pub about: &'static str,
-    /// Said instead if it is taking a while.
     pub slow: &'static str,
     /// How much of all the loading is done, 0 to 1.
     pub done: f32,
@@ -62,7 +61,6 @@ pub const LAST_WORDS: Duration = Duration::from_secs(4);
 #[derive(Default)]
 struct Columns {
     levels: VecDeque<(f32, f32)>,
-    /// When the newest came, had they all come evenly.
     newest: Option<Instant>,
 }
 
@@ -71,10 +69,8 @@ pub struct Live {
     columns: Mutex<Columns>,
     pub hear: AtomicBool,
     pub talking: AtomicBool,
-    /// Which voice of our own model speaks, by its place in `voices::STORYTELLERS`.
     pub storyteller: AtomicUsize,
     least: AtomicU32,
-    /// Until the recogniser has been told.
     words: Mutex<Option<String>>,
     pub passes: AtomicBool,
     pub passing: AtomicBool,
@@ -87,7 +83,6 @@ pub struct Live {
     stop: AtomicBool,
 }
 
-/// The time of a column that comes now, moved close to one column after the last.
 fn evenly(last: Option<Instant>, now: Instant) -> Instant {
     const FAR: Duration = Duration::from_millis(250);
     let Some(last) = last else { return now };
@@ -148,13 +143,11 @@ impl Live {
         self.headset.lay_over(&[]);
     }
 
-    /// Records what others hear from now on, and your original voice too if wanted.
     pub fn record(self: &Arc<Self>, folder: PathBuf, original: bool) -> Recording {
         let (live, own) = (self.clone(), original.then(|| self.original.clone()));
         Recording::start(folder, self.voice.tap.clone(), own, move || live.busy())
     }
 
-    /// Whether something you said is still on its way to the others.
     fn busy(&self) -> bool {
         self.talking.load(Relaxed) || unsaid(&self.voice)
     }
@@ -271,7 +264,6 @@ fn run(
     Ok(())
 }
 
-/// What turns your voice into the new one, loaded and ready.
 enum Changer {
     Storyteller(Converter),
     Standard(Arc<Engine>),
@@ -371,7 +363,6 @@ fn use_devices(
     }
 }
 
-/// Sends the microphone through our model, and what comes back to the others.
 fn convert(
     converter: &Converter,
     mic: &Receiver<Vec<f32>>,

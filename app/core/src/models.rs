@@ -8,12 +8,9 @@ pub const VOICE: &str = "voxtream3-q8_0.gguf";
 pub const DETECTOR: &str = "silero_vad.onnx";
 pub const STORYTELLER: &str = "storyteller-1.gguf";
 
-/// What changes your voice.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Model {
-    /// The recogniser and the voice engine.
     Standard,
-    /// Our own. It never turns what you say into text.
     Storyteller,
 }
 
@@ -36,7 +33,6 @@ impl Model {
         }
     }
 
-    /// Whether it is still being tested.
     pub fn is_beta(self) -> bool {
         self == Self::Storyteller
     }
@@ -54,7 +50,6 @@ impl Model {
     }
 }
 
-/// How your voice is changed: the model, and what recognises your words if that is the standard one.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Way {
     pub model: Model,
@@ -81,7 +76,6 @@ impl Way {
     }
 }
 
-/// What has to be downloaded for something to work.
 pub struct Files(Vec<&'static Remote<'static>>);
 
 #[derive(PartialEq, Debug)]
@@ -212,7 +206,6 @@ static VOICE_FILE: Remote = Remote {
     sha256: "573e7cbc0d1820256a3ae36313ca15669745500113a6bfcd737bcfcb2aaaaaaf",
 };
 
-/// In the same release as the light recogniser.
 macro_rules! storyteller {
     ($file:literal, $size:literal, $sha256:literal) => {
         Remote {
@@ -293,13 +286,11 @@ impl Recogniser {
     }
 }
 
-/// How many percent of something this big are here. The detector always comes before it.
 fn share(done: u64, size: u64) -> u64 {
     (done.saturating_sub(DETECTOR_FILE.size) * 100 / size).min(100)
 }
 
 impl Files {
-    /// Bytes in all of them together.
     pub fn total(&self) -> u64 {
         self.0.iter().map(|file| file.size).sum()
     }
@@ -309,7 +300,6 @@ impl Files {
         self.total() - self.have(folder)
     }
 
-    /// Bytes that are here already, from before.
     pub fn have(&self, folder: &Path) -> u64 {
         let size = |name: &str| fs::metadata(folder.join(name)).map_or(0, |m| m.len());
         let file = |file: &&Remote| match complete(folder, file) {
@@ -323,7 +313,6 @@ impl Files {
         self.0.iter().all(|file| complete(folder, file))
     }
 
-    /// Fetches whatever is missing, carrying on from where an interrupted download stopped.
     pub fn download(&self, folder: &Path, done: &AtomicU64) -> Result<(), String> {
         fs::create_dir_all(folder)
             .map_err(|e| format!("Could not create {}: {e}", folder.display()))?;

@@ -34,4 +34,4 @@ private:
     std::unique_ptr<Voice> voice_;
 };
 
-}  // namespace chvox
+}

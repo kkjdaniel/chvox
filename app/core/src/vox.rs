@@ -12,7 +12,6 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Syllables a second at which the voice talks. Asked for more, it is hardly any faster.
 const CLEAR: f64 = 5.2;
 const CUSHION_SECS: f64 = 0.3;
 const SLOWDOWN_PER_SEC_SHORT: f64 = 0.6;
@@ -159,7 +158,6 @@ impl Vox {
         chosen != self.ready.lock().unwrap().key()
     }
 
-    /// Gets ready for a phrase, so that its first words are not kept waiting.
     pub fn begin(&self) {
         let _ = self.send(Job::PreparePhrase);
     }
@@ -175,7 +173,6 @@ impl Vox {
         })
     }
 
-    /// Tells the voice what will probably follow the words it has, when that changes.
     pub fn expect(&self, next: &str) {
         let _ = self.send(Job::LookAhead(next.to_string()));
     }
@@ -786,7 +783,6 @@ mod tests {
 
     #[test]
     fn the_click_at_the_start_goes_and_the_first_word_stays() {
-        // As the engine makes it: a jump that fades within 25 ms.
         let click = |i: usize| 0.0107 * (-(i as f32) / (RATE as f32 * 0.008)).exp();
         let mut sound: Vec<f32> = (0..RATE * 2 / 25).map(click).collect();
         let before = loudest(&sound);

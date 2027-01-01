@@ -1,4 +1,3 @@
-//! Turns a recording someone chose into the piece of speech that the engine copies a voice from.
 use crate::engine::{NORMAL, RATE, loudest, loudness, soften};
 use sherpa_onnx::LinearResampler;
 use std::fs::File;
@@ -13,12 +12,9 @@ use symphonia::default::{get_codecs, get_probe};
 /// megabytes doing so.
 pub const LENGTH: usize = 266_147;
 const FRAME: usize = RATE / 50;
-/// Frames that have to be speech, pauses left out. Five seconds of talking have at least this many.
 const LEAST: usize = 150;
-/// Of a longer file, only the first minutes are looked at.
 const MINUTES: usize = 10;
 const GAP: usize = RATE * 3 / 10;
-/// Frames without speech that make a pause. The silence inside a word, as before a "t", is shorter.
 const PAUSE: usize = 8;
 
 const UNREADABLE: &str = "Chvox cannot read that file. Try a WAV, MP3, M4A or FLAC.";
@@ -27,7 +23,6 @@ const SHORT: &str = "There is too little speech in that file. Choose one with at
 /// The best piece of speech in a sound or video file, exactly `LENGTH` long.
 pub fn read(path: &Path) -> Result<Vec<f32>, String> {
     let path = path.to_path_buf();
-    // A damaged file might make the decoder panic, which should not take the app with it.
     let work = std::thread::spawn(move || {
         let (sound, rate) = decode(&path)?;
         cut(&at_our_rate(sound, rate)?)
@@ -90,7 +85,6 @@ fn at_our_rate(sound: Vec<f32>, rate: usize) -> Result<Vec<f32>, String> {
     Ok(resampler.resample(&sound, true))
 }
 
-/// Picks the piece with the most speech in it. A shorter recording is repeated until it is long enough.
 fn cut(sound: &[f32]) -> Result<Vec<f32>, String> {
     let speech = speech(sound).ok_or(SHORT)?;
     let span = (LENGTH / FRAME).min(speech.len());
@@ -139,17 +133,14 @@ pub fn ending_in_pause(mut sound: Vec<f32>) -> Vec<f32> {
     sound
 }
 
-/// Which frames have speech in them, unless there is next to no sound at all.
 fn speech(sound: &[f32]) -> Option<Vec<bool>> {
     let frames: Vec<f32> = sound.chunks(FRAME).map(loudest).collect();
     let mut sorted = frames.clone();
     sorted.sort_by(|a, b| b.total_cmp(a));
-    // Not the very loudest, which may be a knock on the microphone.
     let loud = sorted.get(RATE / FRAME).copied().unwrap_or(0.0);
     (loud >= 0.003).then(|| frames.iter().map(|v| *v > loud / 12.0).collect())
 }
 
-/// Where the `span` frames with the most speech begin, in a pause if there is one that is nearly as good.
 fn busiest(speech: &[bool], span: usize) -> usize {
     let mut count = speech[..span].iter().filter(|talking| **talking).count();
     let mut counts = vec![count];
@@ -167,7 +158,6 @@ fn busiest(speech: &[bool], span: usize) -> usize {
 mod tests {
     use super::*;
 
-    /// Half a second of sound, then a fifth of silence, over and over.
     fn talk(seconds: usize, volume: f32) -> Vec<f32> {
         let word = |i: usize| (i % (RATE * 7 / 10)) < RATE / 2;
         (0..seconds * RATE)

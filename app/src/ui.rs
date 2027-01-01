@@ -37,7 +37,6 @@ const SIZE: (f32, f32) = (600.0, 284.0);
 const STRIP: f32 = 164.0;
 const BAND: f32 = 72.0;
 const FACE: f32 = 128.0;
-/// How long a problem is shown, or that a recording was saved.
 const NEWS: Duration = Duration::from_secs(8);
 pub const LOOK: Duration = Duration::from_secs(2);
 
@@ -77,11 +76,9 @@ pub enum Update {
     Ready,
 }
 
-/// What became of a recording.
 pub struct Ended {
     pub text: String,
     pub file: Option<PathBuf>,
-    /// If it was cut short, it is shown until someone has seen it.
     pub until: Option<Instant>,
 }
 
@@ -102,7 +99,6 @@ pub struct App {
     news: Option<Receiver<Event>>,
     problem: Option<(String, Instant)>,
     pub recording: Option<Recording>,
-    /// The seconds of it that are shown.
     recorded: u64,
     pub ended: Option<Ended>,
     began: Instant,
@@ -118,7 +114,6 @@ pub struct App {
     over_disc: bool,
     clock: Clock,
     main: Option<AnyWindowHandle>,
-    /// Nothing moves while people use another program, such as a game.
     in_front: bool,
     moving: bool,
     titled: &'static str,
@@ -182,7 +177,6 @@ impl App {
                 cx.background_executor().timer(wait).await;
             }
         });
-        // Saves it before the program ends.
         cx.on_app_quit(|app, _| {
             app.recording = None;
             async {}
@@ -268,7 +262,6 @@ impl App {
         self.stage = Stage::Loading(STARTING);
     }
 
-    /// An update can come with a newer Storyteller. Until that is here, the standard model is used if it can be.
     fn make_do(&mut self) -> bool {
         let wanted = self.settings.way();
         let standard = Way {
@@ -562,7 +555,6 @@ impl App {
         true
     }
 
-    /// Starts a recording, or ends the one under way.
     fn record(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         if let Some(recording) = &self.recording {
@@ -677,7 +669,6 @@ impl App {
         }
     }
 
-    /// Only heard once the voice is used again.
     pub fn set_pitch(&mut self, pitch: i8, cx: &mut Context<Self>) {
         self.settings.set_pitch(self.settings.voice, pitch);
         cx.notify();
@@ -702,7 +693,6 @@ impl App {
         cx.notify();
     }
 
-    /// Keeps a voice that sounds like this recording, and speaks with it from now on.
     pub fn add_voice(
         &mut self,
         name: &str,
@@ -738,7 +728,6 @@ impl App {
         std::mem::replace(&mut self.changing, now) != now
     }
 
-    /// Changes your voice in another way, as soon as all it needs has been downloaded.
     pub fn use_way(&mut self, way: Way, cx: &mut Context<Self>) {
         self.wanted = (way != self.settings.way()).then_some(way);
         self.settings.next = self.wanted;
@@ -972,7 +961,6 @@ impl App {
         )
     }
 
-    /// The voice that others hear, and what makes it if that is not the usual.
     fn names(&self) -> Div {
         let voice = div().truncate().child(self.settings.heard().name);
         let names = div().flex_1().min_w_0();
@@ -1353,7 +1341,6 @@ pub fn application() -> Application {
 
 pub fn open(cx: &mut gpui::App, build: impl FnOnce(&mut Context<App>) -> App + 'static) {
     load_fonts(cx);
-    // Not before everything else that happens at the end, as this may end the program right here.
     cx.on_app_quit(|_| async {
         chvox_core::logbook::finish();
         update::swap();

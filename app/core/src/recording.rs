@@ -1,5 +1,3 @@
-//! Saves what others hear, and your original voice if wanted, without ever holding up the sound itself: that is
-//! only copied, and all the rest happens on a thread of its own.
 use crate::engine::loudest;
 use crate::session::LAST_WORDS;
 use crate::wav::{self, header};
@@ -16,10 +14,8 @@ use std::time::{Duration, Instant};
 /// Samples per second of every recording.
 pub const RATE: usize = 48_000;
 const WAKE: Duration = Duration::from_millis(100);
-/// How far a recording may be off the clock before that is put right.
 const SLACK: Duration = Duration::from_millis(250);
 const QUIET: f32 = 0.01;
-/// Only a computer that was asleep hears nothing from any device for so long. A session ends sooner.
 const ASLEEP: Duration = Duration::from_secs(10);
 /// A WAV file has no room for much more.
 const LONGEST: Duration = Duration::from_secs(12 * 60 * 60);
@@ -35,7 +31,6 @@ struct Block {
     sound: Vec<f32>,
 }
 
-/// A place that sound passes, where it can be copied from.
 #[derive(Default)]
 pub struct Tap {
     open: AtomicBool,
@@ -75,7 +70,6 @@ impl Tap {
 struct Shared {
     stop: AtomicBool,
     at_once: AtomicBool,
-    /// Samples saved so far.
     length: AtomicUsize,
 }
 
@@ -135,7 +129,6 @@ impl Recording {
         self.wake();
     }
 
-    /// Whether it is about to end, and only waits for the last words.
     pub fn stopping(&self) -> bool {
         self.shared.stop.load(Relaxed)
     }
@@ -180,7 +173,6 @@ struct Source {
     suffix: &'static str,
 }
 
-/// Tells how far into the recording something was heard.
 struct Clock {
     began: Instant,
     newest: Instant,
@@ -225,7 +217,6 @@ fn create(folder: &Path, sources: &[Source]) -> io::Result<(Vec<Track>, PathBuf)
     Ok((tracks, path(again, sources[0].suffix)))
 }
 
-/// Writes until told to stop. The first source is the new voice, which goes on until the last words.
 fn record(
     sources: &[Source],
     blocks: &Receiver<Block>,
@@ -246,7 +237,6 @@ fn record(
             sources[1..].iter().for_each(|source| source.tap.close());
         }
         idle = if busy() { 0 } else { idle + 1 };
-        // Twice, as the very last of the sound may still be passing the tap.
         let over = stopped.is_some_and(|t| at_once || idle > 1 || t.elapsed() > LAST_WORDS);
         if over {
             sources[0].tap.close();
@@ -258,7 +248,6 @@ fn record(
         shared.length.store(longest(&tracks), Relaxed);
         for track in &mut tracks {
             track.write()?;
-            // So that it can be played even if Chvox or the computer breaks off.
             if round % 10 == 0 || over {
                 track.write_header()?;
             }
@@ -282,7 +271,6 @@ fn longest(tracks: &[Track]) -> usize {
 struct Track {
     file: File,
     length: usize,
-    /// When the last block came.
     heard: Duration,
     waiting: Vec<u8>,
     resampler: Option<(usize, LinearResampler)>,
@@ -401,14 +389,12 @@ mod tests {
         (from..from + count).map(at).collect()
     }
 
-    /// Whether this is an even 440 Hz tone, as loud as `tone` makes it.
     fn is_tone(sound: &[f32]) -> bool {
         let rises = sound.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0);
         let pitch = rises.count() as f32 * RATE as f32 / sound.len() as f32;
         (pitch - 440.0).abs() < 10.0 && (loudest(sound) - 0.5).abs() < 0.02
     }
 
-    /// A track that got these blocks: when each came in milliseconds, its rate, and its sound.
     fn track(name: &str, blocks: Vec<(u64, usize, Vec<f32>)>) -> Vec<f32> {
         let folder = folder(name);
         fs::create_dir_all(&folder).unwrap();
@@ -474,7 +460,6 @@ mod tests {
         assert!(is_tone(&sound[RATE * 31 / 10..RATE * 39 / 10]));
     }
 
-    /// The same blocks from a device whose clock runs faster or slower than ours.
     fn drifting(speed: f64, volume: f32) -> Vec<f32> {
         let blocks = steady(48_000, 0, 2000).into_iter();
         let shifted = blocks.map(|(at, rate, sound)| {
@@ -511,8 +496,6 @@ mod tests {
         assert_eq!(clock.place(began + after(10) + night), after(10));
     }
 
-    /// Plays these hundredths of a second to both taps, as the devices would. Each comes with the time that it is
-    /// due, so that it makes no difference how busy the computer is.
     fn play(taps: [&Tap; 2], start: Instant, parts: Range<usize>) {
         for i in parts {
             let at = start + Duration::from_millis(i as u64 * 10);
@@ -531,7 +514,6 @@ mod tests {
         }
     }
 
-    /// Waits for as long as a busy computer could need.
     fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
         let start = Instant::now();
         while !done() {

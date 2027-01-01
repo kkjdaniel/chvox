@@ -44,7 +44,6 @@ mod here {
         std::fs::copy(release, to).map(|_| ())
     }
 
-    /// Called last of all when the app closes.
     pub fn leave() {}
 
     pub struct F8;

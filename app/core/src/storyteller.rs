@@ -1,9 +1,3 @@
-//! Storyteller, our own voice model. It turns your voice straight into another one, without any text in between.
-//!
-//! A finished recording could be converted in one go. Live, the end is always missing. So for every bit of new sound,
-//! the last 3 seconds are converted all over again, and only a short piece from just before the end is kept. The very
-//! end has to wait, as the model needs to hear what follows a sound before it can say it well. The pieces are then
-//! joined where their waves meet.
 use crate::audio::Player;
 use crate::engine::{CHUNK, LOUDNESS, MIC_RATE, RATE, loudest};
 use crate::library::{self, BACKEND, Backend, LastError};
@@ -27,34 +21,25 @@ pub const LOADING: Step = Step {
     done: 0.5,
 };
 
-/// Samples in one frame of the model.
 const HOP: usize = 256;
-/// Frames that are converted each time: 3 seconds.
 const FRAMES: usize = 288;
 const HEARD: usize = FRAMES / PER_CHUNK * CHUNK;
-/// Frames that it hears of what follows a sound before that is said. More sounds better, and is later.
 const AHEAD: usize = 12;
-/// Chunks that are converted together. When the graphics card cannot keep up there are more, which is less work.
 const FEWEST: usize = 2;
 const MOST: usize = 8;
-/// The first frame to make sound of. The vocoder has to see some before those that are kept.
 const FIRST: usize = FRAMES - AHEAD - MOST * PER_CHUNK - 40;
-/// Samples in which one piece fades into the next, and how far a piece may move so that their waves meet.
 const FADE: usize = RATE / 50;
 const SEARCH: usize = 256;
 
-/// The loudness that the model knows. Yours is brought to this, and back again afterwards.
 const LEVEL: f32 = 0.06;
 const LOUDEST: f32 = 0.15;
 /// How sure the detector has to be that there is speech. It takes a moment, so some frames before it count too. At 0.4 it
 /// now and then noticed the first word too late and its start was lost, and at 0.1 much more typing comes through.
 const SURE: f32 = 0.2;
 const NOTICED_LATE: usize = 16;
-/// Soft beginnings and endings are kept: so many frames before and after what is loud enough.
 const BEFORE: usize = 10;
 const AFTER: usize = 28;
 
-/// The melody is judged over the last half minute.
 const REMEMBERED: usize = 3000;
 
 const TOO_SLOW: Duration = Duration::from_millis(200);
@@ -65,7 +50,6 @@ const REST: Duration = Duration::from_secs(120);
 type Play = Box<dyn FnMut(&[f32]) + Send>;
 
 enum Job {
-    /// How loud sound has to be to count as you talking, and a chunk of it.
     Hear(f32, Vec<f32>),
     SpeakAs(usize),
     Reset,
@@ -120,7 +104,6 @@ impl Converter {
         self.send(Job::Hear(least, chunk))
     }
 
-    /// Speaks with another voice from now on.
     pub fn speak_as(&self, voice: usize) -> Result<(), String> {
         match self.voice.swap(voice, Relaxed) == voice {
             true => Ok(()),
@@ -128,7 +111,6 @@ impl Converter {
         }
     }
 
-    /// Forgets what it heard.
     pub fn reset(&self) -> Result<(), String> {
         self.send(Job::Reset)
     }
@@ -158,7 +140,6 @@ fn run(live: &mut Live, work: &Receiver<Job>, play: &Mutex<Option<Play>>) -> Res
             }
         }
         if new >= FEWEST {
-            // What did not fit is left out: it is far behind, for example after the computer slept.
             let piece = live.next(new.min(MOST))?;
             new = 0;
             if let Some(play) = play.lock().unwrap().as_mut() {
@@ -174,15 +155,11 @@ pub struct Live {
     model: Model,
     detector: VoiceActivityDetector,
     melody: Melody,
-    /// The last 3 seconds.
     heard: Vec<f32>,
-    /// Which frames have speech in them, and are loud enough.
     speech: Vec<bool>,
     least: f32,
-    /// How loud you speak, and at which pitches lately, in octaves.
     power: Option<f32>,
     pitches: VecDeque<f32>,
-    /// The end of the last piece, which fades into the next.
     tail: Option<Vec<f32>>,
     gain: f32,
     worked: Instant,
@@ -221,12 +198,10 @@ impl Live {
             worked: Instant::now(),
         };
         live.speak_as(voice)?;
-        // The first time is slow, as the graphics card has to be prepared.
         live.practise()?;
         Ok(live)
     }
 
-    /// What it knows of how you speak stays, as you are still the same person.
     pub fn speak_as(&mut self, voice: usize) -> Result<(), String> {
         self.model
             .speak_as(&self.models.join(storyteller_voice(voice)))
@@ -260,7 +235,6 @@ impl Live {
         self.tail = None;
     }
 
-    /// Takes in a chunk from the microphone.
     pub fn hear(&mut self, least: f32, chunk: &[f32]) {
         self.least = least;
         self.heard.rotate_left(CHUNK);
@@ -282,7 +256,6 @@ impl Live {
         let new = chunks * PER_CHUNK;
         let size = new * HOP;
         let open = self.open();
-        // It begins as soon as there is a sound, a little before that has to be said, so that a slow start is not heard.
         if !open[FRAMES - new - AHEAD - 4..].contains(&true) {
             self.tail = None;
             if self.worked.elapsed() > REST {
@@ -300,7 +273,6 @@ impl Live {
         let start = (FRAMES - AHEAD - new - FIRST) * HOP - FADE;
         let mut piece = self.join(&made[start - SEARCH..start + FADE + size]);
         self.tail = Some(piece.split_off(size));
-        // As loud as you are, without a jump from the last piece.
         let wanted = self.loudness().clamp(*LOUDNESS.start(), LOUDEST) / LEVEL;
         for (i, v) in piece.iter_mut().enumerate() {
             let gain = self.gain + (wanted - self.gain) * i as f32 / size as f32;
@@ -310,7 +282,6 @@ impl Live {
         Ok(piece)
     }
 
-    /// The frames in which you are heard.
     fn open(&self) -> Vec<bool> {
         let least = (0.02 * self.loudness()).max(self.least).max(2e-5);
         let edge = |frame: usize| frame * CHUNK / PER_CHUNK;
@@ -328,7 +299,6 @@ impl Live {
         self.power.unwrap_or(0.0).sqrt()
     }
 
-    /// What brings your voice to the loudness that the model knows, judged by the parts with speech in them.
     fn level(&mut self) -> f32 {
         const PART: usize = 192;
         let power = |part: &[f32]| part.iter().map(|v| v * v).sum::<f32>() / PART as f32;
@@ -343,7 +313,6 @@ impl Live {
         (LEVEL / self.power.unwrap_or(1.0).sqrt()).min(50.0)
     }
 
-    /// Your melody at the pitch of the new voice. What is usual for you is judged over the last half minute.
     fn tune(&mut self, new: usize) -> Vec<f32> {
         let mean = self.heard.iter().sum::<f32>() / HEARD as f32;
         let peak = self
@@ -367,7 +336,6 @@ impl Live {
         if now.len() < 3 || known.len() < 3 {
             return pitch;
         }
-        // Someone who speaks evenly gets a little livelier, and the other way round.
         let livelier = match self.pitches.len() > 200 {
             true => (self.model.spread / spread(&known).max(1e-3)).clamp(0.7, 1.3),
             false => 1.0,
@@ -380,7 +348,6 @@ impl Live {
         pitch
     }
 
-    /// Cuts the start off this sound where it goes on best from the last piece, and fades from that into it.
     fn join(&self, sound: &[f32]) -> Vec<f32> {
         let size = sound.len() - SEARCH;
         let rise = |i: usize| {
@@ -407,7 +374,6 @@ impl Live {
     }
 }
 
-/// Silent where you are, however sure the model is that someone should be speaking.
 fn hush(made: &mut [f32], open: &[bool]) {
     let share = |frame: usize| {
         let near = &open[frame.saturating_sub(2)..(frame + 3).min(FRAMES)];
@@ -432,12 +398,8 @@ fn spread(values: &[f32]) -> f32 {
     (far / count).sqrt()
 }
 
-/// Hands the pieces to a player. They never come quite evenly, so a little sound always has to be waiting to be played.
-/// Where it is quiet, that is put right without anyone hearing it: silence is added if there is too little, and left out
-/// if there is too much, which would only make the voice later than it has to be.
 pub struct Cushion {
     seconds: f64,
-    /// Whether the last piece ended in the middle of speech.
     speaking: bool,
 }
 
@@ -453,10 +415,8 @@ impl Default for Cushion {
 impl Cushion {
     const LEAST: f64 = 0.05;
     const MOST: f64 = 0.2;
-    /// A slow graphics card needs a larger one. It grows when it was too small, and shrinks again within minutes.
     const GROWS: f64 = 0.04;
     const SHRINKS: f64 = 0.00005;
-    /// Half as loud as the faintest sounds of speech.
     const QUIET: f32 = 0.002;
 
     pub fn add(&mut self, player: &Player, sound: &[f32]) {
@@ -494,10 +454,8 @@ type Convert = unsafe extern "C" fn(
     *mut c_float,
 ) -> c_int;
 
-/// The model on the graphics card. `voice/engine/storyteller.h` says what goes in and comes out.
 struct Model {
     model: *mut c_void,
-    /// The pitch of its voice, and how much that varies, in octaves.
     usual: f32,
     spread: f32,
     voice: ChooseVoice,
@@ -535,7 +493,6 @@ impl Model {
         Ok(model)
     }
 
-    /// Speaks with the voice in this file.
     fn speak_as(&mut self, file: &Path) -> Result<(), String> {
         let file = path(file)?;
         // SAFETY: the text lives until the call ends, and the numbers have room for one each.
@@ -544,7 +501,6 @@ impl Model {
         library::check(self.last_error, status)
     }
 
-    /// The sound of the frames from `FIRST` on, in the new voice.
     fn convert(&self, sound: &[f32], pitch: &[f32]) -> Result<Vec<f32>, String> {
         let mut made = vec![0.0; (pitch.len() - FIRST - 1) * HOP];
         // SAFETY: the lengths are those of the slices, and `made` is as long as the engine asks for.
@@ -595,7 +551,7 @@ mod tests {
         waits(0.178);
         play(173);
         cushion.add(&player, &speech);
-        waits(0.069); // nothing goes in between two loud pieces
+        waits(0.069);
         play(64);
         cushion.add(&player, &silence);
         waits(0.114);
@@ -604,7 +560,6 @@ mod tests {
         begins[..RATE / 1000].fill(0.0);
         cushion.add(&player, &begins);
         waits(0.114);
-        // It ran dry in the middle of speech, so more is kept waiting from then on.
         play(200);
         cushion.add(&player, &speech);
         waits(0.154);

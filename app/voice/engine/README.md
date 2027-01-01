@@ -52,3 +52,5 @@ On Windows the result may need nothing but Windows and `vulkan-1.dll`, which com
 `p226.wav` and the others in `../files` are line 23 of VCTK, University of Edinburgh, CC BY 4.0, which must be credited.
 They are the `_enhanced` files in `vctk/` at https://huggingface.co/kyutai/tts-voices, brought down to 24 kHz and cut to
 the length of `p251.wav`. The app downloads the voice model itself: `core/src/models.rs` says from where.
+
+Only add a voice from a recording of someone who agreed to it.

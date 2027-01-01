@@ -1,6 +1,3 @@
-//! A development build keeps a logbook of everything that is said, so that what went wrong can be looked up
-//! afterwards: what the microphone heard, what the new voice made of it, and what the recogniser and the voice
-//! did on the way. Only a build with the `logbook` feature keeps one. In any other, the functions here do nothing.
 use crate::engine::{MIC_RATE, RATE};
 use crate::streamer::Piece;
 use crate::{settings, wav};
@@ -24,7 +21,6 @@ fn secs(samples: usize, rate: usize) -> f64 {
     samples as f64 / rate as f64
 }
 
-/// One stretch of talking, from a second before it until the voice has said the last of it.
 pub struct Entry {
     /// What the microphone heard, at `MIC_RATE`.
     pub you: Vec<f32>,
@@ -32,7 +28,6 @@ pub struct Entry {
     pub voice: Vec<f32>,
     /// What happened, with the seconds into the entry and who did it.
     pub lines: Vec<(f64, &'static str, String)>,
-    /// The words that went to the voice.
     pub given: String,
     pub about: Vec<(&'static str, String)>,
 }
@@ -75,12 +70,10 @@ fn save_sound(path: &Path, sound: &[f32], rate: usize) -> io::Result<()> {
     fs::write(path, bytes)
 }
 
-/// Collects what belongs to the entry under way. Every change comes with the moment it happened.
 pub struct Book {
     began: Instant,
     open: bool,
     you: Vec<f32>,
-    /// When each stretch of the sound from before the entry came, and how long it is.
     came: VecDeque<(Instant, usize)>,
     voice: Vec<f32>,
     voice_heard_until: Instant,
@@ -142,8 +135,6 @@ impl Book {
         over.then(|| self.close()).flatten()
     }
 
-    /// Sound may come late, when the thread that listens was held up, but never early. So the stretch that puts
-    /// the beginning earliest came with the least delay, and is the one to go by.
     fn began_by_the_promptest_sound(&self) -> Option<Instant> {
         let mut samples = 0;
         let began = self.came.iter().filter_map(|&(came, length)| {
@@ -153,7 +144,6 @@ impl Book {
         began.min()
     }
 
-    /// Takes in sound that was handed over to be played. It is heard at once, or after what was handed over before.
     pub fn played(&mut self, sound: &[f32], now: Instant) {
         if !self.open {
             return;
@@ -175,7 +165,6 @@ impl Book {
         self.note("you", "start talking".into(), now);
     }
 
-    /// Notes what the recogniser makes of the sound so far, whenever that has changed.
     pub fn recognised(&mut self, words: &[String], now: Instant) {
         let all = words.join(" ");
         if all != self.recognised {
@@ -247,7 +236,6 @@ impl Book {
     }
 }
 
-/// The folder with a folder for every time a development build was run. `CHVOX_LOGBOOK` names another.
 pub fn root() -> PathBuf {
     match std::env::var_os("CHVOX_LOGBOOK") {
         Some(folder) => PathBuf::from(folder),
@@ -263,8 +251,6 @@ fn bytes_in(folder: &Path) -> u64 {
         .sum()
 }
 
-/// Removes the oldest logbooks, until those left take up no more room than this. Only folders with a logbook's
-/// index in them are counted or touched.
 fn remove_oldest(root: &Path, most_bytes: u64) {
     let folders = fs::read_dir(root).into_iter().flatten().flatten();
     let mut books: Vec<(PathBuf, u64)> = folders
@@ -292,8 +278,6 @@ enum Work {
     TellWhenAllIsSaved(Sender<()>),
 }
 
-/// Saves one entry after the other, away from the thread that listens. The folder is named after the moment the
-/// first entry of this run began.
 fn saver() -> &'static Sender<Work> {
     static SAVER: OnceLock<Sender<Work>> = OnceLock::new();
     SAVER.get_or_init(|| {
@@ -431,7 +415,6 @@ mod tests {
         }
     }
 
-    /// Feeds tenths of a second, numbered from one, and gives back the entries that ended on the way.
     fn feed(
         book: &mut Book,
         clock: &Clock,

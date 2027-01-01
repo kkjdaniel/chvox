@@ -6,7 +6,6 @@ use chvox_core::{models, storyteller::Live};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// Chunks that are converted together.
 const TOGETHER: usize = 2;
 
 fn main() {
@@ -29,7 +28,6 @@ fn main() {
         let samples = wav
             .samples::<i16>()
             .map(|v| f32::from(v.unwrap()) / 32768.0);
-        // A moment of silence at the end, for the last word to come through.
         let sound: Vec<f32> = samples.chain([0.0; MIC_RATE / 2]).collect();
         live.reset();
         let mut made = vec![];

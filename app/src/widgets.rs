@@ -232,7 +232,6 @@ pub fn open_window<V: Render>(
     cx.spawn(async move |_| opening.await.ok().map(Into::into))
 }
 
-/// Makes a window as big as what it shows now, once that has been drawn.
 pub fn fit(window: &Window, (width, height): (f32, f32), cx: &mut App) {
     window.defer(cx, move |window, _| {
         window.resize(size(px(width), px(height)))
@@ -324,7 +323,6 @@ impl Render for Toggle {
 pub struct Slider {
     value: f32,
     usual: f32,
-    /// How far apart the places are that it can be in, if not anywhere.
     step: Option<f32>,
     dragging: bool,
     over: bool,
@@ -356,7 +354,6 @@ impl Slider {
         }
     }
 
-    /// Can only be in as many places, all as far apart.
     pub fn with_places(mut self, places: u8) -> Self {
         self.step = Some(1.0 / f32::from(places - 1));
         self
@@ -505,12 +502,9 @@ impl Render for Slider {
     }
 }
 
-/// Lies over a list to show that there is more of it: a bar that can be dragged, and ends that fade out.
 pub struct Scrollbar {
     list: ScrollHandle,
-    /// Whether the list fades where it goes on.
     fades: bool,
-    /// How far below its top the bar was grabbed.
     held: Option<f32>,
     over: bool,
 }
@@ -522,7 +516,6 @@ const MARGIN: f32 = 4.0;
 struct Bar {
     top: f32,
     height: f32,
-    /// How far it can move, and the list with it.
     room: f32,
     most: f32,
 }
@@ -542,7 +535,6 @@ impl Scrollbar {
         self
     }
 
-    /// Nothing if all of the list is in view.
     fn bar(&self) -> Option<Bar> {
         let most = f32::from(self.list.max_offset().y);
         let view = f32::from(self.list.bounds().size.height);

@@ -1,5 +1,3 @@
-//! Makes a recording sound as if someone bigger or smaller had made it. The voice copies that, so changing its pitch
-//! never holds up what it says.
 use crate::engine::RATE;
 use sherpa_onnx::LinearResampler;
 
@@ -7,7 +5,6 @@ use sherpa_onnx::LinearResampler;
 pub const MOST: i8 = 5;
 const PART: usize = RATE / 25;
 const STEP: usize = PART / 2;
-/// How far a part may be moved to fit the one before. A deep voice repeats itself within this.
 const REACH: usize = RATE / 80;
 
 /// The same recording, this many half tones higher, or lower if below 0. It takes just as long.
@@ -25,7 +22,6 @@ pub fn shifted(sound: &[f32], half_tones: i8) -> Vec<f32> {
     shifted
 }
 
-/// Says the same at the same pitch, but takes this many times as long.
 fn stretched(sound: &[f32], times: f64) -> Vec<f32> {
     let length = (sound.len() as f64 * times) as usize;
     let mut out = vec![0.0; length + PART];
@@ -48,7 +44,6 @@ fn stretched(sound: &[f32], times: f64) -> Vec<f32> {
     out
 }
 
-/// Where close to `near` it sounds most like `wanted`.
 fn alike(sound: &[f32], near: usize, wanted: &[f32]) -> usize {
     let mut best = (0.0, near);
     for from in near.saturating_sub(REACH)..=near + REACH {
@@ -73,7 +68,6 @@ mod tests {
     use super::*;
     use crate::engine::{loudest, loudness};
 
-    /// Something like a voice: a hum with overtones, which stops for a moment twice a second.
     fn hum(pitch: f32) -> Vec<f32> {
         let voice = |i: usize| {
             let turn = std::f32::consts::TAU * pitch * i as f32 / RATE as f32;
@@ -85,7 +79,6 @@ mod tests {
             .collect()
     }
 
-    /// The pitch between two pauses.
     fn pitch(sound: &[f32]) -> f32 {
         let part = &sound[RATE * 21 / 20..RATE * 27 / 20];
         let alike = |lag: usize| -> f32 {

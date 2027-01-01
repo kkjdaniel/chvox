@@ -8,7 +8,6 @@ static SOUNDS: LazyLock<Regex> = LazyLock::new(|| {
     .expect("the pattern is valid")
 });
 
-/// How these sound depends on the word before, as in "I have read" and "I never use".
 const LEANERS: &[&str] = &[
     "read", "use", "live", "close", "record", "present", "perfect", "produce", "project",
     "progress", "object", "refuse", "separate", "contract", "permit", "protest", "suspect",
@@ -80,7 +79,6 @@ mod tests {
             assert!(is_sound(sound), "{sound}");
             assert_eq!(sound_to_say(sound), Some(say), "{sound}");
         }
-        // "Uh-uh" means no, and must not come out as a yes.
         for sound in ["haha", "Hahaha!", "hehe", "ah", "ugh", "phew", "uh-uh", ""] {
             assert!(is_sound(sound), "{sound}");
             assert_eq!(sound_to_say(sound), None, "{sound}");

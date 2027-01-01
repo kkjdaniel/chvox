@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Some words to show what the list is for, until it is changed.
 pub const EXAMPLES: &str = "Kobold\nTabaxi\nTiefling\nEldritch Blast";
 
 pub fn folder() -> PathBuf {
@@ -46,19 +45,15 @@ pub struct Settings {
     pub devices: Choice,
     /// Where recordings go, if not the usual folder.
     pub recordings: Option<PathBuf>,
-    /// Whether your original voice is recorded too.
     pub original: bool,
     pub model: Model,
-    /// The one that the standard model speaks with.
     pub voice: &'static Voice,
-    /// The one that our own model speaks with.
     pub storyteller: &'static Voice,
     /// By the id of each voice that does not speak at its usual one.
     pub pitches: BTreeMap<String, i8>,
     /// Names and other words to listen out for, each on its own line.
     pub words: String,
     pub recogniser: &'static Recogniser,
-    /// What is used once it has been downloaded.
     pub next: Option<Way>,
 }
 
@@ -79,7 +74,6 @@ impl Settings {
         (self.model, self.recogniser) = (way.model, way.recogniser);
     }
 
-    /// The voice that others hear.
     pub fn heard(&self) -> &'static Voice {
         match self.model {
             Model::Storyteller => self.storyteller,
@@ -87,7 +81,6 @@ impl Settings {
         }
     }
 
-    /// The sensitivity of the model in use.
     pub fn used_sensitivity(&self) -> f32 {
         match self.model {
             Model::Standard => self.sensitivity,
@@ -127,7 +120,6 @@ impl Settings {
         self.recordings.clone().unwrap_or_else(usual)
     }
 
-    /// The folder of recordings as people know it, which leaves out where their own files begin.
     pub fn recordings_name(&self) -> String {
         let folder = self.recordings_folder();
         let home = dirs::home_dir().unwrap_or_default();

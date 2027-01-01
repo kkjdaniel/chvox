@@ -42,7 +42,6 @@ pub fn height(level: f32) -> f32 {
         .powf(1.3)
 }
 
-/// How tall the sound is this many columns after the newest one, which is mostly between two of them.
 pub fn passing(columns: &[(f32, f32)], place: f32, side: fn(&(f32, f32)) -> f32) -> f32 {
     let place = place.max(0.0);
     let tall = |i: usize| columns.get(i).map_or(0.0, |column| height(side(column)));
@@ -65,7 +64,6 @@ impl Area {
         window.paint_quad(fill(bounds, colour).corner_radii(px(BAR / 2.0)));
     }
 
-    /// The bars stay where they are and only the sound moves through them, so that silence is still.
     fn sound(&self, columns: &[(f32, f32)], ahead: f32, colours: &Colours, window: &mut Window) {
         let centre = self.width / 2.0;
         let count = ((centre - ROOM) / STEP) as usize + 1;

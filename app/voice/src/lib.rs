@@ -20,7 +20,6 @@ macro_rules! voices {
         ];)*
     };
 }
-/// The voices of our own model, which has nothing to copy here, so there is only a sample of each.
 macro_rules! storytellers {
     ($($name:ident $file:literal,)*) => {
         $(pub static $name: [&[u8]; 2] = [&[], include_bytes!(concat!("../files/storyteller-", $file, "-sample.wav"))];)*
