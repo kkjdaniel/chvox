@@ -6,10 +6,12 @@ use cpal::{Device, DeviceType, ErrorKind, FromSample, Host, SampleFormat, SizedS
 use cpal::{InterfaceType, StreamConfig};
 use sherpa_onnx::LinearResampler;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+pub(crate) const EDGE: f32 = RATE as f32 / 50.0;
 
 pub struct Player {
     waiting: Mutex<VecDeque<f32>>,
@@ -17,6 +19,8 @@ pub struct Player {
     peak: AtomicU32,
     volume: AtomicU32,
     gain: AtomicU32,
+    fades: AtomicBool,
+    edge: AtomicU32,
     direct: Mutex<Direct>,
     pub tap: Arc<Tap>,
 }
@@ -30,6 +34,8 @@ impl Default for Player {
             peak: AtomicU32::default(),
             volume: full(),
             gain: full(),
+            fades: AtomicBool::default(),
+            edge: full(),
             direct: Mutex::default(),
             tap: Arc::default(),
         }
@@ -45,6 +51,10 @@ impl Player {
     pub fn set_volume(&self, volume: f32) {
         let gain = volume.clamp(0.0, 2.0).powf(1.66);
         self.volume.store(gain.to_bits(), Relaxed);
+    }
+
+    pub fn fade_when_late(&self, fades: bool) {
+        self.fades.store(fades, Relaxed);
     }
 
     /// Plays something on top of the speech from now on, in place of anything else played like this.
@@ -75,18 +85,27 @@ impl Player {
         let mut peak = f32::from_bits(self.peak.load(Relaxed));
         let volume = f32::from_bits(self.volume.load(Relaxed));
         let mut gain = f32::from_bits(self.gain.load(Relaxed));
+        let fades = self.fades.load(Relaxed);
+        let mut edge = f32::from_bits(self.edge.load(Relaxed));
         for frame in out.chunks_mut(channels) {
             gain += (volume - gain) * 0.002;
             if (volume - gain).abs() < 0.0005 {
                 gain = volume;
             }
             let next = |queue: &mut VecDeque<f32>| queue.pop_front().unwrap_or(0.0);
-            let sample = limit((next(&mut waiting) + next(&mut over)) * gain);
+            edge = match fades {
+                true => (edge + 1.0 / EDGE)
+                    .min(waiting.len() as f32 / EDGE)
+                    .min(1.0),
+                false => 1.0,
+            };
+            let sample = limit((next(&mut waiting) * edge + next(&mut over)) * gain);
             peak = peak.max(sample.abs());
             frame.fill(sample);
         }
         self.peak.store(peak.to_bits(), Relaxed);
         self.gain.store(gain.to_bits(), Relaxed);
+        self.edge.store(edge.to_bits(), Relaxed);
     }
 
     fn fill_direct(&self, out: &mut [f32], channels: usize) {
@@ -645,6 +664,33 @@ mod tests {
         let mut out = [9.0; 6];
         player.fill(&mut out, 2);
         assert_eq!(out, [0.1, 0.1, 0.2, 0.2, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn speech_that_runs_out_fades_and_comes_back_as_gently() {
+        let player = Player::default();
+        player.fade_when_late(true);
+        let mut out = [0.0; RATE / 5];
+        player.add(&[0.5; RATE / 10]);
+        player.fill(&mut out, 1);
+        player.add(&[0.5; RATE / 5]);
+        let mut more = [0.0; RATE / 10];
+        player.fill(&mut more, 1);
+        assert_eq!(more[more.len() - 1], 0.5);
+        let all = [&out[..], &more[..]].concat();
+        assert!(all.windows(2).all(|w| (w[1] - w[0]).abs() < 0.002));
+    }
+
+    #[test]
+    fn storyteller_stays_as_loud_when_its_next_piece_only_just_comes() {
+        let player = Player::default();
+        player.add(&[0.5; EDGE as usize / 2]);
+        for _ in 0..5 {
+            player.add(&[0.5; RATE * 64 / 1000]);
+            let mut out = [0.0; RATE * 64 / 1000];
+            player.fill(&mut out, 1);
+            assert!(out.iter().all(|v| *v == 0.5));
+        }
     }
 
     #[test]

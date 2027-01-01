@@ -32,6 +32,8 @@ Our changes are marked `CHVOX`:
   phonemes are still to be spoken, which paces the voice. It never leaves a phoneme out: when it could, it now and
   then ran through the last words of a phrase without saying them. A phrase stays at its first phoneme until there is
   something to hear, as the model often begins with silence and went through the first word in it.
+  The sound of each frame comes out with the next one. When that has to wait for words, `audiocpp_stream_finish_word`
+  makes it for its sound alone, so that the last word is not cut off. It is made again once the words are there.
 - `voxtream3/phonemes.cpp`: reads words together with the one that will probably follow, as "the" sounds different
   before "apple".
 - `voxtream3/session.cpp`: passes those two things on.

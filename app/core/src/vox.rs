@@ -1,3 +1,4 @@
+use crate::audio::EDGE;
 use crate::engine::{RATE, loudest, loudness};
 use crate::library::{self, BACKEND, Backend, LastError};
 use crate::session::{Event, Step};
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 
 const CLEAR: f64 = 5.2;
 const CUSHION_SECS: f64 = 0.3;
+const HOLD_SECS: f64 = 0.3;
 const SLOWDOWN_PER_SEC_SHORT: f64 = 0.6;
 /// A phrase of a word or two, like "No." or "Sure.", is said at this speed when it ends before the voice
 /// has begun it. At the usual one the voice cuts every twentieth of them short, and more are hard to make out.
@@ -33,6 +35,9 @@ const START: f32 = 0.015;
 /// it went on after them, and said the last word again like an echo. The gap before the "t" in "fact" is shorter.
 const DONE: f32 = 0.01;
 const DONE_FRAMES: usize = 2;
+const FINISH_FRAMES_AHEAD: f64 = 1.5;
+const FINISH_AHEAD_SECS: RangeInclusive<f64> = 0.03..=0.15;
+const DEVICE_SECS: f64 = 0.01;
 /// The engine's first sound of every phrase jumps up from nothing, and that click takes this long to fade.
 const CLICK: usize = RATE * 3 / 100;
 /// Every word is louder than this in places. Now and then the voice makes nothing but silence of a short
@@ -344,6 +349,13 @@ impl AcrossPhrases {
             .clamp(*SOUND_AHEAD_SECS.start(), *SOUND_AHEAD_SECS.end());
         ahead.as_secs_f64() > wanted
     }
+
+    fn about_to_run_out(&self) -> bool {
+        let ahead = self.heard_until.saturating_duration_since(Instant::now());
+        let needed = (FINISH_FRAMES_AHEAD * self.slowest_frame_secs)
+            .clamp(*FINISH_AHEAD_SECS.start(), *FINISH_AHEAD_SECS.end());
+        ahead.as_secs_f64() < needed + f64::from(EDGE) / RATE as f64 + DEVICE_SECS
+    }
 }
 
 fn syllables_per_sec(unsaid_phonemes: f64) -> f32 {
@@ -382,6 +394,8 @@ fn phrase(
     let mut trailing_silence: Vec<Vec<f32>> = vec![];
     let mut quiet_frames_at_the_end = 0;
     let mut first_frame = true;
+    let mut last_word_finished = false;
+    let came = Instant::now();
     loop {
         while !*ended {
             match work.try_recv() {
@@ -413,6 +427,12 @@ fn phrase(
                 Err(TryRecvError::Empty) => break,
             }
         }
+        let few_words = unsaid_phonemes * SECS_PER_PHONEME < CUSHION_SECS + HOLD_SECS;
+        let may_wait = first_frame && !*ended && came.elapsed().as_secs_f64() < HOLD_SECS;
+        if few_words && may_wait {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
         let finish_now_to_free_the_engine = *ended;
         if !finish_now_to_free_the_engine && state.enough_sound_ahead() {
             std::thread::sleep(Duration::from_millis(5));
@@ -424,15 +444,25 @@ fn phrase(
             engine.set_rate(&look_ahead, told_rate)?;
         }
         let asked = Instant::now();
-        match engine.make()? {
+        let mut made = engine.make()?;
+        let words_are_late = matches!(made, Made::AllSaid) && spoke && !*ended;
+        let finishes_word = words_are_late && !last_word_finished && state.about_to_run_out();
+        if finishes_word {
+            made = engine.finish_word()?;
+        }
+        match made {
             Made::Frame {
                 mut sound,
                 unsaid_phonemes: left,
             } => {
+                last_word_finished = finishes_word;
                 if std::mem::take(&mut first_frame) {
                     hush_click(&mut sound);
                 }
-                logbook::voice_goes_on();
+                match finishes_word {
+                    true => leave_out_the_next_word(&mut sound),
+                    false => logbook::voice_goes_on(),
+                }
                 let took = asked.elapsed().as_secs_f64();
                 state.slowest_frame_secs = took.max(state.slowest_frame_secs * 0.98);
                 unsaid_phonemes = left as f64;
@@ -500,6 +530,22 @@ fn hush_click(sound: &mut [f32]) {
     }
 }
 
+fn leave_out_the_next_word(sound: &mut Vec<f32>) {
+    const PART: usize = RATE / 100;
+    const TWICE_AS_LOUD: f32 = 4.0;
+    const DIES_AWAY: f32 = 2.5;
+    let power = |part: &[f32]| part.iter().map(|v| v * v).sum::<f32>();
+    let powers: Vec<f32> = sound.chunks(PART).map(power).collect();
+    let quietest = (0..powers.len()).min_by(|a, b| powers[*a].total_cmp(&powers[*b]));
+    let Some(quietest) = quietest else { return };
+    let loudest_after = powers[quietest..].iter().copied().fold(0.0, f32::max);
+    let gets_louder = loudest_after > powers[quietest] * TWICE_AS_LOUD;
+    let dies_away = loudest_after > powers[powers.len() - 1] * DIES_AWAY;
+    if gets_louder && !dies_away {
+        sound.truncate((quietest + 1) * PART);
+    }
+}
+
 struct Calls {
     last_error: LastError,
     request_create: unsafe extern "C" fn() -> *mut c_void,
@@ -507,6 +553,7 @@ struct Calls {
     request_voice: unsafe extern "C" fn(*mut c_void, *const c_float, usize, c_int, c_int) -> c_int,
     request_option: unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int,
     start: unsafe extern "C" fn(*mut c_void, *const c_void) -> c_int,
+    finish_word: unsafe extern "C" fn(*mut c_void) -> c_int,
     push_text: unsafe extern "C" fn(
         *mut c_void,
         *const c_char,
@@ -562,6 +609,7 @@ impl Engine {
             request_voice: call!("audiocpp_request_set_voice_audio"),
             request_option: call!("audiocpp_request_set_option"),
             start: call!("audiocpp_stream_start"),
+            finish_word: call!("audiocpp_stream_finish_word"),
             push_text: call!("audiocpp_stream_push_text"),
             next_event: call!("audiocpp_stream_next_event"),
             event_free: call!("audiocpp_event_free"),
@@ -732,6 +780,11 @@ impl Engine {
         })
     }
 
+    fn finish_word(&self) -> Result<Made, String> {
+        self.check(unsafe { (self.calls.finish_word)(self.session) })?;
+        self.make()
+    }
+
     fn make(&self) -> Result<Made, String> {
         let mut event = null_mut();
         self.check(unsafe { (self.calls.next_event)(self.session, &mut event) })?;
@@ -792,6 +845,25 @@ mod tests {
         hush_click(&mut word);
         assert_eq!(word[0], 0.0);
         assert!(word[CLICK..].iter().all(|v| *v == 0.3));
+    }
+
+    #[test]
+    fn the_end_of_a_word_stops_before_the_next_one() {
+        let sound = |levels: [f32; 8]| -> Vec<f32> {
+            let parts = levels.iter().map(|level| vec![*level; RATE / 100]);
+            parts.flatten().collect()
+        };
+        let mut fades = sound([0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.001]);
+        let whole = fades.clone();
+        leave_out_the_next_word(&mut fades);
+        assert_eq!(fades, whole);
+        let mut goes_on = sound([0.3, 0.1, 0.01, 0.05, 0.1, 0.2, 0.3, 0.3]);
+        leave_out_the_next_word(&mut goes_on);
+        assert_eq!(goes_on.len(), RATE * 3 / 100);
+        let mut ends_in_t = sound([0.1, 0.02, 0.001, 0.001, 0.001, 0.1, 0.05, 0.02]);
+        let whole = ends_in_t.clone();
+        leave_out_the_next_word(&mut ends_in_t);
+        assert_eq!(ends_in_t, whole);
     }
 
     #[test]

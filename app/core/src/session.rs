@@ -371,6 +371,9 @@ fn convert(
     live: &Arc<Live>,
     broken: &Receiver<String>,
 ) -> Result<End, String> {
+    players
+        .iter()
+        .for_each(|player| player.fade_when_late(false));
     let [cable, headset] = players;
     let (to_cable, to_headset, state) = (cable.clone(), headset.clone(), live.clone());
     let mut cushions = [(); 2].map(|()| Cushion::default());
@@ -441,6 +444,9 @@ pub fn listen(
     events: &Sender<Event>,
     broken: &Receiver<String>,
 ) -> End {
+    players
+        .iter()
+        .for_each(|player| player.fade_when_late(true));
     let [cable, headset] = players;
     let speaker = Speaker::start(cable.clone(), headset.clone(), live.clone(), events.clone());
     let mut streamer = Streamer::new(engine.clone());
