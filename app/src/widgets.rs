@@ -265,41 +265,57 @@ fn hwnd(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
     }
 }
 
-/// Whether the window in use hides all of this one, as a full-screen game does. Windows itself still counts
-/// this one as visible then.
+/// Windows still counts a window as visible when another one hides all of it.
 #[cfg(windows)]
 pub fn covered(window: &Window) -> bool {
-    use std::ptr::null_mut;
     use windows_sys::Win32::Foundation::{HWND, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromRect};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetForegroundWindow, GetShellWindow, GetWindowLongPtrW, GetWindowRect,
-        GetWindowThreadProcessId, WS_EX_TOPMOST,
+        GW_HWNDPREV, GetForegroundWindow, GetWindow, GetWindowRect,
     };
     let Some(ours) = hwnd(window) else {
         return false;
     };
-    // SAFETY: these only read, they fail for a window that is gone, and the pointers are to a RECT that
-    // outlives the call, or null where that is allowed.
+    // SAFETY: these only read, they fail for a window that is gone, and each RECT outlives the call.
     unsafe {
         let place = |window: HWND| {
             let mut place = RECT::default();
             (GetWindowRect(window, &mut place) != 0).then_some(place)
         };
-        let thread = |window: HWND| GetWindowThreadProcessId(window, null_mut());
+        let on_screen = |part: RECT| {
+            part.left < part.right
+                && part.top < part.bottom
+                && !MonitorFromRect(&part, MONITOR_DEFAULTTONULL).is_null()
+        };
+        let next_above = |window: &HWND| {
+            let above = GetWindow(*window, GW_HWNDPREV);
+            (!above.is_null()).then_some(above)
+        };
         let front = GetForegroundWindow();
-        let on_top = GetWindowLongPtrW(ours, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0;
-        // The desktop fills the screen too, but lies behind everything.
-        let desktop = || thread(front) == thread(GetShellWindow());
-        if front.is_null() || front == ours || on_top || desktop() {
-            return false;
-        }
-        let (Some(front), Some(ours)) = (place(front), place(ours)) else {
+        let (Some(over), Some(under)) = (place(front), place(ours)) else {
             return false;
         };
-        front.left <= ours.left
-            && front.top <= ours.top
-            && front.right >= ours.right
-            && front.bottom >= ours.bottom
+        let uncovered = [
+            RECT {
+                right: under.right.min(over.left),
+                ..under
+            },
+            RECT {
+                left: under.left.max(over.right),
+                ..under
+            },
+            RECT {
+                bottom: under.bottom.min(over.top),
+                ..under
+            },
+            RECT {
+                top: under.top.max(over.bottom),
+                ..under
+            },
+        ];
+        // Windows can change the order during the walk, which could then go round for ever.
+        let mut above = std::iter::successors(next_above(&ours), next_above).take(5000);
+        !uncovered.into_iter().any(on_screen) && above.any(|window| window == front)
     }
 }
 #[cfg(not(windows))]
